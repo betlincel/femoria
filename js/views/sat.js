@@ -6,6 +6,7 @@
 // Düzenleme: #/sat?duzenle=<ürün kimliği> aynı formu ürünün bilgileriyle açar ("Değişiklikleri kaydet").
 import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, withIcon, iconCircle, statusScreen, speak, tidyTitle, tidyText } from "../ui.js";
 import { state, LS } from "../store.js";
+import { COMMISSION_RATE } from "../config.js";
 import { matchCategory, groupSlugOf } from "../categories-data.js";
 import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track } from "../api.js";
 import { pageTitle, categoryTiles, askLocation, pickLocation } from "../components.js";
@@ -151,8 +152,24 @@ export default async function render(root, { query = {} } = {}) {
         const v = e.target.value.replace(/[^\d,.]/g, "");
         if (v !== e.target.value) e.target.value = v;
         draft.price = v === "" ? null : Math.round(Number(v.replace(",", ".")) || 0);
-        save(); setError("f-price", null);
+        save(); setError("f-price", null); paintEarn();
       } });
+
+    // Satıcının eline geçecek tutar: online (kartla) satışta komisyon düşer, elden teslimde düşmez
+    const earn = h("div", { class: "earn-preview", "aria-live": "polite" });
+    const paintEarn = () => {
+      const p = Number(draft.price) || 0;
+      if (p <= 0) { earn.hidden = true; return; }
+      const fee = Math.round(p * COMMISSION_RATE * 100) / 100, net = Math.round((p - fee) * 100) / 100;
+      const fmt = (n) => formatPrice(n);
+      earn.hidden = false;
+      earn.replaceChildren(
+        h("div", { class: "earn-row" }, h("span", {}, "Satış fiyatı"), h("strong", {}, fmt(p))),
+        h("div", { class: "earn-row muted" }, h("span", {}, `Femoria komisyonu (%${Math.round(COMMISSION_RATE * 100)})`), h("span", {}, `− ${fmt(fee)}`)),
+        h("div", { class: "earn-row earn-net" }, h("span", {}, "Kazancınız"), h("strong", {}, fmt(net))),
+        h("p", { class: "small muted", style: { margin: "6px 0 0" } }, "Kartla (online) satışta komisyon kesilir. Elden teslim edip parayı elden alırsanız komisyon yoktur."),
+      );
+    };
 
     const priceHelp = h("span", { id: "price-help" }, "Doğru fiyat daha hızlı satmanıza yardımcı olur.");
     const priceField = floatField({ id: "f-price", label: "Fiyat (TL)", required: true, control: price });
@@ -235,7 +252,7 @@ export default async function render(root, { query = {} } = {}) {
           h("div", { class: "field", "data-field": "category" },
             h("div", { class: "field-label" }, "Ne satıyorsunuz?", h("span", { class: "req" }, " *")),
             tilesWrap, h("div", { class: "field-error", hidden: true })))),
-        panel(2, section("Fiyat", priceField, stockOn ? stockField() : null,
+        panel(2, section("Fiyat", priceField, earn, stockOn ? stockField() : null,
           h("p", { class: "small muted", style: { margin: 0 } }, "Alıcılar teklif verebilir; kabul edip etmemek size kalır."))),
         panel(3, section("Teslimat",
           h("div", { class: "field", "data-field": "delivery" },
@@ -258,6 +275,7 @@ export default async function render(root, { query = {} } = {}) {
       ),
     );
     drawPhotos();
+    paintEarn();
     refreshSuggestion();
     show(step, { scroll: false });
   }

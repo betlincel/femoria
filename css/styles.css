@@ -1695,3 +1695,10 @@ button.all-cats.open .all-cats-caret { transform: rotate(180deg); }
 .nav-icon .count[hidden], .header-link .count[hidden] { display: none; }
 .header-link .hl-ico > .count { display: block !important; }
 .header-link .hl-ico > .count[hidden], .nav-icon > .count[hidden] { display: none !important; }
+
+/* Kazanç önizlemesi (fiyat adımı) */
+.earn-preview { margin: 12px 0; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); display: grid; gap: 6px; }
+.earn-preview[hidden] { display: none; }
+.earn-row { display: flex; justify-content: space-between; gap: 12px; }
+.earn-net { padding-top: 8px; border-top: 1px dashed var(--line-strong); font-size: 1.1rem; }
+.earn-net strong { color: var(--success); }

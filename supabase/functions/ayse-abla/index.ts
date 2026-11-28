@@ -24,7 +24,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 import { corsHeaders, json } from "../_shared/cors.ts";
-import { BIO_PROMPT, CATEGORY_SLUGS, DESCRIBE_PROMPT, HIGHLIGHTS, systemPrompt } from "../_shared/persona.ts";
+import { BIO_PROMPT, CATEGORY_SLUGS, DESCRIBE_PROMPT, HIGHLIGHTS, PAGES, systemPrompt } from "../_shared/persona.ts";
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
 const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
@@ -123,6 +123,14 @@ function sanitizeHistory(raw: unknown): ChatMessage[] {
     .map((m) => ({ role: m.role, content: String(m.content).slice(0, 1000) }));
 }
 
+// "go": sayfa anahtarı ya da kategori:<slug>; geçersizse null (istemci de ayrıca denetler)
+function validGo(v: unknown): string | null {
+  const s = String(v ?? "");
+  if (PAGES.includes(s)) return s;
+  const m = s.match(/^kategori:([a-z0-9-]+)$/);
+  return m && CATEGORY_SLUGS.includes(m[1]) ? s : null;
+}
+
 async function chat(body: Record<string, unknown>) {
   const messages = sanitizeHistory(body.messages);
   if (!messages.length) return json({ error: "messages boş" }, 400);
@@ -135,6 +143,7 @@ async function chat(body: Record<string, unknown>) {
     buttons: Array.isArray(out.buttons) ? out.buttons.slice(0, 3).map(String) : [],
     highlight: HIGHLIGHTS.includes(out.highlight) ? out.highlight : null,
     search: out.search ? String(out.search).slice(0, 80) : null,
+    go: validGo(out.go),
   });
 }
 

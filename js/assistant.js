@@ -9,7 +9,9 @@ import { askAssistant, track, saveFeedback, logSearchRequest } from "./api.js";
 const panel = () => $("#assistant-panel");
 const fab = () => $("#assistant-fab");
 const history = JSON.parse(sessionStorage.getItem("femoria:ayse") || "[]"); // {role, content}
-let snoozed = sessionStorage.getItem("femoria:ayse-snooze") === "1"; // "Sonra" → bu oturumda kendiliğinden çıkmaz
+const DAY = 864e5;
+// "Sonra" → 7 gün boyunca kendiliğinden çıkmaz (tarayıcıyı kapatsanız da hatırlanır)
+let snoozed = LS.get("ayse_snooze_until", 0) > Date.now();
 let idleTimer = null;
 let waitForSearch = false; // "Aradığınızı bulabildiniz mi?" → "Hayır" sonrası söylenen kelime kaydedilir
 let log, choices;
@@ -18,6 +20,19 @@ let log, choices;
 const KNOWN_ACTIONS = {
   "Rehberi aç": () => { navigate("/rehber"); },
 };
+
+// Ayşe Abla'nın kullanıcıyı doğrudan götürebileceği sayfalar (sunucudan gelen anahtar burada yola çevrilir)
+const PAGE_ROUTES = {
+  sat: "/sat", urunler: "/urunler", sepet: "/sepet", favoriler: "/favoriler", siparislerim: "/siparislerim", mesajlar: "/mesajlar",
+  kazanc: "/kazanc", "odeme-hesabi": "/odeme-hesabi", profil: "/profil", ayarlar: "/ayarlar", rehber: "/rehber", anasayfa: "/",
+};
+function routeFor(go) {
+  if (!go) return null;
+  if (PAGE_ROUTES[go]) return PAGE_ROUTES[go];
+  if (go === "magazam") return state.user ? `/magaza/${state.user.id}` : "/giris";
+  const m = String(go).match(/^kategori:([a-z0-9-]+)$/);
+  return m ? `/urunler?kategori=${m[1]}` : null;
+}
 
 const save = () => sessionStorage.setItem("femoria:ayse", JSON.stringify(history.slice(-20)));
 // Hitap: "Ayşe Hanım", "Erdem Bey" ya da yalnız ad (cinsiyet belirtilmediyse)
@@ -149,7 +164,9 @@ async function userSays(text, { echo = true } = {}) {
   say(res.reply, (res.buttons || []).map((b) => ({ label: b })), { open: true });
   // Panel açık kalır; yalnız kullanıcı kapatınca kapanır
   if (res.highlight) setTimeout(() => highlight(res.highlight), 250);
-  if (res.search) {
+  const target = routeFor(res.go);
+  if (target) setTimeout(() => navigate(target), 900); // cevabı okuyabilsin, sonra sayfaya götür
+  else if (res.search) {
     navigate(`/urunler?q=${encodeURIComponent(res.search)}`);
   }
 }
@@ -158,9 +175,13 @@ async function userSays(text, { echo = true } = {}) {
 function scripted(text) {
   const t = text.toLocaleLowerCase("tr-TR");
   if (/(sat|koy|yükle|ilan|vitrin)/.test(t))
-    return { reply: "Hemen göstereyim. Aşağıdaki parlayan \"Sat\" düğmesine dokunun.", highlight: "nav-sat" };
+    return { reply: "Sizi ürün ekleme sayfasına götürüyorum.", go: "sat" };
+  if (/(sipariş)/.test(t)) return { reply: "Siparişlerinize götürüyorum.", go: "siparislerim" };
+  if (/(kazanç|kazanc|param)/.test(t)) return { reply: "Kazancınızı gösteriyorum.", go: "kazanc" };
+  if (/(sepet)/.test(t)) return { reply: "Sepetinize götürüyorum.", go: "sepet" };
+  if (/(favori)/.test(t)) return { reply: "Favorilerinize götürüyorum.", go: "favoriler" };
   if (/(mesaj|yaz|konuş|cevap)/.test(t))
-    return { reply: "Mesajlarınız aşağıdaki \"Mesajlar\" düğmesinde. Oraya dokunun.", highlight: "nav-mesajlar" };
+    return { reply: "Mesajlarınıza götürüyorum.", go: "mesajlar" };
   if (/(fiyat|kaç lira|para)/.test(t))
     return { reply: "Ürün koyarken benzerlerinin fiyatını ben söylerim. Karar sizin.", buttons: ["Bir şey satmak istiyorum"] };
   if (/(alışveriş|almak|bak)/.test(t))
@@ -175,8 +196,11 @@ function scripted(text) {
 }
 
 // ---------- Proaktif yardım (3.2) ----------
+// Kendiliğinden çıkan yardım teklifleri: en çok günde bir kez (hangi tür olursa olsun)
 function nudge(text, buttons) {
   if (snoozed || !panel().hidden) return;
+  if (Date.now() - LS.get("ayse_last_nudge", 0) < DAY) return;
+  LS.set("ayse_last_nudge", Date.now());
   fab().classList.add("nudge");
   setTimeout(() => fab().classList.remove("nudge"), 4000);
   say(text, buttons);
@@ -184,7 +208,7 @@ function nudge(text, buttons) {
 
 function snooze() {
   snoozed = true;
-  sessionStorage.setItem("femoria:ayse-snooze", "1");
+  LS.set("ayse_snooze_until", Date.now() + 7 * DAY);
   say("Tabii, acele yok. Ben buradayım; ihtiyacınız olursa sağ alttaki Ayşe Abla düğmesine dokunmanız yeterli.", [], { open: true });
   setTimeout(close, 3500);
 }
@@ -215,11 +239,9 @@ function resetIdle() {
   if (snoozed) return;
   idleTimer = setTimeout(() => {
     if (document.hidden || !panel().hidden) return;
-    const key = `idle:${currentScreen()}`;
-    if (sessionStorage.getItem(key)) return; // her ekranda bir kez
-    sessionStorage.setItem(key, "1");
+    if (["sat", "odeme", "sohbet", "giris", "mesajlar"].includes(currentScreen())) return; // iş yaparken bölme
     nudge("Yardım edeyim mi?", [{ label: "Evet", primary: true, action: () => say("Ne yapmak istiyorsunuz? Söyleyebilir ya da yazabilirsiniz.") }, later]);
-  }, 30000);
+  }, 60000);
 }
 
 // Aynı düğmeye 2 saniyede 3 kez dokunma: "Bir şey ters gitti galiba"
@@ -241,8 +263,8 @@ function checkUnfinishedDraft() {
   const draft = LS.get("draft");
   if (!draft || currentScreen() === "sat") return;
   const age = Date.now() - (draft.updatedAt || 0);
-  if (age < 6 * 3600e3 || sessionStorage.getItem("femoria:draft-nudged")) return;
-  sessionStorage.setItem("femoria:draft-nudged", "1");
+  if (age < 6 * 3600e3 || Date.now() - LS.get("ayse_draft_nudged", 0) < 3 * DAY) return;
+  LS.set("ayse_draft_nudged", Date.now());
   const what = draft.title ? `"${draft.title}"` : "Ürününüz";
   nudge(`${what} yarım kalmıştı, bitirelim mi?`, [
     { label: "Bitirelim", primary: true, action: () => { navigate("/sat"); } }, later,

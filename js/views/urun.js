@@ -9,6 +9,7 @@ import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
 import { starsText } from "./magaza.js";
 import { sellerStats } from "../api.js";
+import { COMMISSION_RATE } from "../config.js";
 
 export default async function render(root, { params: [id] }) {
   root.append(loading());
@@ -141,6 +142,7 @@ function sellerRating(sellerId) {
 function ownerActions(p) {
   return h("div", { class: "stack" },
     h("p", { class: "notice" }, icon("user", 20), "Bu sizin ürününüz."),
+    h("p", { class: "small muted", style: { margin: 0 } }, `Kartla satışta kazancınız ${formatPrice(Math.round(p.price * (1 - COMMISSION_RATE) * 100) / 100)} (%${Math.round(COMMISSION_RATE * 100)} komisyon düşülür).`),
     h("a", { class: "btn btn-primary", href: `#/sat?duzenle=${p.id}`, "data-highlight": "urunu-duzenle" }, ...withIcon("pencil", "Ürünü düzenle")),
     p.status === "satista" ? h("button", { class: "btn btn-success", onclick: async () => {
       await setProductStatus(p.id, "satildi"); toast("Satıldı olarak işaretlendi. Hayırlı olsun!"); navigate("/profil");
