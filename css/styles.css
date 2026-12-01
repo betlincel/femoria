@@ -8,55 +8,55 @@
 
 :root {
   --font-scale: 1;
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Playfair Display", "DM Serif Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --font-script: "Allura", "Brush Script MT", cursive;
 
-  /* Ana renk: koyu bordo. Canlı yardımcı renkler kategori ve afişlerde kullanılır. */
-  --brand: #4A0C21;
-  --brand-2: #7A1637;
-  --accent: #E8336D;           /* canlı pembe */
-  --accent-ink: #C2185B;       /* küçük yazılarda (beyazda 5.9:1) */
-  --coral: #FF5E62; --orange: #FF9F43; --yellow: #FFC933; --violet: #7C4DFF; --blue-v: #3A8DFF; --teal: #00B8A9; --green-v: #22C55E;
+  /* Stitch paleti: beyaz zemin, bordo ana renk, çok açık gül tonları */
+  --brand: #6E1E39;
+  --brand-2: #56162C;
+  --accent: #6E1E39;
+  --accent-ink: #6E1E39;
+  --coral: #B2455F; --orange: #B97B16; --yellow: #D9A441; --violet: #553C8B; --blue-v: #245D66; --teal: #245D66; --green-v: #355E3B;
 
   --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-2: #FDF1F5;        /* çok açık gül tonu (bej değil) */
-  --line: #F1E1E8;
-  --line-strong: #E4C9D4;
-  --text: #2B0714;             /* beyaz üzerinde 17:1 */
-  --text-soft: #5C3A47;        /* 8.5:1 */
-  --text-faint: #7A5563;       /* 6:1 */
+  --surface-2: #FAF8F9;
+  --line: #EAE3E6;
+  --line-strong: #D9CDD2;
+  --text: #23191D;
+  --text-soft: #65575C;
+  --text-faint: #7B6B71;
 
-  --primary: #4A0C21;          /* beyaz yazıyla 14:1 */
-  --primary-hover: #34091A;
-  --primary-soft: #FDEBF1;
-  --primary-line: #F1D5DF;
+  --primary: #6E1E39;
+  --primary-hover: #56162C;
+  --primary-soft: #F9EEF2;
+  --primary-line: #EAD5DC;
 
-  --pink: #FFE1EA;
-  --pink-2: #FFD1E0;
-  --pink-deep: #FFC2D6;
-  --blue: #E3EEFF;
-  --peach: #FFE9D6;
-  --butter: #FFF3C4;
+  --pink: #F9EEF2;
+  --pink-2: #F3E0E7;
+  --pink-deep: #EBD2DB;
+  --blue: #EDF5F6;
+  --peach: #FDF5E8;
+  --butter: #FDF5E8;
 
-  --success: #0F7B5F;
-  --success-hover: #0B6049;
-  --success-soft: #DDF5EC;
-  --warn-bg: #FBF0DA;
+  --success: #355E3B;
+  --success-hover: #2A4A2F;
+  --success-soft: #EFF5F0;
+  --warn-bg: #FDF5E8;
   --warn-text: #6B4A0B;
-  --danger: #B42318;
+  --danger: #9A2E2E;
   --danger-soft: #FDECEA;
 
-  --radius-sm: 0px;
-  --radius: 0px;
-  --radius-lg: 0px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
   --tap: 56px;
   --gap: 12px;
   --nav-h: 72px;
-  --shadow-sm: 0 1px 2px rgba(74, 12, 33, .06);
-  --shadow: 0 1px 2px rgba(74, 12, 33, .05), 0 8px 24px rgba(74, 12, 33, .08);
-  --shadow-lg: 0 12px 40px rgba(74, 12, 33, .22);
+  --shadow-sm: 0 1px 2px rgba(110, 30, 57, .06);
+  --shadow: 0 1px 2px rgba(110, 30, 57, .05), 0 8px 24px rgba(110, 30, 57, .08);
+  --shadow-lg: 0 12px 40px rgba(110, 30, 57, .18);
   color-scheme: light;
 }
 

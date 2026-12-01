@@ -41,7 +41,7 @@ export async function render() {
   cleanup = null;
 
   if (!match) return navigate("/", { replace: true });
-  current = { screen: match.r.screen, path };
+  current = { screen: match.r.screen, path, query };
   listeners.forEach((fn) => fn(current));
 
   root.replaceChildren();
