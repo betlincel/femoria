@@ -7,7 +7,8 @@ export const mailConfigured = () => !!RESEND_API_KEY;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 /** Femoria görünümünde sade e-posta */
-export function mailHtml(subject: string, body: string, url: string | null) {
+export function mailHtml(subject: string, body: string, urlIn: string | null) {
+  const url = urlIn && /^https?:\/\//i.test(urlIn) ? urlIn : null;
   return `<!doctype html><html lang="tr"><body style="margin:0;background:#FCF2E8;font-family:Arial,Helvetica,sans-serif;color:#2B1B18">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FCF2E8;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFAF4;border:1px solid #F2DCD0;border-radius:18px;padding:28px">
@@ -19,10 +20,15 @@ ${url ? `<tr><td><a href="${esc(url)}" style="display:inline-block;background:#D
 </table></td></tr></table></body></html>`;
 }
 
-export async function sendMail(to: string, subject: string, body: string, url: string | null) {
+export async function sendMail(to: string, subjectRaw: string, body: string, urlRaw: string | null) {
+  // Başlık/CRLF enjeksiyonu ve şemasız (javascript:) bağlantı engeli
+  const subject = String(subjectRaw).replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 200);
+  const url = urlRaw && /^https?:\/\//i.test(urlRaw) ? urlRaw : null;
+  if (!/^[^\s<>@,;"]+@[^\s<>@,;"]+$/.test(to)) throw new Error("Geçersiz alıcı adresi");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(20_000),
     body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, html: mailHtml(subject, body, url), text: url ? `${body}\n\n${url}` : body }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);

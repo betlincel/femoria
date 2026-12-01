@@ -33,12 +33,21 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
   try {
     r = await iyzico("POST", "/payment/iyzipos/checkoutform/auth/ecom/detail", { conversationId: co.id, token: co.iyzico_token });
   } catch (e) {
-    r = (e as any)?.iyzico ?? { paymentStatus: "FAILURE", errorMessage: String(e) };
+    r = (e as any)?.iyzico ?? { errorMessage: String(e) };
   }
+  // Her şey iyzico'nun yeniden sorgulanan yanıtından doğrulanır: durum, sepet, konuşma, token, tutar, para birimi
+  const paid = Number(r.paidPrice ?? r.price);
   const ok = r.paymentStatus === "SUCCESS" && r.basketId === co.id && (r.fraudStatus === undefined || r.fraudStatus === 1)
-    && Math.abs(Number(r.paidPrice ?? r.price) - Number(co.total)) < 0.01;
+    && (r.conversationId === undefined || r.conversationId === co.id)
+    && (r.token === undefined || r.token === co.iyzico_token)
+    && (r.currency === undefined || r.currency === "TRY")
+    && Number.isFinite(paid) && Math.abs(paid - Number(co.total)) < 0.01;
 
   if (!ok) {
+    // Ödeme sayfası hâlâ açıkken (henüz sonuç yok) dışarıdan tetiklenen bir sorgu ödemeyi "başarısız" işaretleyip
+    // stoğu bırakmasın: kesin başarısızlık (FAILURE) ya da süre dolumu (45 dk) gerekir.
+    const age = Date.now() - new Date(co.created_at ?? 0).getTime();
+    if (r.paymentStatus !== "FAILURE" && age < 45 * 60e3) return { ok: false, note: "Ödeme henüz tamamlanmadı" };
     const { data: marked } = await db.from("checkouts")
       .update({ status: "basarisiz", error: String(r.errorMessage ?? r.paymentStatus ?? "").slice(0, 300) })
       .eq("id", co.id).eq("status", "bekliyor").select("id");
@@ -77,7 +86,7 @@ export async function approveOrder(db: Db, o: Order, { auto = false } = {}) {
   await db.from("orders").update({
     status: "teslim_edildi", shipping_status: "teslim_edildi", payout_status: "onaylandi", delivered_at: now, confirmed_at: now,
     auto_confirmed: auto, dispute_status: o.dispute_status === "acik" ? "kapandi" : o.dispute_status,
-  }).eq("id", o.id);
+  }).eq("id", o.id).eq("payout_status", "bekliyor");
   await note(db, o.conversation_id, auto
     ? "Teslim süresi dolduğu için sipariş kendiliğinden onaylandı. Ödeme satıcıya aktarılıyor."
     : "Alıcı ürünü teslim aldığını onayladı. Ödeme satıcıya aktarılıyor.");

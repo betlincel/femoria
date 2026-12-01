@@ -40,6 +40,7 @@ export async function iyzico(method: "POST" | "PUT", path: string, body: Record<
     method,
     headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `IYZWSv2 ${auth}`, "x-iyzi-rnd": rnd },
     body: json,
+    signal: AbortSignal.timeout(30_000),
   });
   const data: IyzicoResponse = await res.json().catch(() => ({ status: "failure", errorMessage: `HTTP ${res.status}` }));
   if (data.status !== "success") {

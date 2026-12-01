@@ -27,7 +27,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
-import { corsHeaders, json } from "../_shared/cors.ts";
+import { corsHeaders, json, withCors } from "../_shared/cors.ts";
 import { BIO_PROMPT, CATEGORY_SLUGS, DESCRIBE_PROMPT, HIGHLIGHTS, PAGES, systemPrompt } from "../_shared/persona.ts";
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
@@ -53,12 +53,41 @@ const TTS_INSTRUCTIONS =
   "Yavaş ve net konuş; mahallenin sevilen ablası gibi içten ve güven veren bir tonla. Doğal Türkçe vurgular kullan.";
 const MAX_HISTORY = 12;
 
+// ---------- Kimlik + hız sınırı (maliyet kötüye kullanımına karşı) ----------
+// verify_jwt=true olduğundan JWT imzası ağ geçidinde doğrulanmıştır; anonim (anon anahtarı) çağrılar da geçer,
+// bu yüzden kullanıcı varsa kullanıcı, yoksa IP başına sınır uygulanır. Sayaç örnek (instance) belleğindedir:
+// en iyi çaba korumasıdır; kesin günlük sınır yalnız image_edit'te veritabanında tutulur.
+function caller(req: Request): { key: string; anon: boolean } {
+  try {
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").split(".")[1];
+    const p = JSON.parse(atob(jwt.replace(/-/g, "+").replace(/_/g, "/")));
+    if (p?.role === "authenticated" && typeof p.sub === "string") return { key: `u:${p.sub}`, anon: false };
+  } catch { /* anonim say */ }
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "bilinmiyor";
+  return { key: `ip:${ip}`, anon: true };
+}
+const LIMITS: Record<string, [number, number]> = { // [dakikada, saatte]
+  chat: [10, 120], speak: [20, 300], describe: [6, 40], bio: [6, 40], transcribe: [6, 60], image_edit: [4, 40],
+};
+const hits = new Map<string, number[]>();
+function rateLimited(key: string, mode: string): boolean {
+  const lim = LIMITS[mode];
+  if (!lim) return false;
+  const now = Date.now(), k = `${mode}|${key}`;
+  const list = (hits.get(k) ?? []).filter((t) => now - t < 3600e3);
+  if (list.length >= lim[1] || list.filter((t) => now - t < 60e3).length >= lim[0]) { hits.set(k, list); return true; }
+  list.push(now); hits.set(k, list);
+  if (hits.size > 5000) for (const [kk, v] of hits) if (!v.some((t) => now - t < 3600e3)) hits.delete(kk);
+  return false;
+}
+
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 async function openaiJSON(system: string, messages: ChatMessage[], maxTokens = 300) {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(30_000),
     body: JSON.stringify({
       model: OPENAI_MODEL,
       temperature: 0.4,
@@ -78,6 +107,7 @@ async function gemini(model: string, payload: Record<string, unknown>) {
     method: "POST",
     headers: { "x-goog-api-key": GEMINI_API_KEY!, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${await res.text()}`);
   return await res.json();
@@ -137,18 +167,24 @@ function validGo(v: unknown): string | null {
   return m && (CATEGORY_SLUGS as readonly string[]).includes(m[1]) ? s : null;
 }
 
+function cleanName(v: unknown): string | undefined {
+  const n = String(v ?? "").replace(/[^\p{L}\p{N} .'-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+  return n.length >= 2 ? n : undefined;
+}
+
 async function chat(body: Record<string, unknown>) {
   const messages = sanitizeHistory(body.messages);
   if (!messages.length) return json({ error: "messages boş" }, 400);
   const out = await askJSON(
-    systemPrompt(String(body.screen ?? ""), body.userName ? String(body.userName).slice(0, 40) : undefined),
+    // userName sistem talimatına girer: tırnak/satır sonu/özel karakterleri temizlenir (istem enjeksiyonu)
+    systemPrompt(String(body.screen ?? "").slice(0, 40), cleanName(body.userName)),
     messages,
   );
   return json({
-    reply: String(out.reply ?? "Bir daha söyler misiniz? Tam anlayamadım."),
-    buttons: Array.isArray(out.buttons) ? out.buttons.slice(0, 3).map(String) : [],
+    reply: String(out.reply ?? "Bir daha söyler misiniz? Tam anlayamadım.").slice(0, 600),
+    buttons: Array.isArray(out.buttons) ? out.buttons.slice(0, 3).map((b: unknown) => String(b).slice(0, 60)) : [],
     highlight: HIGHLIGHTS.includes(out.highlight) ? out.highlight : null,
-    search: out.search ? String(out.search).slice(0, 80) : null,
+    search: typeof out.search === "string" && out.search.trim() ? out.search.slice(0, 80) : null,
     go: validGo(out.go),
   });
 }
@@ -175,6 +211,12 @@ async function describe(body: Record<string, unknown>) {
 async function transcribe(req: Request, body: Record<string, unknown>) {
   const path = String(body.path ?? "");
   if (!path) return json({ error: "path gerekli" }, 400);
+  // Yol biçimi: <uuid>/<ad>.<uzantı>; üst dizin/mutlak yol/ters eğik çizgi yok. Asıl yetki Storage RLS'tedir.
+  if (path.length > 200 || path.startsWith("/") || path.includes("..") || path.includes("\\") || !/^[\w./-]+$/.test(path)) {
+    return json({ error: "Geçersiz dosya yolu" }, 400);
+  }
+  const who = caller(req);
+  if (who.anon) return json({ error: "Giriş yapmanız gerekiyor" }, 401);
 
   // Kullanıcının kendi oturumuyla indir: Storage RLS yalnız sohbet katılımcısına izin verir.
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -182,6 +224,7 @@ async function transcribe(req: Request, body: Record<string, unknown>) {
   });
   const { data: file, error } = await supabase.storage.from("voice-messages").download(path);
   if (error || !file) return json({ error: "Ses dosyasına erişilemedi" }, 403);
+  if (file.size > 10_000_000) return json({ error: "Ses dosyası çok büyük" }, 413);
 
   const name = path.split("/").pop() ?? "ses.webm";
   if (USE_GEMINI) {
@@ -235,6 +278,15 @@ const KEEP_PRODUCT =
   "Do not add, remove, restyle, recolor or beautify any part of the product, and do not invent details. " +
   "Do not add text, logos, watermarks, hands or people. Output only the edited photo.";
 
+// Bildirilen MIME ile gerçek dosya imzası (magic bytes) tutmalı
+function magicOk(mime: string, b64: string): boolean {
+  let b: Uint8Array;
+  try { b = Uint8Array.from(atob(b64.slice(0, 24)), (c) => c.charCodeAt(0)); } catch { return false; }
+  if (mime === "image/jpeg") return b[0] === 0xff && b[1] === 0xd8;
+  if (mime === "image/png") return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+  return String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP";
+}
+
 async function imageEdit(req: Request, body: Record<string, unknown>) {
   if (!GEMINI_API_KEY) return json({ error: "Görsel düzenleme için GEMINI_API_KEY gerekli" }, 503);
 
@@ -244,8 +296,11 @@ async function imageEdit(req: Request, body: Record<string, unknown>) {
   const { data: { user } } = await userClient.auth.getUser(token);
   if (!user) return json({ error: "Görseli düzenlemek için giriş yapın" }, 401);
 
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image ?? ""));
+  const rawImage = typeof body.image === "string" ? body.image : "";
+  if (rawImage.length > 4_000_100) return json({ error: "Fotoğraf geçersiz ya da çok büyük" }, 400);
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(rawImage);
   if (!m || m[2].length > 4_000_000) return json({ error: "Fotoğraf geçersiz ya da çok büyük" }, 400);
+  if (!magicOk(m[1], m[2])) return json({ error: "Fotoğraf biçimi geçersiz" }, 400);
 
   const action = body.action === "remove_bg" ? "remove_bg" : body.action === "replace_bg" ? "replace_bg" : null;
   if (!action) return json({ error: "Geçersiz işlem" }, 400);
@@ -258,24 +313,31 @@ async function imageEdit(req: Request, body: Record<string, unknown>) {
   // Günlük sınır (maliyet ve kötüye kullanım koruması)
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const since = new Date(Date.now() - 864e5).toISOString();
+  // Hakkı Gemini'yi çağırmadan ÖNCE rezerve et (paralel isteklerle sınırı aşma yarışını önler); sonuç yoksa geri al.
+  const { data: slot, error: ie } = await admin.from("ai_image_usage").insert({ user_id: user.id, action }).select("id").single();
+  if (ie || !slot) { console.error("[image_edit] kota tablosu yazılamadı:", ie?.message); return json({ error: "Görsel düzenleme henüz hazır değil" }, 503); }
+  const release = () => admin.from("ai_image_usage").delete().eq("id", slot.id).then(() => {}, () => {});
   const { count, error: qe } = await admin.from("ai_image_usage").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
-  if (qe) { console.error("[image_edit] kota tablosu okunamadı:", qe.message); return json({ error: "Görsel düzenleme henüz hazır değil" }, 503); }
-  if ((count ?? 0) >= AI_IMAGE_DAILY_LIMIT) return json({ error: `Bugünlük görsel düzenleme hakkınız (${AI_IMAGE_DAILY_LIMIT}) doldu. Yarın tekrar deneyin.` }, 429);
+  if (qe) { await release(); console.error("[image_edit] kota tablosu okunamadı:", qe.message); return json({ error: "Görsel düzenleme henüz hazır değil" }, 503); }
+  if ((count ?? 0) > AI_IMAGE_DAILY_LIMIT) { await release(); return json({ error: `Bugünlük görsel düzenleme hakkınız (${AI_IMAGE_DAILY_LIMIT}) doldu. Yarın tekrar deneyin.` }, 429); }
 
   const instruction = action === "remove_bg"
     ? `Edit this product photo: remove the entire background and place the product on ${BG_STYLES.beyaz}. ${KEEP_PRODUCT}`
     : `Edit this product photo: replace only the background with the following scene. Scene description (applies to the BACKGROUND only, never to the product): ${background}. Light and shadows on the product should match the new scene naturally. ${KEEP_PRODUCT}`;
 
-  const data = await gemini(GEMINI_IMAGE_MODEL, {
-    contents: [{ role: "user", parts: [{ text: instruction }, { inlineData: { mimeType: m[1], data: m[2] } }] }],
-    generationConfig: { responseModalities: ["TEXT", "IMAGE"], temperature: 0.2 },
-  });
+  let data: any;
+  try {
+    data = await gemini(GEMINI_IMAGE_MODEL, {
+      contents: [{ role: "user", parts: [{ text: instruction }, { inlineData: { mimeType: m[1], data: m[2] } }] }],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"], temperature: 0.2 },
+    });
+  } catch (e) { await release(); throw e; }
   const part = (data?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p.inlineData?.data);
   if (!part) {
+    await release();
     console.warn("[image_edit] görsel dönmedi:", data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? "bilinmiyor");
     return json({ error: "Yapay zeka bu fotoğrafı düzenleyemedi. Başka bir fotoğrafla ya da arka planla deneyin." }, 422);
   }
-  await admin.from("ai_image_usage").insert({ user_id: user.id, action }); // yalnız başarılı sonuç sayılır
   const mime = String(part.inlineData.mimeType ?? "image/png");
   return json({ image: `data:${mime};base64,${part.inlineData.data}` });
 }
@@ -318,17 +380,20 @@ async function speak(body: Record<string, unknown>) {
   });
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+Deno.serve(withCors(async (req) => {
   if (req.method !== "POST") return json({ error: "Yalnız POST" }, 405);
   if (!GEMINI_API_KEY && !OPENAI_API_KEY) return json({ error: "GEMINI_API_KEY (ya da OPENAI_API_KEY) tanımlı değil", fallback: true }, 503);
 
+  if (Number(req.headers.get("content-length") ?? 0) > 6_000_000) return json({ error: "İstek çok büyük" }, 413);
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
     return json({ error: "Geçersiz JSON" }, 400);
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Geçersiz JSON" }, 400);
+  const mode = String(body.mode ?? "");
+  if (rateLimited(caller(req).key, mode)) return json({ error: "Çok sık istek gönderdiniz. Biraz bekleyip tekrar deneyin.", fallback: true }, 429);
 
   try {
     switch (body.mode) {
@@ -351,4 +416,4 @@ Deno.serve(async (req) => {
     console.error(e);
     return json({ error: "Asistan şu an cevap veremiyor", fallback: true }, 502);
   }
-});
+}));
