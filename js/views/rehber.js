@@ -1,110 +1,222 @@
-// "Femoria'yı Nasıl Kullanırım?" rehber kitapçığı (taslak Bölüm 2 — kullanıcıya yazılmış metin).
+// "Femoria'yı Nasıl Kullanırım?" rehberi — kullanıcıya yazılmış, komşu diliyle.
+// Yapı: Başlangıç → Alışveriş yapıyorum → Satış yapıyorum → Güvenlik → Sık sorulan sorular.
+// Eski bağlantılar için #satmak, #bulmak ve #mesajlasmak çapaları korunur.
 import { h, speak, withIcon, canSpeak, stopSpeaking } from "../ui.js";
 import { iconSVG } from "../icons.js";
 import { pageTitle } from "../components.js";
 import { track } from "../api.js";
 import { assistantEvent } from "../assistant.js";
+import { COMMISSION_RATE } from "../config.js";
+
+const PCT = Math.round(COMMISSION_RATE * 100);
+const EX_PRICE = 200;                                   // örnek: 200 TL
+const EX_FEE = Math.round(EX_PRICE * COMMISSION_RATE * 100) / 100;
+const EX_NET = Math.round((EX_PRICE - EX_FEE) * 100) / 100;
+const tl = (n) => `${String(n).replace(".", ",")} TL`;
+
+const tip = (text) => `<div class="tip">${iconSVG("sparkles")}<p><strong>Ayşe Abla'dan ipucu:</strong> ${text}</p></div>`;
+const go = (href, label) => `<a class="btn btn-secondary guide-go" href="${href}">${label}</a>`;
+const head = (ico, title) => `<div class="section-head"><div class="feature-ico">${iconSVG(ico)}</div><h2>${title}</h2></div>`;
 
 const GUIDE = `
 <h2>Hoş geldiniz!</h2>
 <p>Sevgili komşumuz, ellerinizle yaptığınız her şeyin bir değeri var. Reçeliniz, örgünüz, mantınız, takınız… Femoria, bunları yakınınızdaki insanlarla buluşturmak için var.</p>
-<p>Burada her şey telefonunuzdan, birkaç dokunuşla olur. Takıldığınız her an sağ alttaki <strong>Ayşe Abla</strong>'ya dokunun; size adım adım yol gösterir. Yanlış bir şeye basmaktan korkmayın: Her şey geri alınabilir.</p>
+<p>Burada her şey telefonunuzdan, birkaç dokunuşla olur. Takıldığınız her an sağ alttaki <strong>Ayşe Abla</strong>'ya dokunun; "ürün satmak istiyorum" ya da "siparişlerime git" deyin, sizi o sayfaya götürür. Yanlış bir şeye basmaktan korkmayın: Çoğu şey geri alınabilir.</p>
 
 <section id="katilmak">
-<div class="section-head"><div class="feature-ico">${iconSVG("user")}</div><h2>Bölüm 1: Femoria'ya nasıl katılırım?</h2></div>
-<p>Katılmak için bir e-posta adresi ve kendinize seçeceğiniz bir şifre yeter.</p>
+${head("user", "Başlangıç: Femoria'ya nasıl katılırım?")}
+<p>Katılmak için bir e-posta adresi ve kendinize seçeceğiniz bir şifre yeter. Tek hesapla hem alışveriş yapar hem satış yaparsınız; ayrı bir dükkân açmanıza gerek yok.</p>
 <ol>
-  <li><strong>"Üye ol"a dokunun.</strong> Sağ üstteki <strong>"Giriş yap"</strong> düğmesinden ya da bir şey satmak veya almak istediğinizde karşınıza çıkar.</li>
+  <li><strong>"Giriş"</strong>e dokunun, sonra <strong>"Üye ol"</strong>u seçin. Bir şey satmak ya da almak istediğinizde de karşınıza çıkar.</li>
   <li><strong>Adınızı, e-postanızı ve şifrenizi yazın.</strong> Şifre en az 8 karakter olmalı. <strong>"Göster"</strong>e dokunarak yazdığınızı görebilirsiniz.</li>
-  <li><strong>E-postanızı onaylayın.</strong> Gelen kutunuza bir e-posta gelir. İçindeki bağlantıya tıklayın; hesabınız açılır. Gelmezse "Gereksiz" klasörüne bakın ya da <strong>"Tekrar gönder"</strong>e dokunun.</li>
-  <li><strong>Adınızı yazın.</strong> Size nasıl hitap edeceğimizi bilmek için cinsiyetinizi de seçin. Konumunuz profilinize kaydedilmez.</li>
+  <li><strong>E-postanızı onaylayın.</strong> Gelen kutunuza bir e-posta gelir; içindeki bağlantıya tıklayın. Gelmezse "Gereksiz" klasörüne bakın ya da <strong>"Tekrar gönder"</strong>e dokunun.</li>
+  <li><strong>Size nasıl hitap edelim?</strong> sorusunu yanıtlayın. Konumunuz profilinize kaydedilmez.</li>
 </ol>
-<p>İşte bu kadar! Artık hem satabilir hem alışveriş yapabilirsiniz. Ayrı bir dükkân açmanıza gerek yok.</p>
 <p>Şifrenizi unutursanız giriş ekranındaki <strong>"Şifremi unuttum"</strong>a dokunun; yenileme bağlantısı e-postanıza gelir.</p>
-<div class="tip">${iconSVG("sparkles")}<p><strong>Ayşe Abla'dan ipucu:</strong> İsterseniz önce üye olmadan etrafa bakabilirsiniz. Üyelik ancak bir şey satmak ya da almak istediğinizde sorulur.</p></div>
+${tip("Üye olmadan da etrafa bakabilirsiniz. Üyelik ancak bir şey satmak ya da almak istediğinizde sorulur.")}
+</section>
+
+<section id="alisveris">
+${head("bag", "Alışveriş yapıyorum")}
+<p>El emeği ürünler bir dokunuş uzağınızda. Üstteki <strong>"Tüm Kategoriler"</strong> düğmesinden ya da ana sayfadaki renkli kategorilerden başlayabilirsiniz.</p>
+
+<h3 id="bulmak">Ürünü nasıl bulurum?</h3>
+<ol>
+  <li>Üstteki arama kutusuna yazın: "mantı", "patik", "reçel". Ürünün adında ve açıklamasında arar.</li>
+  <li><strong>"Ürünler"</strong> sayfasında soldaki bölümlerle daraltın: <strong>Kategori</strong> (örneğin Yemek, sonra Reçel & Marmelat), <strong>Konum</strong> (il, ilçe ya da "Mevcut konumumu kullan"), <strong>Fiyat</strong>, <strong>Teslimat</strong> (kargo ya da elden) ve <strong>Satıcı</strong> (güvenli ödeme alan, doğrulanmış, puanı 4 ve üstü). Telefonda bunlar <strong>"Filtrele"</strong> düğmesinde.</li>
+  <li>Sağ üstteki <strong>"Sırala"</strong> ile sıralayın: önerilen, en düşük fiyat, en yüksek fiyat, en yeniler, en çok satan, en çok favorilenen, en çok değerlendirilen.</li>
+  <li>Seçtiğiniz filtreler listenin üstünde etiket olarak durur; dokunarak tek tek kaldırırsınız.</li>
+</ol>
+${tip("Aradığınızı bulamazsanız bana söyleyin: \"Ev mantısı var mı?\" Ben sizin için bakarım. Ana sayfada gezdiklerinize göre \"Sana özel ürünler\" de çıkar.")}
+
+<h3>Beğendiğimi nasıl ayırırım?</h3>
+<ul>
+  <li><strong>Kalp:</strong> Ürünün köşesindeki kalba dokunursanız <strong>"Favoriler"</strong>e eklenir. Başlıktaki kalp simgesinden açarsınız.</li>
+  <li><strong>"Sepete ekle":</strong> Birkaç ürünü birlikte alacaksanız sepete atın. Sepet bu cihazda saklanır.</li>
+  <li><strong>"Paylaş":</strong> Ürünün bağlantısını sevdiklerinize gönderirsiniz.</li>
+</ul>
+
+<h3>Pazarlık edebilir miyim?</h3>
+<p>Evet. Ürünün sayfasında <strong>"Teklif ver"</strong>e dokunun, bir tutar yazın (ürün fiyatının en az yarısı). Satıcı kabul eder, reddeder ya da <strong>karşı teklif</strong> verir. Kabul edilirse <strong>"Teklifler"</strong> sekmesinde <strong>"Bu fiyattan satın al"</strong> düğmesi çıkar.</p>
+${go("#/siparislerim?sekme=teklifler", "Tekliflerime bak")}
+
+<h3>Kartla nasıl öderim? Param güvende mi?</h3>
+<p>Satıcı online ödeme alıyorsa ürünün sayfasında <strong>"Kartla güvenli ödeme"</strong> yazar. O zaman:</p>
+<ol>
+  <li><strong>Sepete ekleyin</strong>, sağ üstteki sepet simgesine dokunun, <strong>"Ödemeye geç"</strong>e basın.</li>
+  <li><strong>Ad, soyad, cep telefonu ve adresinizi</strong> yazın. Ödeme sayfasının altındaki sözleşme ve iade koşulları kutusunu işaretleyin.</li>
+  <li><strong>"iyzico ile güvenli öde"</strong>ye dokunun. Kart bilgilerinizi <strong>Femoria'ya değil</strong>, iyzico'nun güvenli sayfasına yazarsınız.</li>
+  <li>Ödeme alınınca <strong>"Siparişlerim"</strong> sayfasına dönersiniz.</li>
+</ol>
+<p><strong>Paranız emanette bekler.</strong> Siz ürünü teslim aldığınızı söyleyene kadar satıcıya geçmez. Ürün size gelmezse paranız size iade edilir.</p>
+<p>Satıcı online ödeme almıyorsa sepetten <strong>"Siparişi satıcıya gönder"</strong>e basarsınız; satıcıyla konuşup anlaşır, ödemeyi teslimde yaparsınız.</p>
+
+<h3>Siparişimi nasıl takip ederim?</h3>
+<p><strong>Profil → "Siparişlerim ve tekliflerim"</strong> sayfasında <strong>"Alışlarım"</strong>'a bakın. Her siparişte üç adımlı bir çubuk görürsünüz: <strong>Ödendi → Teslime hazır → Teslim alındı</strong>. Kargoyla gelecekse kargo firması ve takip numarası da orada yazar.</p>
+<ul>
+  <li><strong>"Teslim aldım":</strong> Ürün elinize ulaşınca ve sorun yoksa dokunun. Paranız o zaman satıcıya geçer. Dokunmazsanız ve sorun da bildirmezseniz, kargoya verildikten <strong>7 gün sonra</strong> sipariş kendiliğinden onaylanır.</li>
+  <li><strong>"Sorun bildir":</strong> Ürün tarifinden farklıysa, hasarlıysa ya da eksikse dokunun, bir sebep seçin. Sorun çözülene kadar <strong>ödeme satıcıya aktarılmaz</strong>; ekibimiz de haberdar olur. Satıcıyla sohbetten de konuşabilirsiniz.</li>
+  <li><strong>"Siparişi iptal et":</strong> Satıcı kargoya vermeden önce dilediğiniz an iptal edersiniz; ödemeniz iade edilir. Satıcı ödeme alındıktan sonra <strong>5 gün</strong> içinde göndermezse sipariş kendiliğinden iptal olur ve paranız iade edilir.</li>
+  <li><strong>"Satıcıyı puanla":</strong> Teslim aldıktan sonra yıldız verip kısa bir yorum yazabilirsiniz. Diğer alıcılara yardımcı olur.</li>
+</ul>
+${go("#/siparislerim", "Siparişlerime git")}
+<p class="small">Cayma ve iade haklarınızın ayrıntısı için <a href="#/yasal/iade-politikasi">İade ve iptal</a> sayfasına bakın. Ev yapımı gıda gibi bazı ürünlerde cayma hakkı yoktur; ürün sayfasında belirtilir.</p>
 </section>
 
 <section id="satmak">
-<div class="section-head"><div class="feature-ico">${iconSVG("camera")}</div><h2>Bölüm 2: Ürünümün fotoğrafını çekip nasıl satarım?</h2></div>
-<p>Üç kısa adımda ürününüz vitrine çıkar. Ortalama 3 dakika sürer.</p>
-<h3>Adım 1: Fotoğrafını çekin</h3>
-<p>Alttaki <strong>"Sat"</strong> düğmesine dokunun; kameranız kendiliğinden açılır.</p>
-<ul>
-  <li>Ürününüzü pencere kenarına, gün ışığına koyun.</li>
-  <li>Ekrandaki kesik çizgili kutunun içine sığdırın.</li>
-  <li>Yuvarlak düğmeye basın. Femoria fotoğrafınızı kendiliğinden güzelleştirir.</li>
-  <li>Beğenmezseniz <strong>"Tekrar çek"</strong>, beğendiyseniz <strong>"Güzel olmuş"</strong> deyin. Dilerseniz 4 fotoğrafa kadar ekleyebilirsiniz.</li>
-</ul>
-<h3>Adım 2: Ürününüzü anlatın</h3>
-<p>Yazmakla uğraşmayın, konuşun! Büyük mikrofon düğmesine basılı tutun ve ürününüzü bir komşunuza anlatır gibi anlatın:</p>
-<p class="quote">"Bu ev yapımı vişne reçeli. Bahçemizin vişnesinden, şekeri az. Kavanozu 400 gram."</p>
-<p>Ayşe Abla sözlerinizi yazıya döker, ürününüze bir isim koyar ve hangi türden olduğunu seçer. Siz sadece okuyun; doğruysa <strong>"Tamam"</strong>, değilse <strong>"Düzelteyim"</strong>e dokunup düzeltin.</p>
-<h3>Adım 3: Fiyatını ve teslimatı seçin</h3>
-<p>Ayşe Abla, benzer ürünlerin kaça satıldığını size söyler: <em>"Benzer reçeller 120 ile 180 lira arasında satılıyor."</em> Fiyatınızı <strong>+</strong> ve <strong>−</strong> düğmeleriyle ayarlayın. Karar sizin!</p>
-<p>Sonra ürünü nasıl teslim edeceğinizi seçin:</p>
-<ul>
-  <li><strong>Elden teslim:</strong> Alıcıyla mahallede buluşursunuz.</li>
-  <li><strong>Kargo:</strong> Ürünü kargoyla gönderirsiniz.</li>
-  <li><strong>İkisi de:</strong> Alıcı hangisini isterse.</li>
-</ul>
-<p>Sonra <strong>"Ürün nerede?"</strong> bölümünde ürünün bulunduğu yeri seçin: <strong>"Şu anki konumum"</strong>a dokunun ya da <strong>"Listeden seç"</strong> ile il, ilçe ve mahalleyi seçin. Alıcılar yalnızca mahallenin adını görür; ev adresiniz paylaşılmaz.</p>
-<p>Son olarak büyük yeşil <strong>"Satışa çıkar"</strong> düğmesine dokunun. Tebrikler, ürününüz artık vitrinde!</p>
-<div class="tip">${iconSVG("sparkles")}<p><strong>Ayşe Abla'dan ipucu:</strong> İlk ürününüzü yükledikten sonra yarım kalan bir şey olursa merak etmeyin. Femoria her adımı saklar; kaldığınız yerden devam edersiniz.</p></div>
-</section>
+${head("camera", "Satış yapıyorum")}
+<p>Ürününüzü dört kısa adımda vitrine çıkarırsınız. Ortalama 3 dakika sürer. Her adım saklanır; yarım kalırsa kaldığınız yerden devam edersiniz.</p>
 
-<section id="bulmak">
-<div class="section-head"><div class="feature-ico">${iconSVG("bag")}</div><h2>Bölüm 3: Ürünleri nasıl bulurum?</h2></div>
-<p>El emeği ürünler bir dokunuş uzağınızda.</p>
+<h3>Ürünümü nasıl satışa çıkarırım?</h3>
+<p>Üstteki ya da alttaki <strong>"Sat"</strong> düğmesine dokunun.</p>
 <ol>
-  <li>Alttaki ya da üstteki <strong>"Ürünler"</strong> düğmesine dokunun. Bütün ürünler en yeniden eskiye sıralanır; konum sorulmaz.</li>
-  <li>Belirli bir yere bakmak isterseniz yandaki <strong>Konum</strong> bölümünden önce <strong>ilinizi</strong>, sonra <strong>ilçenizi</strong>, isterseniz <strong>mahallenizi</strong> seçin. Yalnızca oradaki ürünler kalır. <strong>"Konumu temizle"</strong> ile yeniden tüm ürünlere dönersiniz.</li>
-  <li>Ne aradığınızı daraltmak isterseniz kategorilerden birine dokunun: <strong>Yemek, Örgü, Takı, Ev süsü…</strong></li>
-  <li>Bir şey arıyorsanız en üstteki arama kutusuna yazın: "mantı", "patik" gibi.</li>
+  <li><strong>Fotoğraf.</strong> En az 1, en çok 4 fotoğraf ekleyin; ilk fotoğraf vitrinde görünür. Ürünü pencere kenarına, gün ışığına koyun. Femoria fotoğrafınızı kendiliğinden güzelleştirir.</li>
+  <li><strong>Ürün bilgisi.</strong> Yazmakla uğraşmayın, mikrofon düğmesine basıp ürününüzü bir komşunuza anlatır gibi anlatın: <em>"Bu ev yapımı vişne reçeli. Bahçemizin vişnesinden, şekeri az. Kavanozu 400 gram."</em> Ayşe Abla ürüne bir ad koyar, açıklama yazar ve türünü seçer. Doğruysa devam edin, değilse düzeltin. Adı ve açıklamayı elle de yazabilirsiniz; baş harfleri sizin için düzeltiriz. Sonra <strong>"Ne satıyorsunuz?"</strong> altından ana türü, ardından tam olarak ne olduğunu seçin (örneğin Yemek → Reçel & Marmelat).</li>
+  <li><strong>Fiyat ve adet.</strong> Ayşe Abla benzer ürünlerin kaça satıldığını söyler; fiyatı siz belirlersiniz. <strong>"Kaç adet var?"</strong> bölümüne stoğunuzu yazın. Stok bitince ürün kendiliğinden <strong>"Satıldı"</strong> olur.</li>
+  <li><strong>Teslimat.</strong> <strong>Elden teslim</strong> (mahallede buluşursunuz), <strong>kargo</strong> ya da <strong>ikisi de</strong>. Sonra <strong>"Ürün nerede?"</strong> bölümünde il, ilçe ve mahalleyi seçin. Alıcılar yalnızca mahallenin adını görür; ev adresiniz paylaşılmaz.</li>
 </ol>
-<div class="tip">${iconSVG("sparkles")}<p><strong>Ayşe Abla'dan ipucu:</strong> Aradığınızı bulamadıysanız bana söyleyin: "Ev mantısı var mı?" Ben sizin için bakarım.</p></div>
+<p>Son olarak <strong>"Satışa çıkar"</strong>a dokunun. Tebrikler, ürününüz vitrinde!</p>
+${go("#/sat", "Ürün ekle")}
+${tip("Ürününüzü sonra değiştirmek için sayfasında <strong>\"Ürünü düzenle\"</strong>ye dokunun: fotoğraf, ad, açıklama, fiyat, adet ve teslimat değişir. Satılan ürünü <strong>\"Satıldı olarak işaretle\"</strong>, istemediğinizi <strong>\"Vitrinden kaldır\"</strong> ile kaldırırsınız.")}
+
+<h3 id="komisyon">Ne kadar kazanırım? Komisyon nasıl işliyor?</h3>
+<p>Kartla (online) yapılan satışlarda Femoria satış fiyatının <strong>%${PCT}</strong>'ini hizmet bedeli olarak keser; kalanı sizin olur. Bunu ürünü eklerken <strong>Fiyat</strong> adımında hemen görürsünüz: fiyatı yazdığınız anda <em>satış fiyatı, komisyon ve kazancınız</em> altında çıkar.</p>
+<div class="guide-example">
+  <div><span>Satış fiyatı</span><strong>${tl(EX_PRICE)}</strong></div>
+  <div><span>Femoria komisyonu (%${PCT})</span><strong>− ${tl(EX_FEE)}</strong></div>
+  <div class="net"><span>Kazancınız</span><strong>${tl(EX_NET)}</strong></div>
+</div>
+<p>Yani ürününüzü ${tl(EX_PRICE)}'ye koyarsanız hesabınıza <strong>${tl(EX_NET)}</strong> geçer. Kendi kazancınızı bilerek fiyat belirleyin; isterseniz komisyonu fiyata ekleyebilirsiniz.</p>
+<ul>
+  <li><strong>Elden teslimde komisyon yoktur.</strong> Parayı alıcıdan elden alırsanız para sistemden geçmez, tamamı sizin kalır.</li>
+  <li>Alıcının teklifini kabul ederseniz kazancınız teklif edilen tutardan hesaplanır.</li>
+  <li>Ürünün kendi sayfasında da <strong>"Kartla satışta kazancınız …"</strong> satırı durur.</li>
+</ul>
+
+<h3 id="odeme-hesabi">Kartla satış için ne yapmalıyım?</h3>
+<p>Alıcılardan kartla ödeme alabilmek için bir kez <strong>ödeme hesabınızı</strong> açarsınız: <strong>Profil → "Ödeme hesabım (online satış)"</strong>.</p>
+<ul>
+  <li>Adınızı, soyadınızı, cep telefonunuzu, adresinizi, <strong>kendi adınıza</strong> açılmış bir <strong>IBAN</strong>'ı ve T.C. kimlik numaranızı yazarsınız.</li>
+  <li>T.C. kimlik numaranız ve tam IBAN'ınız Femoria'da saklanmaz; ödeme kuruluşu iyzico'ya iletilir. Ekranda yalnızca IBAN'ınızın son 4 hanesi görünür.</li>
+  <li>Kayıt tamamlanınca <strong>"Online ödeme alabiliyorsunuz"</strong> yazar. Bundan sonra ürünlerinizde <strong>"Kartla güvenli ödeme"</strong> çıkar.</li>
+</ul>
+${go("#/odeme-hesabi", "Ödeme hesabımı aç")}
+
+<h3>Sipariş gelince ne yaparım?</h3>
+<ol>
+  <li>Yeni sipariş geldiğinde <strong>"Mesajlar"</strong> simgesinin üstünde bir sayı belirir; ödeme alındığı sohbette de yazar.</li>
+  <li><strong>Profil → "Siparişlerim ve tekliflerim" → "Satışlarım"</strong> sayfasında alıcının adını ve (kargo ise) adresini görürsünüz.</li>
+  <li><strong>Kargoyla gönderiyorsanız:</strong> ürünü kargoya verin, <strong>kargo firmasını seçip takip numarasını yazın</strong> ve <strong>"Kargoya verdim"</strong>e dokunun. <strong>Elden teslimse</strong> <strong>"Teslime hazır"</strong>a dokunun, alıcıyla buluşacağınız yeri mesajla konuşun.</li>
+  <li><strong>Ödeme alındıktan sonra 5 gün</strong> içinde göndermezseniz sipariş iptal olur ve alıcıya iade edilir. Bir gün önce hatırlatma alırsınız.</li>
+</ol>
+<p>Alıcı <strong>"Teslim aldım"</strong> deyince ya da kargoya verdikten <strong>7 gün sonra</strong> (alıcı sorun bildirmediyse) ödeme size aktarılır. Alıcı bir sorun bildirirse ekibimiz bakar; çözülene kadar ödeme bekler. Önce alıcıyla sohbetten konuşmak çoğu zaman en hızlı çözümdür.</p>
+${go("#/siparislerim?sekme=satislarim", "Satışlarıma bak")}
+
+<h3>Paramı nereden görürüm?</h3>
+<p><strong>Profil → "Kazancım ve ödemelerim"</strong> sayfasında şunları görürsünüz:</p>
+<ul>
+  <li><strong>Emanette bekleyen:</strong> Ödeme alındı, alıcı henüz teslim aldığını onaylamadı. Komisyon düşülmüş tahmini tutardır.</li>
+  <li><strong>Hesabınıza aktarılan:</strong> Size geçen tutar.</li>
+  <li><strong>Elden satışlar</strong> ve <strong>iade edilen</strong> tutarlar.</li>
+  <li>Her siparişin altında durumu: "Ödendi · kargoya verin", "Hesabınıza aktarıldı", "İade edildi" gibi.</li>
+</ul>
+<p>Tutarlar tahminidir; kesin tutar ödeme kuruluşunun kaydındadır. Paranın bankanıza geçme süresi bankanıza da bağlıdır.</p>
+${go("#/kazanc", "Kazancıma bak")}
+
+<h3>Teklifleri nasıl yanıtlarım?</h3>
+<p>Alıcılar fiyatınız için teklif verebilir. <strong>"Siparişlerim ve tekliflerim" → "Teklifler"</strong> sayfasında <strong>"Kabul et"</strong>, <strong>"Reddet"</strong> ya da <strong>"Karşı teklif ver"</strong> diyebilirsiniz. Kabul etmek zorunda değilsiniz.</p>
+
+<h3>Mağazam</h3>
+<p>Her satıcının bir <strong>mağaza sayfası</strong> vardır: kısa tanıtım yazınız, puanınız, alıcı yorumları, takipçileriniz ve ürünleriniz. <strong>Ayarlar → "Mağazam"</strong> bölümünde kendinizi birkaç kelimeyle anlatın; Ayşe Abla güzel bir tanıtım yazısına çevirir. Alıcılar sizi <strong>"Takip et"</strong> derse yeni ürünleriniz onların ana sayfasında çıkar.</p>
+${go("#/ayarlar?bolum=magaza", "Mağazamı düzenle")}
 </section>
 
 <section id="mesajlasmak">
-<div class="section-head"><div class="feature-ico">${iconSVG("message")}</div><h2>Bölüm 4: Alıcıyla ya da satıcıyla nasıl konuşurum?</h2></div>
+${head("shield-check", "Güvenlik ve mesajlaşma")}
 <p>Femoria'da mesajlaşmak, telefonunuzdaki mesajlaşma uygulamaları kadar kolaydır.</p>
-<h3>Bir ürünü beğendiyseniz (alıcı olarak):</h3>
+<h3>Alıcıysanız</h3>
 <ol>
-  <li>Ürünün sayfasında büyük <strong>"Satıcıya yaz"</strong> düğmesine dokunun.</li>
-  <li>Ne yazacağınızı düşünmenize gerek yok. Ekranın altında hazır cümleler çıkar: <strong>"Hâlâ satışta mı?"</strong>, <strong>"Kargo ücreti ne kadar?"</strong>, <strong>"Elden alabilir miyim?"</strong> Birine dokunmanız yeterli.</li>
-  <li>Yazmak yerine konuşmak isterseniz mikrofon düğmesine dokunup sesinizi gönderin.</li>
+  <li>Ürünün sayfasında <strong>"Satıcıya yaz"</strong>a dokunun.</li>
+  <li>Ekranın altında hazır cümleler çıkar: <strong>"Hâlâ satışta mı?"</strong>, <strong>"Kargo ücreti ne kadar?"</strong>, <strong>"Elden alabilir miyim?"</strong> Birine dokunmanız yeterli.</li>
+  <li>Yazmak yerine mikrofona dokunup sesinizi de gönderebilirsiniz.</li>
 </ol>
-<h3>Size mesaj geldiyse (satıcı olarak):</h3>
+<h3>Satıcıysanız</h3>
 <ol>
-  <li>Alttaki <strong>"Mesajlar"</strong> düğmesinin üstünde kırmızı bir nokta belirir. Dokunun.</li>
-  <li>Konuşmanın en üstünde hangi ürün için yazıldığı her zaman görünür.</li>
+  <li><strong>"Mesajlar"</strong> simgesinin üstündeki sayı, okumadığınız sohbetlerin sayısıdır. Dokunun.</li>
+  <li>Konuşmanın en üstünde hangi ürün için yazıldığı görünür.</li>
   <li>Hazır cevaplardan birini seçebilirsiniz: <strong>"Evet, hazır"</strong>, <strong>"2 günde hazırlarım"</strong>, <strong>"Kargoya verdim"</strong>.</li>
-  <li>Alıcıyla anlaştığınızda <strong>"Anlaştık"</strong> düğmesine dokunun. Adet, fiyat ve teslim günü tek bir kartta yazılır; ikiniz de unutmazsınız.</li>
+  <li>Elden satışta alıcıyla anlaştığınızda <strong>"Anlaştık"</strong>a dokunun; adet, fiyat ve teslim günü tek bir kartta yazılır.</li>
 </ol>
-<h3>Güvenliğiniz için:</h3>
+<h3>Kendinizi korumak için</h3>
 <ul>
+  <li><strong>Ödemeyi Femoria içinde yapın.</strong> "Kapora gönder", "IBAN'a at" diyenlere uymayın; kartla ödemede paranız emanette korunur.</li>
   <li>Ev adresinizi, banka bilgilerinizi ya da şifrelerinizi mesajda yazmayın. Yazarsanız Femoria size nazikçe hatırlatır.</li>
   <li>Elden teslimde kalabalık bir yerde buluşun: market önü, muhtarlık, cami avlusu gibi.</li>
-  <li>Sizi rahatsız eden biri olursa sağ üstteki <strong>kalkan</strong> işaretine dokunun. <strong>"Engelle"</strong> derseniz bu kişi size bir daha yazamaz. Açıklama yapmak zorunda değilsiniz.</li>
+  <li>Sizi rahatsız eden biri olursa sohbetin sağ üstündeki <strong>kalkan</strong> işaretine dokunun. <strong>"Engelle"</strong> derseniz bu kişi size bir daha yazamaz; açıklama yapmak zorunda değilsiniz.</li>
 </ul>
+</section>
+
+<section id="sss">
+${head("book", "Sık sorulan sorular")}
+<details><summary>Param satıcıya ne zaman geçer?</summary><p>Siz <strong>"Teslim aldım"</strong> dediğinizde. Demezseniz ve sorun bildirmezseniz kargoya verildikten 7 gün sonra kendiliğinden. O zamana kadar paranız emanette bekler.</p></details>
+<details><summary>Ürün hiç gelmezse ne olur?</summary><p>Satıcı ödeme alındıktan sonra 5 gün içinde kargoya vermezse sipariş iptal olur, paranız iade edilir. Kargoya verildi ama ürün gelmediyse <strong>"Sorun bildir"</strong>e dokunun; sorun çözülene kadar ödeme satıcıya aktarılmaz.</p></details>
+<details><summary>Ürün tarif edilenden farklı çıkarsa?</summary><p>Teslim aldım demeden önce <strong>"Sorun bildir"</strong>e dokunun, sebebi seçin. Satıcıyla sohbetten de konuşun. Ekibimiz durumu inceler.</p></details>
+<details><summary>Komisyon ne kadar? Alıcıdan da kesilir mi?</summary><p>Yalnızca kartla yapılan satışlarda ve yalnızca satıcıdan, satış fiyatının %${PCT}'i kesilir. Alıcı ürünün gördüğü fiyatı öder; ek bir ücret ödemez. Elden satışta komisyon yoktur.</p></details>
+<details><summary>Üyelik ya da ürün eklemek ücretli mi?</summary><p>Hayır. Üye olmak ve ürün koymak ücretsizdir. Yalnızca kartla gerçekleşen satışlardan komisyon kesilir.</p></details>
+<details><summary>Fiyatı ya da ürünü sonradan değiştirebilir miyim?</summary><p>Evet. Ürünün sayfasında <strong>"Ürünü düzenle"</strong>ye dokunun.</p></details>
+<details><summary>Hesabımı nasıl silerim ya da çıkış yaparım?</summary><p><strong>Ayarlar</strong> sayfasındaki <strong>"Hesap"</strong> bölümünde <strong>"Çıkış yap"</strong> ve <strong>"Hesabımı ve verilerimi sil"</strong> var. Silme geri alınamaz.</p></details>
+<details><summary>Kişisel verilerim nasıl korunuyor?</summary><p>Konumunuz hep kaydırılarak saklanır, ev adresiniz kimseyle paylaşılmaz. Ayrıntılar için <a href="#/aydinlatma">Aydınlatma metni</a>ne bakın.</p></details>
 </section>
 
 <h2>Unutmayın</h2>
 <p>Her büyük iş küçük bir adımla başlar. İlk ürününüzü bugün çekin; gerisini birlikte hallederiz. Takıldığınız her an Ayşe Abla burada.</p>
 `;
 
+const NAV = [
+  ["katilmak", "user", "Başlangıç"],
+  ["alisveris", "bag", "Alışveriş yapıyorum"],
+  ["satmak", "camera", "Satış yapıyorum"],
+  ["mesajlasmak", "shield-check", "Güvenlik"],
+  ["sss", "book", "Sık sorulanlar"],
+];
+
 export default async function render(root) {
   track("guide_opened");
   const article = h("article", { class: "guide", html: GUIDE });
+  const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   root.append(
     pageTitle("Femoria'yı Nasıl Kullanırım?", { back: true }),
-    h("p", { class: "lead" }, "Dört kısa bölümde katılmayı, satmayı, bulmayı ve mesajlaşmayı anlatıyoruz."),
+    h("p", { class: "lead" }, "Katılmayı, alışveriş yapmayı, satmayı ve kendinizi korumayı anlatıyoruz. Size uyan bölüme dokunun."),
+    h("nav", { class: "guide-nav", "aria-label": "Rehber bölümleri" }, NAV.map(([id, ico, label]) => h("button", { type: "button", class: "guide-chip", onclick: () => jump(id) }, ...withIcon(ico, label)))),
     canSpeak ? h("button", { class: "btn btn-secondary", onclick: () => speak(article.innerText, { force: true }) }, withIcon("volume", "Sesli dinle")) : null,
     article,
-    h("a", { class: "btn btn-primary btn-xl section", href: "#/sat" }, withIcon("camera", "İlk ürünümü koyayım")),
+    h("div", { class: "btn-row section" },
+      h("a", { class: "btn btn-primary btn-xl", href: "#/sat" }, withIcon("camera", "İlk ürünümü koyayım")),
+      h("a", { class: "btn btn-secondary btn-xl", href: "#/urunler" }, withIcon("bag", "Ürünlere göz atayım"))),
   );
 
   const anchor = location.hash.split("#")[2];
-  if (anchor) setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth" }), 100);
+  if (anchor) setTimeout(() => jump(anchor), 100);
 
   const openedAt = Date.now();
   return () => {

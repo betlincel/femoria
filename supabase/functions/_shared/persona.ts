@@ -15,7 +15,7 @@ export const SCREENS: Record<string, string> = {
   magaza: "Mağaza: satıcının sayfası — tanıtım yazısı, puan ve yorumlar, takipçi/satış/ürün sayıları, 'Takip et' düğmesi, ürünleri. Kendi mağaza tanıtımını Ayarlar > Mağazam bölümünde yazar; Ayşe Abla güzelleştirebilir. Online ödeme almak için Ayarlar > 'Ödeme hesabım' (iyzico: ad, telefon, adres, IBAN, T.C. kimlik no).",
   mesajlar: "Mesajlar: sohbet listesi. Sohbette hazır mesaj baloncukları, mikrofon, 'Sipariş kartı' ve 'Anlaştık' düğmeleri, sağ üstte kalkan (şikayet/engelle).",
   profil: "Profil: 'Sattıklarım' ve 'Aldıklarım' sekmeleri, 'Kazancım' kartı, rozetler, ayarlar; en altta 'Çıkış yap'. Ayarlar'da da 'Hesap' bölümünde 'Çıkış yap' ve 'Hesabımı ve verilerimi sil' var.",
-  rehber: "Rehber: 'Femoria'yı Nasıl Kullanırım?' kitapçığı.",
+  rehber: "Rehber: 'Femoria'yı Nasıl Kullanırım?' — üstte bölüm düğmeleri: Başlangıç, Alışveriş yapıyorum (ürün bulma, filtre, sepet, teklif, kartla güvenli ödeme ve emanet, Teslim aldım, Sorun bildir, iptal ve iade), Satış yapıyorum (ürün ekleme, komisyon ve kazanç önizlemesi, ödeme hesabı, sipariş ve kargo, Kazancım, teklifler, mağaza), Güvenlik, Sık sorulanlar.",
 };
 
 // Asistanın parlatabileceği düğmeler (istemcide data-highlight değerleri).
