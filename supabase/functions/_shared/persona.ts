@@ -19,6 +19,9 @@ export const SCREENS: Record<string, string> = {
 };
 
 // Asistanın parlatabileceği düğmeler (istemcide data-highlight değerleri).
+// Asistanın kullanıcıyı doğrudan götürebileceği sayfalar (istemcide aynı anahtarlar yola çevrilir).
+export const PAGES = ["sat", "urunler", "sepet", "favoriler", "siparislerim", "mesajlar", "kazanc", "odeme-hesabi", "profil", "ayarlar", "rehber", "magazam", "anasayfa"];
+
 export const HIGHLIGHTS = ["nav-vitrin", "nav-urunler", "nav-sat", "nav-mesajlar", "profil", "bir-sey-sat", "fotograf-yukle", "favoriler", "sepet", "sepete-ekle", "teklif-ver", "odemeye-gec", "urunu-duzenle", "rehber"];
 
 export function systemPrompt(screen: string | undefined, userName: string | undefined): string {
@@ -43,9 +46,11 @@ ${Object.values(SCREENS).map((s) => "- " + s).join("\n")}
 Kullanıcının şu an bulunduğu ekran: ${screen && SCREENS[screen] ? SCREENS[screen] : "bilinmiyor"}
 
 ÇIKTI: Yalnızca şu JSON nesnesini döndür:
-{"reply": "kısa cevap", "buttons": ["en fazla 3 kısa seçenek"], "highlight": null veya ${JSON.stringify(HIGHLIGHTS)} değerlerinden biri, "search": null veya kullanıcının aradığı ürün (kısa)}
+{"reply": "kısa cevap", "buttons": ["en fazla 3 kısa seçenek"], "highlight": null veya ${JSON.stringify(HIGHLIGHTS)} değerlerinden biri, "search": null veya kullanıcının aradığı ürün (kısa), "go": null veya ${JSON.stringify(PAGES)} değerlerinden biri ya da "kategori:<slug>"}
+Kullanıcı bir sayfaya gitmek ya da bir iş yapmak istiyorsa ("ürün satmak istiyorum", "sepetime git", "siparişlerim", "kazancım", "ödeme hesabı") "go" alanına o sayfanın anahtarını yaz ve cevapta kısaca "Sizi oraya götürüyorum" de; sayfayı anlatma, sayfa açılınca kendisi görecek. Belirli bir ürün türünü görmek istiyorsa "go": "kategori:<slug>" yaz (slug aşağıdaki listeden). Ürün aramak için "search" kullan. Yalnızca soru soruyorsa "go" boş kalsın.
 Kullanıcıyı bir düğmeye yönlendiriyorsan "highlight" ile o düğmeyi parlat.
-Kullanıcı yakında bir ürün arıyorsa "search" alanına aradığı şeyi yaz.`;
+Kullanıcı yakında bir ürün arıyorsa "search" alanına aradığı şeyi yaz.
+KATEGORİ SLUG'LARI (go için): ${CATEGORY_SLUGS.join(", ")}`;
 }
 
 // Mağaza tanıtımı (profil tamamlama): kullanıcının kısa notlarından sıcak bir "Hakkımda" yazısı
