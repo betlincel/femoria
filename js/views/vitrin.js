@@ -8,11 +8,11 @@ import {
 import { productRow } from "../components.js";
 import { recentIds } from "../recent.js";
 import { listFavoriteProducts } from "../favorites.js";
-import { categoryIconName } from "../icons.js";
+import { categoryBadge, categoryArtSvg, categoryColors, allBadge } from "../category-art.js";
 import { groupSlugOf } from "../categories-data.js";
 
-const benefit = (ico, title, text) => h("div", { class: "hm-benefit" },
-  h("span", { class: "hm-benefit-ico", "aria-hidden": "true" }, icon(ico, 26)),
+const benefit = (ico, title, text, color) => h("div", { class: "hm-benefit" },
+  h("span", { class: "hm-benefit-ico", "aria-hidden": "true", style: { background: color } }, icon(ico, 24)),
   h("div", {}, h("strong", {}, title), h("span", {}, text)));
 
 // Bölüm başlığı: küçük pembe etiket + serif başlık + sağda "Tümünü gör"
@@ -22,16 +22,19 @@ function sectionHead({ eyebrow, title, href, linkLabel = "Tümünü gör", actio
     h("div", { class: "hm-head-actions" }, href ? h("a", { class: "hm-all", href }, linkLabel) : null, actions || null));
 }
 
-// Fotoğraf yoksa kemerli yumuşak zemin + büyük simge
-const archArt = (ico, size = 120) => h("span", { class: "hm-arch", "aria-hidden": "true" }, h("span", { class: "hm-arch-ico" }, icon(ico, size)));
+// Fotoğraf yoksa: kategorinin renkli çizimi (büyük)
+const bigArt = (slug) => h("span", { class: "hm-bigart", "aria-hidden": "true", html: categoryArtSvg(slug) });
+// Giriş görseli fotoğrafsızken: üst üste binen renkli kategori yuvarlakları
+const heroCluster = () => h("div", { class: "hm-cluster", "aria-hidden": "true" },
+  ...[["yemek", 150], ["orgu", 120], ["hediyelik", 130], ["taki", 100], ["bahce", 96]].map(([s, z], i) => categoryBadge(s, { size: z, cls: `hm-cl-${i + 1}` })));
 
 export default async function render(root) {
   const stops = [];
   const slot = () => h("div");
   const trendingSlot = slot(), personalSlot = slot(), recentSlot = slot(), followedSlot = slot(), newSlot = slot();
   const styleSlot = slot(), gallerySlot = slot(), circlesSlot = slot(), extras = h("div", { class: "stack" });
-  const heroArt = h("div", { class: "hm-hero-art" }, archArt("bag", 150));
-  const bannerArt = h("div", { class: "hm-banner-art" }, archArt("cat-yemek", 110));
+  const heroArt = h("div", { class: "hm-hero-art" }, heroCluster());
+  const bannerArt = h("div", { class: "hm-banner-art" }, bigArt("yemek"));
 
   const hero = h("section", { class: "hm-hero", "aria-labelledby": "hm-title" },
     h("div", { class: "hm-hero-copy" },
@@ -42,7 +45,7 @@ export default async function render(root) {
         h("a", { class: "btn hm-cta", href: "#/urunler", "data-highlight": "bir-sey-sat" }, "Alışverişe başla", icon("arrow-right", 18)),
         h("button", { type: "button", class: "hm-link", onclick: () => document.getElementById("nasil")?.scrollIntoView({ behavior: "smooth", block: "start" }) }, "Nasıl çalışır?")),
       h("div", { class: "hm-proof" },
-        h("span", { class: "hm-proof-faces", "aria-hidden": "true" }, ...["cat-yemek", "cat-orgu", "cat-taki"].map((c) => h("span", {}, icon(c, 18)))),
+        h("span", { class: "hm-proof-dot", "aria-hidden": "true" }),
         h("span", {}, h("strong", {}, "Güvenli ödeme"), h("small", {}, "Para, teslimi onaylayana kadar emanette")))),
     heroArt,
     h("span", { class: "hm-hero-script", "aria-hidden": "true" }, "Emek", h("br"), "Güven", h("br"), "Mahalle ♡"));
@@ -59,21 +62,21 @@ export default async function render(root) {
           h("small", { class: "hm-eyebrow" }, "Ev yapımı lezzetler"),
           h("h3", {}, "Komşunun elinden", h("br"), "sofralara"),
           h("p", {}, "Tarhana, erişte, reçel, salça… Kadın üreticilerden."),
-          h("span", { class: "btn hm-cta hm-cta-sm" }, "Yemeklere bak", icon("arrow-right", 16))),
+          h("span", { class: "btn hm-cta hm-cta-white hm-cta-sm" }, "Yemeklere bak", icon("arrow-right", 16))),
         bannerArt),
       h("a", { class: "hm-banner hm-banner-taupe", href: "#/sat", "data-highlight": "bir-sey-sat" },
         h("div", { class: "hm-banner-copy" },
           h("p", { class: "hm-banner-lead" }, "Ücretsiz ilan"),
           h("h3", { class: "hm-big" }, "Emeğin", h("br"), "kazandırsın"),
           h("p", {}, "Elinle yaptığını sat; ilanı Ayşe Abla yazsın."),
-          h("span", { class: "btn hm-cta-pink hm-cta-sm" }, "Ürün sat", icon("arrow-right", 16))),
+          h("span", { class: "btn hm-cta hm-cta-solid hm-cta-sm" }, "Ürün sat", icon("arrow-right", 16))),
         h("span", { class: "hm-banner-badge", "aria-hidden": "true" }, icon("camera", 64)))),
 
     h("div", { class: "hm-benefits" },
-      benefit("shield-check", "Güvenli ödeme", "Para, teslim onayına kadar emanette"),
-      benefit("truck", "Kargo veya elden teslim", "Siz seçersiniz"),
-      benefit("repeat", "Kolay iptal ve iade", "Kargodan önce ücretsiz iptal"),
-      benefit("message", "Ayşe Abla yanınızda", "Takıldığınız her an yol gösterir")),
+      benefit("shield-check", "Güvenli ödeme", "Para, teslim onayına kadar emanette", "linear-gradient(145deg,#41B0FF,#6C5CE7)"),
+      benefit("truck", "Kargo veya elden teslim", "Siz seçersiniz", "linear-gradient(145deg,#FFB43C,#FF7A3D)"),
+      benefit("repeat", "Kolay iptal ve iade", "Kargodan önce ücretsiz iptal", "linear-gradient(145deg,#34E0C8,#00A8A0)"),
+      benefit("message", "Ayşe Abla yanınızda", "Takıldığınız her an yol gösterir", "linear-gradient(145deg,#FF74B4,#E8336D)")),
 
     personalSlot,
     recentSlot,
@@ -112,9 +115,8 @@ export default async function render(root) {
     if (!groups.length) return;
     circlesSlot.replaceChildren(h("div", { class: "hm-circles", role: "list" },
       groups.map((g) => h("a", { class: "hm-circle", role: "listitem", href: `#/urunler?kategori=${g.slug}` },
-        h("span", { class: "hm-circle-ico", "aria-hidden": "true" }, icon(categoryIconName(g.slug), 30)), h("span", {}, g.name))),
-      h("a", { class: "hm-circle hm-circle-all", role: "listitem", href: "#/urunler" },
-        h("span", { class: "hm-circle-ico", "aria-hidden": "true" }, icon("tag", 28)), h("span", {}, "Tümü"))));
+        categoryBadge(g.slug, { size: 76 }), h("span", {}, g.name))),
+      h("a", { class: "hm-circle hm-circle-all", role: "listitem", href: "#/urunler" }, allBadge(76), h("span", {}, "Tümü"))));
     const featured = ["yemek", "orgu", "taki", "ev-susu"].map((s) => groups.find((g) => g.slug === s)).filter(Boolean);
     const cards = (featured.length === 4 ? featured : groups.slice(0, 4));
     styleSlot.replaceChildren(h("section", { class: "hm-section" },
@@ -122,7 +124,7 @@ export default async function render(root) {
       h("div", { class: "hm-style-grid", role: "list" }, cards.map((g) => {
         const ph = photoOf[g.slug];
         return h("a", { class: "hm-style", role: "listitem", href: `#/urunler?kategori=${g.slug}` },
-          h("span", { class: `hm-style-img ${ph ? "has-photo" : ""}`, style: ph ? { backgroundImage: `url("${ph}")` } : {} }, ph ? null : archArt(categoryIconName(g.slug), 54)),
+          h("span", { class: `hm-style-img ${ph ? "has-photo" : ""}`, style: ph ? { backgroundImage: `url("${ph}")` } : { background: `linear-gradient(150deg, ${categoryColors(g.slug)[0]}, ${categoryColors(g.slug)[1]})` } }, ph ? null : bigArt(g.slug)),
           h("span", { class: "hm-style-cap" }, h("strong", {}, g.name), h("small", {}, "Keşfet →")));
       }))));
   };
