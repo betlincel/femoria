@@ -9,6 +9,10 @@
 -- Sonra aşağıdaki iki <...> alanını doldurup çalıştırın.
 -- =====================================================================
 
+-- UYARI: Gizli değeri bu dosyaya yazıp KAYDETMEYİN/COMMIT ETMEYİN; yalnız SQL Editor'e
+--       yapıştırıp çalıştırın, dosya yer tutuculu kalsın. Değer sohbete/e-postaya da yazılmaz.
+--       Sızdıysa: yeni değer üretip `supabase secrets set` + vault.update_secret ile döndürün.
+
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
