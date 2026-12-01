@@ -26,6 +26,8 @@ function sectionHead({ eyebrow, title, href, linkLabel = "Tümünü gör", actio
 const bigArt = (slug) => h("span", { class: "hm-bigart", "aria-hidden": "true", html: categoryArtSvg(slug) });
 // Giriş görseli fotoğrafsızken: üst üste binen renkli kategori yuvarlakları
 const heroCluster = () => h("div", { class: "hm-cluster", "aria-hidden": "true" },
+  h("span", { class: "hm-blob hm-blob-1" }), h("span", { class: "hm-blob hm-blob-2" }),
+  h("span", { class: "hm-chip hm-chip-1" }, h("i"), "Ev yapımı"), h("span", { class: "hm-chip hm-chip-2" }, h("i"), "Güvenli ödeme"), h("span", { class: "hm-chip hm-chip-3" }, h("i"), "Mahalleden"),
   ...[["yemek", 150], ["orgu", 120], ["hediyelik", 130], ["taki", 100], ["bahce", 96]].map(([s, z], i) => categoryBadge(s, { size: z, cls: `hm-cl-${i + 1}` })));
 
 export default async function render(root) {
@@ -42,7 +44,7 @@ export default async function render(root) {
       h("h1", { id: "hm-title" }, "Elinden çıkan,", h("br"), "evine ", h("span", { class: "script" }, "yakışan"), h("span", { class: "hm-heart", "aria-hidden": "true" }, " ♡")),
       h("p", {}, "Kadın üreticilerin el emeği ürünlerini mahallenden keşfet. Fotoğrafını çek, sesle anlat; Ayşe Abla ilanı yazsın."),
       h("div", { class: "hm-hero-btns" },
-        h("a", { class: "btn hm-cta", href: "#/urunler", "data-highlight": "bir-sey-sat" }, "Alışverişe başla", icon("arrow-right", 18)),
+        h("a", { class: "btn hm-cta hm-cta-solid", href: "#/urunler", "data-highlight": "bir-sey-sat" }, "Alışverişe başla", icon("arrow-right", 18)),
         h("button", { type: "button", class: "hm-link", onclick: () => document.getElementById("nasil")?.scrollIntoView({ behavior: "smooth", block: "start" }) }, "Nasıl çalışır?")),
       h("div", { class: "hm-proof" },
         h("span", { class: "hm-proof-dot", "aria-hidden": "true" }),
@@ -147,6 +149,7 @@ export default async function render(root) {
     const list = [...seenPhotos.values()];
     if (!list.length) return;
     heroArt.replaceChildren(h("img", { class: "hm-hero-img", src: list[0].url, alt: "" }));
+    hero.classList.add("has-photo");
     const yem = list.find((x) => x.group === "yemek");
     if (yem) bannerArt.replaceChildren(h("img", { class: "hm-banner-img", src: yem.url, alt: "" }));
     if (list.length >= 3) {
