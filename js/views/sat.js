@@ -4,7 +4,7 @@
 // Üyelik ürün yüklemenin önüne konmaz: giriş/üyelik yalnızca "Satışa çıkar" anında istenir.
 // Yarım iş her değişiklikte otomatik saklanır (localStorage).
 // Düzenleme: #/sat?duzenle=<ürün kimliği> aynı formu ürünün bilgileriyle açar ("Değişiklikleri kaydet").
-import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, withIcon, iconCircle, statusScreen, speak, tidyTitle, tidyText, recompressImage, urlToDataUrl } from "../ui.js";
+import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, withIcon, iconCircle, statusScreen, speak, tidyTitle, tidyText, recompressImage, urlToDataUrl, imageFileProblem } from "../ui.js";
 import { state, LS } from "../store.js";
 import { COMMISSION_RATE } from "../config.js";
 import { matchCategory, groupSlugOf } from "../categories-data.js";
@@ -23,6 +23,15 @@ const newDraft = () => ({
   price: null, stock: 1, delivery: null, suggestion: null, location: null, startedAt: Date.now(), updatedAt: Date.now(),
 });
 const MAX_STOCK = 999;
+const DRAFT_TTL = 14 * 864e5; // taslak (fotoğraf, konum, metin) cihazda en çok 14 gün saklanır
+
+/** Cihazdaki taslağı okur; süresi dolmuşsa siler. */
+function loadDraft() {
+  const d = LS.get("draft");
+  if (!d || typeof d !== "object") return null;
+  if (Date.now() - (Number(d.updatedAt) || 0) > DRAFT_TTL) { LS.set("draft", null); return null; }
+  return d;
+}
 
 const DELIVERY = [["elden", "users", "Elden teslim"], ["kargo", "package", "Kargo"], ["ikisi", "repeat", "İkisi de"]];
 
@@ -44,7 +53,7 @@ export default async function render(root, { query = {} } = {}) {
     ai: (original.photos || []).map(() => hasAiNote(original.description)),
     price: Number(original.price), stock: original.stock ?? 1, delivery: original.delivery, photos: [...(original.photos || [])],
     location: { lat: original.approx_lat, lng: original.approx_lng, city: original.city, district: original.district, neighborhood: original.neighborhood },
-  } : { ...newDraft(), ...(LS.get("draft") || {}) };
+  } : { ...newDraft(), ...(loadDraft() || {}) };
   delete draft.step; // eski taslaklardan kalan alan
   const syncAi = () => { draft.ai = draft.photos.map((_, i) => !!draft.ai?.[i]); };
   syncAi();
@@ -56,7 +65,7 @@ export default async function render(root, { query = {} } = {}) {
   const categories = await getCategories();
   const form = h("form", { class: "sell-form", novalidate: true, onsubmit: (e) => { e.preventDefault(); step < 3 ? next() : publish(); } });
 
-  if (!editId && !LS.get("draft")) track("listing_started");
+  if (!editId && !loadDraft()) track("listing_started");
 
   const save = () => {
     if (editId) return; // düzenleme taslağı saklanmaz
@@ -100,6 +109,8 @@ export default async function render(root, { query = {} } = {}) {
     const room = MAX_PHOTOS - draft.photos.length;
     if (files.length > room) toast(`En çok ${MAX_PHOTOS} fotoğraf ekleyebilirsiniz.`);
     for (const f of files.slice(0, room)) {
+      const bad = imageFileProblem(f);
+      if (bad) { toast(bad); continue; }
       try { draft.photos = [...draft.photos, await prepareImage(f)]; } catch { toast("Bu fotoğraf açılamadı."); }
     }
     syncAi();
@@ -467,7 +478,13 @@ export default async function render(root, { query = {} } = {}) {
         : "Tek ürünse 1 bırakın. Satıldıkça düşer; bitince ürün kendiliğinden \"Satıldı\" olur.")));
   }
 
+  let publishing = false;
   async function publish() {
+    if (publishing) return; // çift dokunuşta aynı ürün iki kez yayınlanmasın
+    publishing = true;
+    try { await doPublish(); } finally { publishing = false; }
+  }
+  async function doPublish() {
     if (!validate()) return;
     if (editId) return saveEdit();
     if (!draft.price && !(await ask("Ücretsiz mi vereceksiniz?", "Fiyatı 0 TL yazdınız.", "Evet, ücretsiz", "Fiyat yazayım"))) return;

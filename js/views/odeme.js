@@ -1,7 +1,7 @@
 // Ödeme — sepetteki online ödenebilir ürünler için teslimat bilgileri + iyzico güvenli ödeme sayfası.
 // Kart bilgileri Femoria'ya gelmez; iyzico'nun sayfasında girilir. Para, alıcı ürünü teslim aldığını
 // onaylayana kadar iyzico'da bekler (emanet), sonra satıcıya geçer.
-import { h, loading, emptyState, toast, icon, withIcon, formatPrice } from "../ui.js";
+import { h, loading, emptyState, toast, icon, withIcon, formatPrice, safePaymentUrl } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
 import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCheckout, track } from "../api.js";
@@ -47,7 +47,9 @@ export default async function render(root) {
   const hasCargo = lines.some((l) => l.delivery === "kargo");
 
   // ---------- Teslimat / fatura bilgileri (cihazda hatırlanır) ----------
-  const saved = LS.get("address", {});
+  // Adres/telefon cihazda en çok 14 gün hatırlanır; süresi dolmuşsa silinir
+  let saved = LS.get("address", {}) || {};
+  if (typeof saved !== "object" || !saved.at || Date.now() - saved.at > 14 * 864e5) { saved = {}; LS.set("address", null); }
   const fullName = (state.profile?.full_name || "").trim().split(/\s+/);
   const f = {
     name: saved.name || fullName.slice(0, -1).join(" ") || fullName[0] || "",
@@ -71,8 +73,10 @@ export default async function render(root) {
   const err = h("p", { class: "field-error", hidden: true, role: "alert" });
   const payBtn = h("button", { type: "submit", class: "btn btn-primary btn-xl" }, ...withIcon("lock", `iyzico ile güvenli öde · ${formatPrice(total)}`));
 
+  let submitting = false;
   const form = h("form", { class: "card stack checkout-form", novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
+    if (submitting) return; // çift dokunuş / çift Enter ile ikinci ödeme oturumu açılmasın
     err.hidden = true;
     const phoneOk = /^(\+?90|0)?5\d{9}$/.test(f.phone.replace(/\D/g, "").replace(/^0090/, "90"));
     const problem = f.name.trim().length < 2 || f.surname.trim().length < 2 ? "Ad ve soyadınızı yazın."
@@ -81,15 +85,19 @@ export default async function render(root) {
       : f.line.trim().length < 10 ? "Açık adresinizi yazın (mahalle, sokak, kapı no)." : null;
     const problem2 = problem || (!legalOk ? "Devam etmek için sözleşme ve iade koşullarını kabul edin." : null);
     if (problem2) { err.textContent = problem2; err.hidden = false; return; }
-    LS.set("address", f);
+    LS.set("address", { ...f, at: Date.now() });
+    submitting = true;
     payBtn.disabled = true;
     payBtn.replaceChildren("Güvenli ödeme sayfası açılıyor…");
     try {
       const res = await startCheckout(lines.map((l) => ({ product_id: l.p.id, qty: l.qty, delivery: l.delivery })), f);
       LS.set("pending_checkout", { id: res.checkout_id, products: lines.map((l) => l.p.id), at: Date.now() });
       track("checkout_started", { items: lines.length, total });
-      location.href = res.payment_page_url; // iyzico ödeme sayfası
+      const payUrl = safePaymentUrl(res.payment_page_url); // yalnız iyzico'ya (https) yönlendir
+      if (!payUrl) throw new Error("Ödeme sayfası adresi geçersiz. Lütfen tekrar deneyin.");
+      location.href = payUrl; // iyzico ödeme sayfası
     } catch (e2) {
+      submitting = false;
       err.textContent = e2.message || "Ödeme başlatılamadı.";
       err.hidden = false;
       payBtn.disabled = false;

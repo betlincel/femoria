@@ -1,7 +1,7 @@
 // Veri katmanı: tüm Supabase çağrıları buradan geçer.
 import { supabase, isConfigured, NOT_CONFIGURED } from "./supabase.js";
-import { state } from "./store.js";
-import { dataUrlToBlob } from "./ui.js";
+import { state, clearPrivateData } from "./store.js";
+import { dataUrlToBlob, safeImageUrl } from "./ui.js";
 import { FLAT_CATEGORIES } from "./categories-data.js";
 
 const need = () => { if (!isConfigured) throw new Error(NOT_CONFIGURED); };
@@ -69,7 +69,7 @@ export const hasStock = async () => (await productCols()).includes("stock");
 
 export function photoUrl(path) {
   if (!path) return null;
-  if (/^https?:|^data:/.test(path)) return path;
+  if (/^(https?:|data:|blob:)/i.test(path)) return safeImageUrl(path); // kullanıcı kaynaklı tam adresler yalnız güvenli ise
   return supabase?.storage.from("product-photos").getPublicUrl(path).data.publicUrl ?? null;
 }
 
@@ -349,6 +349,7 @@ export async function deleteMyAccount() {
   // Kalan her şeyi (karşı tarafın bu sohbetlerdeki kayıtları dahil) gece temizliği siler.
   await supabase.rpc("delete_my_account").then(ok);
   await supabase.auth.signOut();
+  clearPrivateData();
 }
 
 // ---------- Arama talepleri ----------

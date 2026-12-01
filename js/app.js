@@ -4,7 +4,7 @@ import { state, initAuth, onChange, LS } from "./store.js";
 import { route, startRouter, onRoute, navigate } from "./router.js";
 import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree } from "./api.js";
 import { initAssistant, assistantEvent } from "./assistant.js";
-import { esc, toast, h, icon } from "./ui.js";
+import { toast, h, icon, safeImageUrl } from "./ui.js";
 import { iconSVG, ayseAvatarSVG } from "./icons.js";
 import { categoryBadge } from "./category-art.js";
 import { ensureKvkkConsent } from "./consent.js";
@@ -62,7 +62,8 @@ onRoute(({ screen }) => {
 function renderAvatar() {
   const el = document.getElementById("topbar-avatar");
   const p = state.profile;
-  if (p?.avatar_url) el.innerHTML = `<img src="${esc(p.avatar_url)}" alt="">`;
+  const avatar = safeImageUrl(p?.avatar_url);
+  if (avatar) el.replaceChildren(h("img", { src: avatar, alt: "" }));
   else if (p?.full_name) el.textContent = p.full_name.trim()[0].toLocaleUpperCase("tr-TR");
   else el.innerHTML = iconSVG("user", 18);
   document.getElementById("account-label").textContent = state.user ? (p?.full_name?.split(" ")[0] || "Hesabım") : "Giriş yap";

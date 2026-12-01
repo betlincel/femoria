@@ -1,5 +1,5 @@
 // Mağaza — satıcının herkese açık sayfası: tanıtım, puan, takipçi, satış sayısı, ürünleri ve yorumları.
-import { h, loading, emptyState, toast, icon, withIcon, monthsSince } from "../ui.js";
+import { h, loading, emptyState, toast, icon, withIcon, monthsSince, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
 import { sellerStore, sellerReviews, setFollow } from "../api.js";
 import { productGrid, breadcrumb } from "../components.js";
@@ -74,7 +74,7 @@ export default async function render(root, { params: [id] }) {
   root.append(
     breadcrumb(["Ana sayfa", "#/"], ["Mağazalar", "#/urunler"], [name]),
     h("section", { class: "card store-head" },
-      h("span", { class: "avatar avatar-lg" }, p.avatar_url ? h("img", { src: p.avatar_url, alt: "" }) : name[0].toLocaleUpperCase("tr-TR")),
+      h("span", { class: "avatar avatar-lg" }, safeImageUrl(p.avatar_url) ? h("img", { src: safeImageUrl(p.avatar_url), alt: "" }) : name[0].toLocaleUpperCase("tr-TR")),
       h("div", { class: "store-info" },
         h("h1", {}, name),
         h("div", { class: "small muted store-meta" },
