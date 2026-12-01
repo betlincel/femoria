@@ -659,3 +659,17 @@ export async function unreadCount() {
   const { data, error } = await supabase.rpc("my_unread_count");
   return error ? null : Number(data) || 0;
 }
+
+/** Ürün fotoğrafında yapay zeka ile arka planı kaldırır ("remove_bg") ya da değiştirir ("replace_bg"). Döner: data URL */
+export async function editPhotoWithAI({ image, action, style = null, custom = "" }) {
+  need();
+  const { data, error } = await supabase.functions.invoke("ayse-abla", { body: { mode: "image_edit", image, action, style, custom } });
+  let msg = data?.error;
+  if (!msg && error) {
+    try { msg = (await error.context?.json())?.error; } catch { /* gövde JSON değil */ }
+    msg = msg || "Yapay zekaya şu an ulaşılamıyor. Biraz sonra tekrar deneyin.";
+  }
+  if (msg) throw new Error(msg);
+  if (!data?.image) throw new Error("Yapay zeka görsel döndürmedi. Tekrar deneyin.");
+  return data.image;
+}

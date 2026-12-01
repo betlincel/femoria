@@ -301,3 +301,18 @@ Profil sayfasında **Yönetim paneli** bağlantısı çıkar (`#/yonetim`): öze
 şikayetler, ürün kaldırma ve siparişler. İade ve ödeme aktarımı iyzico panelinden yapılır. Her yönetici işlevi
 yetkiyi sunucuda yeniden denetler. Satıcılar için `#/kazanc` ekranı: emanette bekleyen, aktarılan, iade edilen tutarlar.
 `js/config.js` içindeki `COMMISSION_RATE`, Edge Function'daki `PLATFORM_COMMISSION` ile aynı olmalıdır.
+
+## Ürün fotoğrafında yapay zeka (arka plan kaldır / değiştir)
+
+Satış formunda her fotoğrafın üstündeki **"Arka plan"** düğmesi bir pencere açar: arka planı kaldırma (beyaz zemin) ya da hazır / kendi tarifiyle değiştirme. Sonuç önce satıcıya gösterilir; beğenirse kullanır, istemezse orijinale döner.
+
+- **Zorunlu bildirim:** Düzenlenmiş fotoğraf olan her ilanın açıklamasının sonuna `Not: Bu ürünün görselleri yapay zeka ile düzenlenmiştir.` notu kaydederken **otomatik** eklenir (formda satıcıya gösterilmez, silemez; orijinale dönülürse kalkar). Ürün sayfasında görselin üstünde de etiket çıkar. Metin ve mantık `js/ai-images.js` içindedir.
+- **Sunucu:** `ayse-abla` fonksiyonunun `image_edit` modu Gemini görsel modelini çağırır. Yalnız giriş yapmış kullanıcı kullanabilir; kullanıcı başına 24 saatte `AI_IMAGE_DAILY_LIMIT` (varsayılan 20) başarılı düzenleme yapılabilir. Komut, ürünün kendisine dokunulmamasını ister (renk, şekil, yazı değişmez).
+- **Kurulum:**
+  1. SQL Editor'de `supabase/migrations/20261120000021_ai_image_usage.sql` dosyasını çalıştırın.
+  2. İsterseniz gizli değerleri ayarlayın (`GEMINI_IMAGE_MODEL`: AI Studio'da görsel düzenleyebilen güncel model; varsayılan `gemini-2.5-flash-image`):
+     ```bash
+     npx supabase secrets set GEMINI_IMAGE_MODEL=gemini-2.5-flash-image AI_IMAGE_DAILY_LIMIT=20 --remote=<proje-kodu>
+     ```
+  3. `npx supabase functions deploy ayse-abla --remote=<proje-kodu>`
+- Yapay zeka sonuçları her zaman ürüne sadık olmayabilir; satıcıya "sonucu kontrol edin" uyarısı gösterilir ve kullanım koşullarına eklenmiştir.

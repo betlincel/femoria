@@ -4,11 +4,12 @@
 // Üyelik ürün yüklemenin önüne konmaz: giriş/üyelik yalnızca "Satışa çıkar" anında istenir.
 // Yarım iş her değişiklikte otomatik saklanır (localStorage).
 // Düzenleme: #/sat?duzenle=<ürün kimliği> aynı formu ürünün bilgileriyle açar ("Değişiklikleri kaydet").
-import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, withIcon, iconCircle, statusScreen, speak, tidyTitle, tidyText } from "../ui.js";
+import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, withIcon, iconCircle, statusScreen, speak, tidyTitle, tidyText, recompressImage, urlToDataUrl } from "../ui.js";
 import { state, LS } from "../store.js";
 import { COMMISSION_RATE } from "../config.js";
 import { matchCategory, groupSlugOf } from "../categories-data.js";
-import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track } from "../api.js";
+import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track, editPhotoWithAI } from "../api.js";
+import { AI_NOTE, BG_STYLES, hasAiNote, stripAiNote, withAiNote } from "../ai-images.js";
 import { pageTitle, categoryTiles, askLocation, pickLocation } from "../components.js";
 import { navigate, requireAuth } from "../router.js";
 import { assistantEvent } from "../assistant.js";
@@ -18,7 +19,7 @@ const TITLE_MAX = 120;
 const DESC_MAX = 2000;
 
 const newDraft = () => ({
-  photos: [], transcript: "", title: "", description: "", category: null,
+  photos: [], ai: [], transcript: "", title: "", description: "", category: null,
   price: null, stock: 1, delivery: null, suggestion: null, location: null, startedAt: Date.now(), updatedAt: Date.now(),
 });
 const MAX_STOCK = 999;
@@ -39,11 +40,16 @@ export default async function render(root, { query = {} } = {}) {
   }
   const stockOn = await hasStock();
   let draft = editId ? {
-    ...newDraft(), title: original.title, description: original.description || "", category: original.category,
+    ...newDraft(), title: original.title, description: stripAiNote(original.description), category: original.category,
+    ai: (original.photos || []).map(() => hasAiNote(original.description)),
     price: Number(original.price), stock: original.stock ?? 1, delivery: original.delivery, photos: [...(original.photos || [])],
     location: { lat: original.approx_lat, lng: original.approx_lng, city: original.city, district: original.district, neighborhood: original.neighborhood },
   } : { ...newDraft(), ...(LS.get("draft") || {}) };
   delete draft.step; // eski taslaklardan kalan alan
+  const syncAi = () => { draft.ai = draft.photos.map((_, i) => !!draft.ai?.[i]); };
+  syncAi();
+  const originals = new Map(); // düzenlenmiş fotoğraf → { src, ai }: düzenlemeden önceki hâli (yalnız bu sayfa açıkken, hafızada)
+  const aiUsed = () => draft.ai.some(Boolean);
   // Adım adım: 0 Fotoğraf · 1 Ürün bilgisi · 2 Fiyat · 3 Teslimat
   const STEPS = [["Fotoğraf", ["photos"]], ["Ürün bilgisi", ["f-title", "category"]], ["Fiyat", ["f-price"]], ["Teslimat", ["delivery", "location"]]];
   let step = editId ? 0 : Math.min(3, Math.max(0, Number(draft.wizStep) || 0));
@@ -86,6 +92,7 @@ export default async function render(root, { query = {} } = {}) {
 
   // ---------- Fotoğraflar ----------
   const photoGrid = h("div", { class: "photo-grid" });
+  const aiNote = h("p", { class: "ai-note", hidden: true });
   const photoCount = h("span", { class: "muted" });
   const fileInput = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: async (e) => {
     const files = [...(e.target.files || [])];
@@ -95,6 +102,7 @@ export default async function render(root, { query = {} } = {}) {
     for (const f of files.slice(0, room)) {
       try { draft.photos = [...draft.photos, await prepareImage(f)]; } catch { toast("Bu fotoğraf açılamadı."); }
     }
+    syncAi();
     save();
     setError("photos", null);
     drawPhotos();
@@ -115,11 +123,85 @@ export default async function render(root, { query = {} } = {}) {
         h("img", { src: String(src).startsWith("data:") ? src : photoUrl(src), alt: `Fotoğraf ${i + 1}` }),
         i === 0 ? h("span", { class: "cover" }, "Vitrin") : null,
         h("button", { type: "button", class: "photo-del", "aria-label": `${i + 1}. fotoğrafı kaldır`, onclick: () => {
-          draft.photos = draft.photos.filter((_, j) => j !== i); save(); drawPhotos();
+          draft.photos = draft.photos.filter((_, j) => j !== i); draft.ai = draft.ai.filter((_, j) => j !== i); save(); drawPhotos();
         } }, icon("x", 16)),
+        draft.ai[i] ? h("span", { class: "ai-chip", title: "Yapay zeka ile düzenlendi" }, icon("sparkles", 12), "Yapay zeka") : null,
+        h("button", { type: "button", class: "photo-ai", "aria-label": `${i + 1}. fotoğrafı yapay zeka ile düzenle`, onclick: () => aiSheet(i) }, icon("sparkles", 14), draft.ai[i] ? "Tekrar düzenle" : "Arka plan"),
       );
     });
     photoGrid.replaceChildren(uploader, ...slots);
+    aiNote.replaceChildren(...(aiUsed() ? [icon("sparkles", 18), h("span", {}, `Yapay zeka ile düzenlediğiniz görseller için ilan açıklamasının sonuna otomatik olarak “${AI_NOTE}” notu eklenecek.`)] : []));
+    aiNote.hidden = !aiUsed();
+  }
+
+  // ---------- Yapay zeka ile arka plan ----------
+  async function aiSheet(index) {
+    let src = draft.photos[index];
+    if (!src) return;
+    let mode = "remove_bg", style = "beyaz", busy = false, result = null;
+    const custom = h("input", { class: "input", maxlength: 80, placeholder: "İsterseniz kısaca yazın: ör. bahçede ahşap bir masa", "aria-label": "Arka planı kendiniz tarif edin" });
+    const preview = h("div", { class: "ai-compare" });
+    const msg = h("p", { class: "field-error", hidden: true, role: "alert" });
+    const modeBox = h("div", { class: "seg", role: "radiogroup", "aria-label": "Ne yapılsın?" });
+    const styleBox = h("div", { class: "chips-row", role: "radiogroup", "aria-label": "Yeni arka plan" });
+    const actions = h("div", { class: "stack" });
+    const imgOf = (s) => (String(s).startsWith("data:") ? s : photoUrl(s));
+    let close = () => {};
+
+    const draw = () => {
+      modeBox.replaceChildren(...[["remove_bg", "Arka planı kaldır", "Beyaz zemin"], ["replace_bg", "Arka planı değiştir", "Hazır ya da kendi tarifiniz"]].map(([v, t, d]) =>
+        h("button", { type: "button", role: "radio", "aria-checked": String(mode === v), disabled: busy, onclick: () => { mode = v; result = null; draw(); } }, h("strong", {}, t), h("small", {}, d))));
+      styleBox.hidden = custom.hidden = mode !== "replace_bg";
+      styleBox.replaceChildren(...BG_STYLES.map(([k, label]) => h("button", { type: "button", class: "chip", role: "radio", "aria-checked": String(style === k && !custom.value.trim()), disabled: busy, onclick: () => { style = k; custom.value = ""; result = null; draw(); } }, label)));
+      preview.replaceChildren(
+        h("figure", {}, h("img", { src: imgOf(src), alt: "Şimdiki fotoğraf" }), h("figcaption", {}, "Şimdiki")),
+        result ? h("figure", {}, h("img", { src: result, alt: "Yapay zeka sonucu" }), h("figcaption", {}, "Yapay zeka sonucu")) : null,
+      );
+      const hasOriginal = originals.has(src);
+      actions.replaceChildren(
+        busy ? h("p", { class: "ai-busy" }, h("span", { class: "spinner", "aria-hidden": "true" }), " Ayşe Abla fotoğrafınızı hazırlıyor… 10-20 saniye sürebilir.")
+          : result ? h("div", { class: "stack" },
+              h("button", { type: "button", class: "btn btn-primary", onclick: use }, ...withIcon("check", "Bunu kullan")),
+              h("button", { type: "button", class: "btn btn-secondary", onclick: run }, "Tekrar dene"))
+          : h("button", { type: "button", class: "btn btn-primary", onclick: run }, ...withIcon("sparkles", "Yapay zeka ile düzenle")),
+        hasOriginal && !busy ? h("button", { type: "button", class: "btn btn-ghost", onclick: revert }, "Orijinal fotoğrafa dön") : null,
+        h("button", { type: "button", class: "btn btn-ghost", disabled: busy, onclick: () => close() }, "Vazgeç"),
+      );
+    };
+    custom.addEventListener("input", () => { result = null; if (custom.value.trim()) { mode = "replace_bg"; } draw(); });
+
+    async function run() {
+      msg.hidden = true; busy = true; draw();
+      try {
+        const data = String(src).startsWith("data:") ? src : await urlToDataUrl(photoUrl(src));
+        const out = await editPhotoWithAI({ image: data, action: mode, style: mode === "replace_bg" ? style : null, custom: mode === "replace_bg" ? custom.value.trim() : "" });
+        result = await recompressImage(out);
+        track("ai_photo_edit", { action: mode, style: custom.value.trim() ? "custom" : style });
+      } catch (e) { msg.textContent = e.message || "Düzenlenemedi."; msg.hidden = false; }
+      busy = false; draw();
+    }
+    function use() {
+      originals.set(result, originals.get(src) || { src, ai: !!draft.ai[index] }); // zincirde en baştaki hâl saklanır
+      draft.photos = draft.photos.map((p, j) => (j === index ? result : p));
+      draft.ai = draft.ai.map((v, j) => (j === index ? true : v));
+      save(); drawPhotos(); close();
+      toast("Fotoğraf güncellendi. İlan açıklamasına yapay zeka notu eklenecek.", 5000);
+    }
+    function revert() {
+      const orig = originals.get(src);
+      draft.photos = draft.photos.map((p, j) => (j === index ? orig.src : p));
+      draft.ai = draft.ai.map((v, j) => (j === index ? orig.ai : v));
+      save(); drawPhotos(); close();
+      toast("Orijinal fotoğrafa dönüldü.");
+    }
+
+    draw();
+    close = sheet("Yapay zeka ile arka plan", h("div", { class: "stack ai-sheet" },
+      h("p", { class: "muted", style: { margin: 0 } }, "Çanta, kavanoz, takı gibi ürünlerin arka planını kaldırın ya da değiştirin. Ürünün kendisi değişmemelidir."),
+      preview, modeBox, styleBox, custom, msg,
+      h("div", { class: "notice" }, icon("alert", 20), h("span", {}, "Yapay zeka ürününüzün rengini ya da şeklini değiştirirse sonucu kullanmayın; alıcıya ürünün gerçek hâlini göstermelisiniz. Düzenlenen görseller için ilan açıklamasına “yapay zeka ile düzenlenmiştir” notu otomatik eklenir.")),
+      actions,
+    ));
   }
 
   function photoTips() {
@@ -239,7 +321,7 @@ export default async function render(root, { query = {} } = {}) {
           h("h3", {}, "Fotoğraf", h("span", { class: "req" }, " *"), photoCount),
           h("button", { type: "button", class: "chip chip-brand", onclick: photoTips }, "Fotoğraf ipuçları")),
         h("p", { class: "small muted", style: { margin: "0 0 12px" } }, `En az 1, en çok ${MAX_PHOTOS} fotoğraf. İlk fotoğraf vitrinde görünür.`),
-        h("div", { class: "field", "data-field": "photos" }, photoGrid, h("div", { class: "field-error", hidden: true })),
+        h("div", { class: "field", "data-field": "photos" }, photoGrid, aiNote, h("div", { class: "field-error", hidden: true })),
         fileInput),
 
         panel(1,
@@ -396,7 +478,7 @@ export default async function render(root, { query = {} } = {}) {
     form.replaceChildren(statusScreen("refresh", "Vitrine koyuyorum…", { spin: true }));
     window.scrollTo(0, 0);
     try {
-      const product = await publishProduct({ ...draft, title: tidyTitle(draft.title), description: tidyText(draft.description) });
+      const product = await publishProduct({ ...draft, title: tidyTitle(draft.title), description: withAiNote(tidyText(draft.description), aiUsed(), DESC_MAX) });
       const seconds = Math.round((Date.now() - draft.startedAt) / 1000);
       track("listing_published", { seconds, photos: draft.photos.length, used_voice: !!draft.transcript });
       LS.set("draft", null);
@@ -431,7 +513,7 @@ export default async function render(root, { query = {} } = {}) {
     form.replaceChildren(statusScreen("refresh", "Kaydediyorum…", { spin: true }));
     window.scrollTo(0, 0);
     try {
-      await updateProduct(editId, { ...draft, title: tidyTitle(draft.title), description: tidyText(draft.description) }, original.photos || []);
+      await updateProduct(editId, { ...draft, title: tidyTitle(draft.title), description: withAiNote(tidyText(draft.description), aiUsed(), DESC_MAX) }, original.photos || []);
       track("listing_edited", {});
       toast("Değişiklikler kaydedildi.");
       navigate(`/urun/${editId}`);

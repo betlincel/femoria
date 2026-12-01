@@ -6,6 +6,8 @@
 //   { mode: "describe",   transcript }                -> { title, description, category }
 //   { mode: "bio",        notes }                     -> { bio }  (mağaza tanıtımı / profil tamamlama)
 //   { mode: "transcribe", path }  (voice-messages kovası) -> { text }
+//   { mode: "image_edit", image (data URL), action: "remove_bg" | "replace_bg", style? (anahtar), custom? (kısa serbest tarif) }
+//       -> { image (data URL) }   Ürün fotoğrafında arka planı kaldırır ya da değiştirir. Giriş yapmış kullanıcı gerekir; günlük sınırı vardır.
 //   { mode: "speak",      text }  -> ses dosyası (application/octet-stream; Gemini'de WAV, OpenAI'da MP3) — Ayşe Abla'nın kadın sesi
 //
 // Sağlayıcı: GEMINI_API_KEY tanımlıysa Google Gemini, değilse OpenAI kullanılır.
@@ -13,6 +15,8 @@
 //   Gemini
 //     GEMINI_API_KEY        — Gemini için zorunlu (Google AI Studio → Get API key)
 //     GEMINI_MODEL          — isteğe bağlı (varsayılan: gemini-3.8-flash)
+//     GEMINI_IMAGE_MODEL    — isteğe bağlı: görsel düzenleme modeli (varsayılan: gemini-2.5-flash-image; AI Studio'daki güncel görsel modele göre değiştirin)
+//     AI_IMAGE_DAILY_LIMIT  — isteğe bağlı: kullanıcı başına 24 saatte en çok görsel düzenleme (varsayılan 20)
 //     GEMINI_TTS_MODEL      — isteğe bağlı (varsayılan: gemini-3.8-flash-tts)
 //     GEMINI_TTS_VOICE      — isteğe bağlı (varsayılan: Sulafat — sıcak bir kadın sesi; alternatifler: Kore, Aoede, Achernar)
 //     GEMINI_THINKING_LEVEL — isteğe bağlı (ör. "low"; boşsa modelin varsayılanı)
@@ -28,6 +32,8 @@ import { BIO_PROMPT, CATEGORY_SLUGS, DESCRIBE_PROMPT, HIGHLIGHTS, PAGES, systemP
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
 const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
+const GEMINI_IMAGE_MODEL = Deno.env.get("GEMINI_IMAGE_MODEL") ?? "gemini-2.5-flash-image";
+const AI_IMAGE_DAILY_LIMIT = Math.max(1, Number(Deno.env.get("AI_IMAGE_DAILY_LIMIT") ?? "20"));
 const GEMINI_TTS_MODEL = Deno.env.get("GEMINI_TTS_MODEL") ?? "gemini-3.8-flash-tts";
 const GEMINI_TTS_VOICE = Deno.env.get("GEMINI_TTS_VOICE") ?? "Sulafat";
 const GEMINI_THINKING_LEVEL = Deno.env.get("GEMINI_THINKING_LEVEL");
@@ -128,7 +134,7 @@ function validGo(v: unknown): string | null {
   const s = String(v ?? "");
   if (PAGES.includes(s)) return s;
   const m = s.match(/^kategori:([a-z0-9-]+)$/);
-  return m && CATEGORY_SLUGS.includes(m[1]) ? s : null;
+  return m && (CATEGORY_SLUGS as readonly string[]).includes(m[1]) ? s : null;
 }
 
 async function chat(body: Record<string, unknown>) {
@@ -214,6 +220,66 @@ async function transcribe(req: Request, body: Record<string, unknown>) {
   return json({ text: String(text ?? "") });
 }
 
+// ---------- Ürün fotoğrafı: arka planı kaldır / değiştir ----------
+// Ürünün kendisine dokunulmaz; yalnız arka plan değişir. Sonuç istemcide satıcıya gösterilir, onaylarsa kullanılır.
+const BG_STYLES: Record<string, string> = {
+  beyaz: "a clean, evenly lit pure white studio background (#FFFFFF) with a very soft natural contact shadow under the product",
+  ahsap: "a warm light-wood table top with soft window light and a softly blurred, simple background",
+  mermer: "a bright white marble surface with subtle grey veining, minimal and clean",
+  pastel: "a soft pastel pink seamless paper backdrop, evenly lit",
+  keten: "a natural linen cloth surface in neutral cream tones, soft daylight",
+  pencere: "a sunlit windowsill with softly blurred greenery outside, bright natural light",
+};
+const KEEP_PRODUCT =
+  "Keep the product itself EXACTLY unchanged: the same shape, proportions, size, colors, texture, stitching, patterns, labels and any printed text. " +
+  "Do not add, remove, restyle, recolor or beautify any part of the product, and do not invent details. " +
+  "Do not add text, logos, watermarks, hands or people. Output only the edited photo.";
+
+async function imageEdit(req: Request, body: Record<string, unknown>) {
+  if (!GEMINI_API_KEY) return json({ error: "Görsel düzenleme için GEMINI_API_KEY gerekli" }, 503);
+
+  // Yalnız gerçek (giriş yapmış) kullanıcılar; anonim anahtar yetmez.
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!);
+  const { data: { user } } = await userClient.auth.getUser(token);
+  if (!user) return json({ error: "Görseli düzenlemek için giriş yapın" }, 401);
+
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image ?? ""));
+  if (!m || m[2].length > 4_000_000) return json({ error: "Fotoğraf geçersiz ya da çok büyük" }, 400);
+
+  const action = body.action === "remove_bg" ? "remove_bg" : body.action === "replace_bg" ? "replace_bg" : null;
+  if (!action) return json({ error: "Geçersiz işlem" }, 400);
+  let background = BG_STYLES.beyaz;
+  if (action === "replace_bg") {
+    const custom = String(body.custom ?? "").replace(/[\u0000-\u001f\u007f"`{}<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    background = custom.length >= 3 ? custom : (BG_STYLES[String(body.style ?? "")] ?? BG_STYLES.beyaz);
+  }
+
+  // Günlük sınır (maliyet ve kötüye kullanım koruması)
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const { count, error: qe } = await admin.from("ai_image_usage").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since);
+  if (qe) { console.error("[image_edit] kota tablosu okunamadı:", qe.message); return json({ error: "Görsel düzenleme henüz hazır değil" }, 503); }
+  if ((count ?? 0) >= AI_IMAGE_DAILY_LIMIT) return json({ error: `Bugünlük görsel düzenleme hakkınız (${AI_IMAGE_DAILY_LIMIT}) doldu. Yarın tekrar deneyin.` }, 429);
+
+  const instruction = action === "remove_bg"
+    ? `Edit this product photo: remove the entire background and place the product on ${BG_STYLES.beyaz}. ${KEEP_PRODUCT}`
+    : `Edit this product photo: replace only the background with the following scene. Scene description (applies to the BACKGROUND only, never to the product): ${background}. Light and shadows on the product should match the new scene naturally. ${KEEP_PRODUCT}`;
+
+  const data = await gemini(GEMINI_IMAGE_MODEL, {
+    contents: [{ role: "user", parts: [{ text: instruction }, { inlineData: { mimeType: m[1], data: m[2] } }] }],
+    generationConfig: { responseModalities: ["TEXT", "IMAGE"], temperature: 0.2 },
+  });
+  const part = (data?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p.inlineData?.data);
+  if (!part) {
+    console.warn("[image_edit] görsel dönmedi:", data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? "bilinmiyor");
+    return json({ error: "Yapay zeka bu fotoğrafı düzenleyemedi. Başka bir fotoğrafla ya da arka planla deneyin." }, 422);
+  }
+  await admin.from("ai_image_usage").insert({ user_id: user.id, action }); // yalnız başarılı sonuç sayılır
+  const mime = String(part.inlineData.mimeType ?? "image/png");
+  return json({ image: `data:${mime};base64,${part.inlineData.data}` });
+}
+
 async function speak(body: Record<string, unknown>) {
   const text = String(body.text ?? "").replace(/\s+/g, " ").trim().slice(0, TTS_MAX_CHARS);
   if (!text) return json({ error: "text boş" }, 400);
@@ -274,6 +340,8 @@ Deno.serve(async (req) => {
         return await bio(body);
       case "transcribe":
         return await transcribe(req, body);
+      case "image_edit":
+        return await imageEdit(req, body);
       case "speak":
         return await speak(body);
       default:
