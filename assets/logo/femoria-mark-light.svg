@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 40 432 432">
+  <!-- M: sivri uçlu lale yaprakları (dış bacaklar) ve V -->
+  <path fill="#4A0C21" d="M122 290V150L150 96L256 202L362 96L390 150V290H336V182L256 262L176 182V290Z"/>
+  <!-- lale kalbi: orta yaprak -->
+  <path fill="#E8336D" d="M256 64C292 108 298 158 256 196C214 158 220 108 256 64Z"/>
+  <!-- F: sap + iki yaprak kol -->
+  <path fill="#4A0C21" d="M239 262H275V452H239Z"/>
+  <path fill="#4A0C21" d="M275 318H372L350 352H275Z"/>
+  <path fill="#4A0C21" d="M275 380H336L318 412H275Z"/>
+
+</svg>
