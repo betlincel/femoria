@@ -40,6 +40,13 @@ route(/^\/yonetim$/, "urunler", () => import("./views/yonetim.js"), "medium");
 route(/^\/yasal\/([\w-]+)$/, "aydinlatma", () => import("./views/yasal.js"), "medium");
 route(/^\/aydinlatma$/, "aydinlatma", () => import("./views/aydinlatma.js"), "medium");
 
+// Rehber bağlantısı: rehbere hiç bakmamış kullanıcıda küçük bir dikkat noktası durur
+function paintGuideHint() {
+  document.getElementById("guide-link")?.classList.toggle("attn", !LS.get("guide_seen"));
+}
+paintGuideHint();
+onRoute(({ screen }) => { if (screen === "rehber") { LS.set("guide_seen", true); paintGuideHint(); } });
+
 // Alt menüde aktif sekme
 onRoute(({ screen }) => {
   document.querySelectorAll(".bottom-nav a, .header-link").forEach((a) => {
