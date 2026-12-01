@@ -1924,3 +1924,34 @@ body { background: #fff; }
 .guide summary::after { content: "+"; font-size: 1.3rem; line-height: 1; color: var(--accent); }
 .guide details[open] summary::after { content: "−"; }
 .guide details > p { margin: 0; padding: 0 18px 16px; }
+
+/* Başlıktaki rehber (kitapçık) bağlantısı */
+.guide-link { gap: 8px; }
+.guide-link .hl-ico { position: relative; color: var(--brand); }
+.guide-label { display: none; font-weight: 600; font-size: .9rem; color: var(--brand); }
+@media (min-width: 1100px) { .guide-link .guide-label { display: inline; } }
+.guide-link.attn .hl-ico::after { content: ""; position: absolute; top: -3px; right: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #fff; animation: guide-ping 2s ease-out infinite; }
+@keyframes guide-ping { 0% { box-shadow: 0 0 0 2px #fff, 0 0 0 0 rgba(232, 51, 109, .5); } 70% { box-shadow: 0 0 0 2px #fff, 0 0 0 9px rgba(232, 51, 109, 0); } 100% { box-shadow: 0 0 0 2px #fff, 0 0 0 0 rgba(232, 51, 109, 0); } }
+@media (prefers-reduced-motion: reduce) { .guide-link.attn .hl-ico::after { animation: none; } }
+.guide-link .hl-ico .icon { width: 24px; height: 24px; }
+.guide-link { padding: 4px 10px; }
+@media (max-width: 1099px) { .guide-link { width: 48px; justify-content: center; padding: 4px; } }
+
+/* Orta genişlikte (tablet / küçük dizüstü) başlık sığsın */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .header-inner { grid-template-columns: auto minmax(140px, 1fr) auto auto; gap: 6px 12px; padding: 12px 16px 0; }
+  .brand-name { font-size: 1.5rem; }
+  #account-label { display: none; }
+  .place-pill { padding: 0 10px; }
+  #place-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-search .btn { padding: 8px 14px; }
+  .btn.header-sell { margin-left: 2px; padding: 10px 16px; }
+  .category-bar { margin: 0 -16px; padding: 0 16px; }
+}
+@media (max-width: 899px) {
+  .brand-name { font-size: 1.4rem; }
+  .brand-mark { width: 32px; height: 32px; }
+  .header-actions { gap: 0; }
+  .header-link.icon-only, .guide-link { width: 42px; padding: 4px; }
+  .header-link { padding-left: 6px; padding-right: 6px; }
+}
