@@ -1,6 +1,6 @@
 // Ekranlar arasında paylaşılan bileşenler.
 import { h, formatPrice, formatDistance, toast, sheet, icon, withIcon } from "./ui.js";
-import { categoryIconName } from "./icons.js";
+import { categoryBadge } from "./category-art.js";
 import { photoUrl, getLocations } from "./api.js";
 import { state, hasLocationConsent, recordLocationConsent } from "./store.js";
 import { LOCATION_SUMMARY } from "./kvkk.js";
@@ -20,7 +20,7 @@ export function productPhoto(product, cls = "ph") {
   const url = photoUrl(product.photos?.[0]);
   return url
     ? h("img", { class: cls, src: url, alt: product.title, loading: "lazy" })
-    : h("div", { class: cls, "aria-hidden": "true" }, icon(categoryIconName(product.category)));
+    : h("div", { class: cls, "aria-hidden": "true" }, categoryBadge(product.category, { size: 64 }));
 }
 
 // ---------- Favori (kalp) düğmesi ----------
@@ -113,7 +113,7 @@ export function productCard(p) {
   return h("div", { class: "pcard" },
     h("a", { class: "pcard-link", href: `#/urun/${p.id}` },
     h("div", { class: "pcard-img" },
-      url ? h("img", { src: url, alt: p.title, loading: "lazy" }) : h("span", { class: "ph-badge", "aria-hidden": "true" }, icon(categoryIconName(p.category), 40)),
+      url ? h("img", { src: url, alt: p.title, loading: "lazy" }) : categoryBadge(p.category, { size: 92, cls: "ph-badge" }),
       p.status === "satildi" ? h("span", { class: "chip pcard-badge" }, "Satıldı") : null,
     ),
     h("div", { class: "pcard-body" },

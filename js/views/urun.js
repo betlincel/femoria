@@ -1,6 +1,6 @@
 // Ürün sayfası — solda galeri, sağda fiyat ve "Satıcıya yaz" kutusu, altında satıcı ve güven bilgisi.
 import { h, formatPrice, formatDistance, monthsSince, toast, loading, emptyState, ask, icon, withIcon } from "../ui.js";
-import { categoryIconName } from "../icons.js";
+import { categoryBadge } from "../category-art.js";
 import { state } from "../store.js";
 import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
 import { badgeChips, breadcrumb, favButton, cartButton, productRow } from "../components.js";
@@ -27,7 +27,7 @@ export default async function render(root, { params: [id] }) {
   const photos = p.photos.map(photoUrl).filter(Boolean);
   const main = photos.length
     ? h("img", { class: "main-img", src: photos[0], alt: p.title })
-    : h("div", { class: "main-img", style: { display: "grid", placeItems: "center", color: "var(--text-faint)" } }, icon(categoryIconName(p.category), 96));
+    : h("div", { class: "main-img", style: { display: "grid", placeItems: "center", color: "var(--text-faint)" } }, categoryBadge(p.category, { size: 190 }));
   const seller = p.seller || {};
   const months = seller.created_at ? monthsSince(seller.created_at) : 0;
   const verified = seller.email_verified || seller.phone_verified;
