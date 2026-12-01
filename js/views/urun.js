@@ -5,6 +5,7 @@ import { state } from "../store.js";
 import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
 import { badgeChips, breadcrumb, favButton, cartButton, productRow } from "../components.js";
 import { rememberProduct } from "../recent.js";
+import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
 import { starsText } from "./magaza.js";
@@ -37,7 +38,8 @@ export default async function render(root, { params: [id] }) {
     h("div", { class: "product-layout" },
       // ----- Galeri -----
       h("div", { class: "product-gallery stack" },
-        main,
+        h("div", { class: "main-wrap" }, main,
+          photos.length && hasAiNote(p.description) ? h("span", { class: "ai-badge" }, icon("sparkles", 14), "Görsel yapay zeka ile düzenlenmiştir") : null),
         photos.length > 1 ? h("div", { class: "thumbs" }, photos.map((u, i) => h("button", {
           style: { padding: 0, border: 0, background: "none", cursor: "pointer" }, "aria-label": `Fotoğraf ${i + 1}`,
           onclick: () => (main.src = u),

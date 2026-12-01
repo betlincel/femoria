@@ -365,6 +365,24 @@ export async function prepareImage(source, maxSide = 1280) {
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
+/** Görseli renk düzeltmesi yapmadan JPEG'e çevirip küçültür (yapay zeka çıktısı için; şeffaflık beyaza basılır). */
+export async function recompressImage(source, maxSide = 1280, quality = 0.9) {
+  const img = await loadImage(source);
+  const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+  const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(img.width * scale), height: Math.round(img.height * scale) });
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+/** Bir adresteki (ör. yüklü ürün fotoğrafı) görseli data URL olarak alır. */
+export async function urlToDataUrl(url) {
+  const blob = await (await fetch(url, { mode: "cors" })).blob();
+  return await recompressImage(blob);
+}
+
 function loadImage(source) {
   return new Promise((resolve, reject) => {
     const img = new Image();
