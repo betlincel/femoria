@@ -10,6 +10,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json } from "../_shared/cors.ts";
+import { secretEquals } from "../_shared/secure.ts";
 import { iyzicoConfigured } from "../_shared/iyzico.ts";
 import { approveOrder, finalizeCheckout, refundOrder, releaseCheckoutStock } from "../_shared/orders.ts";
 import { mailConfigured, sendMail } from "../_shared/mail.ts";
@@ -127,7 +128,7 @@ async function sendEmails(log: string[]) {
 }
 
 Deno.serve(async (req) => {
-  if (!SECRET || req.headers.get("x-cron-secret") !== SECRET) return json({ error: "Yetkisiz" }, 401);
+  if (!(await secretEquals(req.headers.get("x-cron-secret") ?? "", SECRET))) return json({ error: "Yetkisiz" }, 401);
   const log: string[] = [];
   const step = async (name: string, fn: (l: string[]) => Promise<void>) => {
     try { await fn(log); } catch (e) { log.push(`${name}: HATA ${(e as Error).message}`); }

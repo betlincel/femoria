@@ -1,73 +1,36 @@
-// Renkli kategori görselleri: her ana kategori için canlı, düz renkli bir çizim + gradyanlı yuvarlak zemin.
-// (Çizgi simgelerin yerine ana sayfada ve fotoğrafı olmayan ürün kartlarında kullanılır.)
+// Kategori simgeleri ve pastel tonları (Stitch tasarımından). Her ana kategori için çizgi simge + arka plan/yazı tonu.
 import { h } from "./ui.js";
 import { groupSlugOf } from "./categories-data.js";
 
-const S = (inner) => `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${inner}</svg>`;
+const GLYPHS = {"yemek": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 13h16a7 7 0 0 1-14 0Z\"/><path d=\"M3 13h18\"/><path d=\"M9 6c0 1.5-1.5 2-1.5 3.5\"/><path d=\"M12.5 5c0 1.5-1.5 2-1.5 3.5\"/><path d=\"M16 6c0 1.5-1.5 2-1.5 3.5\"/></svg>", "orgu": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"11\" cy=\"13\" r=\"6.5\"/><path d=\"M7.5 8.5c2 2 5 4 8.5 4.5\"/><path d=\"M6.5 13c2.5.5 6 2 8.5 4.5\"/><path d=\"M17.5 19.5c2 0 3.5-1 3.5-2.5\"/><path d=\"m16 5 4-2\"/></svg>", "taki": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M6 5a8 8 0 0 0 12 0\"/><circle cx=\"12\" cy=\"15\" r=\"3\"/><circle cx=\"12\" cy=\"15\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\"/></svg>", "ev-susu": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 4h8l-1 5c2.5 2 3 5.5 1.5 8.5-.6 1.2-1.8 2.5-4.5 2.5s-3.9-1.3-4.5-2.5C6 14.5 6.5 11 9 9L8 4Z\"/><path d=\"M9.5 14h5\"/></svg>", "kurutmalik": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v18\"/><path d=\"M12 8c-3-1-4-3-4-5 2 0 4 2 4 5Z\"/><path d=\"M12 8c3-1 4-3 4-5-2 0-4 2-4 5Z\"/><path d=\"M12 14c-3-1-4-3-4-5 2 0 4 2 4 5Z\"/><path d=\"M12 14c3-1 4-3 4-5-2 0-4 2-4 5Z\"/></svg>", "giyim": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 4h8l2 4-3 2v10H9V10L6 8l2-4Z\"/><path d=\"M10 4c0 1.5 4 1.5 4 0\"/></svg>", "bebek": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 20s-7-4.5-7-9.5A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.5C19 15.5 12 20 12 20Z\"/><path d=\"M10 12.5c.8.8 3.2.8 4 0\"/></svg>", "bakim": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"10\" rx=\"3\"/><path d=\"M8 13h8\"/><circle cx=\"9\" cy=\"5.5\" r=\"1.5\"/><circle cx=\"14.5\" cy=\"4.5\" r=\"1\"/><circle cx=\"17\" cy=\"6.5\" r=\"1\"/></svg>", "hediyelik": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"/><path d=\"M12 9v11\"/><path d=\"M4 13h16\"/><path d=\"M12 9c-2.5 0-4.5-1.2-4.5-2.8S9 4 10.5 5.2L12 9Z\"/><path d=\"M12 9c2.5 0 4.5-1.2 4.5-2.8S15 4 13.5 5.2L12 9Z\"/></svg>", "bahce": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 20h10l1-6H6l1 6Z\"/><path d=\"M12 14V7\"/><path d=\"M12 10c-3.5 0-5-2.5-5-5 3 0 5 1.8 5 5Z\"/><path d=\"M12 8c3.5 0 5-2.5 5-5-3 0-5 1.8-5 5Z\"/></svg>", "diger": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3l2.2 5.2L19.5 10l-5.3 1.8L12 17l-2.2-5.2L4.5 10l5.3-1.8L12 3Z\"/><circle cx=\"18\" cy=\"18\" r=\"1.5\"/></svg>"};
+const TINTS = {"yemek": ["#FDF5E8", "#925812"], "orgu": ["#EFF5F0", "#355E3B"], "taki": ["#FCF7E6", "#856404"], "ev-susu": ["#EDF5F6", "#245D66"], "kurutmalik": ["#FBEFE9", "#9A4322"], "giyim": ["#F4F1FA", "#5B408E"], "bebek": ["#FDF0ED", "#9E3F31"], "bakim": ["#F3F0FA", "#553C8B"], "hediyelik": ["#FCEFF3", "#8C2D4D"], "bahce": ["#EEF6EE", "#2E6930"], "diger": ["#F4F2F3", "#4A3D42"]};
 
-const ART = {
-  // Reçel kavanozu
-  yemek: S(`<rect x="16" y="8" width="32" height="9" rx="2" fill="#FFD166"/><rect x="18" y="17" width="28" height="3" fill="#E39B0B"/>
-    <path d="M15 23h34v27a7 7 0 0 1-7 7H22a7 7 0 0 1-7-7z" fill="#E11D48"/><rect x="21" y="30" width="22" height="15" rx="2" fill="#fff"/>
-    <circle cx="32" cy="37.5" r="4.5" fill="#FF6B8B"/><path d="M19 27v20" stroke="#FF9DB4" stroke-width="2.5" stroke-linecap="round"/>`),
-  // Yün yumağı ve şişler
-  orgu: S(`<circle cx="31" cy="36" r="19" fill="#FFC93C"/><path d="M14 31c10 2 22 8 31 19M13 40c10 0 20 5 27 14M22 20c9 3 18 10 24 21" stroke="#F08A00" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M46 8L22 54" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M54 24L16 50" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
-    <circle cx="46" cy="8" r="3.4" fill="#FF3D8B"/><circle cx="54" cy="24" r="3.4" fill="#FF3D8B"/>`),
-  // Pırlanta
-  taki: S(`<path d="M12 25l9-13h22l9 13-20 28z" fill="#8FF2FF"/><path d="M12 25h40L32 53z" fill="#2FB8F2"/><path d="M21 12l-3 13h28l-3-13" fill="#C9F8FF"/>
-    <path d="M23 25l9 28 9-28z" fill="#1B8FD0" opacity=".65"/><path d="M50 8l1.6 4 4 1.6-4 1.6L50 19l-1.6-3.8-4-1.6 4-1.6z" fill="#fff"/>`),
-  // Vazo ve çiçekler
-  "ev-susu": S(`<path d="M24 34h16l5 18a4 4 0 0 1-4 5H23a4 4 0 0 1-4-5z" fill="#00B8A9"/><path d="M24 34c1-4 15-4 16 0z" fill="#008C80"/>
-    <path d="M32 33V18M32 30l-9-10M32 28l10-12" stroke="#1B7A3A" stroke-width="2.6" stroke-linecap="round"/>
-    <circle cx="32" cy="13" r="6.5" fill="#FF3D8B"/><circle cx="32" cy="13" r="2.6" fill="#FFE082"/><circle cx="21" cy="18" r="5.5" fill="#fff"/><circle cx="21" cy="18" r="2" fill="#FFB300"/><circle cx="43" cy="14" r="5.5" fill="#FF6B6B"/>`),
-  // Kuru kayısı ve güneş
-  kurutmalik: S(`<circle cx="46" cy="16" r="8" fill="#FFE066"/><path d="M46 3v4M46 25v4M33 16h4M55 16h4M37 7l3 3M52 22l3 3M55 7l-3 3M40 22l-3 3" stroke="#FFE066" stroke-width="2.4" stroke-linecap="round"/>
-    <circle cx="26" cy="38" r="17" fill="#FF9F1C"/><circle cx="26" cy="38" r="12" fill="#FFB84D"/><ellipse cx="26" cy="38" rx="5" ry="6.5" fill="#B5651D"/><path d="M26 20c1-5 6-8 10-8-1 5-4 8-10 8z" fill="#2E9E4F"/>`),
-  // Tişört
-  giyim: S(`<path d="M21 10l-14 9 7 12 7-4v27h26V27l7 4 7-12-14-9c-2 4-6 7-11 7s-9-3-11-7z" fill="#fff"/>
-    <path d="M24 10c2 4 6 7 8 7s6-3 8-7" fill="none" stroke="#FFB3CF" stroke-width="2.6"/><path d="M32 46c-6-4-8-8-6-11 2-3 5-2 6 0 1-2 4-3 6 0 2 3 0 7-6 11z" fill="#FF3D8B"/>`),
-  // Ayıcık
-  bebek: S(`<circle cx="15" cy="17" r="8" fill="#B8742E"/><circle cx="49" cy="17" r="8" fill="#B8742E"/><circle cx="15" cy="17" r="4" fill="#F3C48C"/><circle cx="49" cy="17" r="4" fill="#F3C48C"/>
-    <circle cx="32" cy="35" r="23" fill="#C98A3D"/><ellipse cx="32" cy="43" rx="11" ry="8.5" fill="#F7D9A8"/><circle cx="23" cy="31" r="3" fill="#3B2412"/><circle cx="41" cy="31" r="3" fill="#3B2412"/>
-    <ellipse cx="32" cy="40" rx="4" ry="3" fill="#3B2412"/><path d="M32 43v3M28 47c2 2 6 2 8 0" stroke="#3B2412" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20" cy="39" r="3" fill="#FF8FA3" opacity=".7"/><circle cx="44" cy="39" r="3" fill="#FF8FA3" opacity=".7"/>`),
-  // Sabun ve baloncuklar
-  bakim: S(`<rect x="10" y="28" width="38" height="22" rx="7" fill="#FF8FB1"/><rect x="10" y="28" width="38" height="8" rx="4" fill="#FFB3CC"/><path d="M18 43h22" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
-    <circle cx="46" cy="18" r="8" fill="#fff" opacity=".9"/><circle cx="46" cy="18" r="3" fill="#BDF3FF"/><circle cx="29" cy="15" r="5.5" fill="#fff" opacity=".85"/><circle cx="54" cy="36" r="4.5" fill="#fff" opacity=".8"/><circle cx="19" cy="21" r="3.5" fill="#fff" opacity=".7"/>`),
-  // Hediye kutusu
-  hediyelik: S(`<rect x="11" y="29" width="42" height="26" fill="#FFD166"/><rect x="9" y="21" width="46" height="11" fill="#FFC233"/><rect x="29" y="21" width="6" height="34" fill="#E11D48"/>
-    <path d="M32 21c-10-1-15-4-12-9 3-4 9 1 12 9zM32 21c10-1 15-4 12-9-3-4-9 1-12 9z" fill="#FF3D68"/><circle cx="32" cy="21" r="3.4" fill="#B3123A"/>`),
-  // Saksıda bitki
-  bahce: S(`<path d="M20 40h24l-3 16H23z" fill="#E4572E"/><rect x="18" y="35" width="28" height="7" fill="#F2703E"/>
-    <path d="M32 36V18" stroke="#166534" stroke-width="3" stroke-linecap="round"/><path d="M32 30c-11 0-16-8-15-15 10 0 15 6 15 15z" fill="#16A34A"/><path d="M32 24c9 0 14-6 14-13-9 0-14 5-14 13z" fill="#4ADE80"/>`),
-  // Yıldız
-  diger: S(`<path d="M32 8l6.5 14.5L54 24l-11.5 10.5L46 50 32 42 18 50l3.5-15.5L10 24l15.5-1.5z" fill="#FFD166"/><path d="M32 8l6.5 14.5L54 24 32 28z" fill="#FFE8A3"/><circle cx="50" cy="12" r="3" fill="#fff"/>`),
-};
+const groupOf = (slug) => { const g = groupSlugOf(slug); return GLYPHS[g] ? g : "diger"; };
+export const categoryTint = (slug) => { const [bg, fg] = TINTS[groupOf(slug)]; return { bg, fg }; };
+export const categoryGlyphSvg = (slug) => GLYPHS[groupOf(slug)];
+export const categoryArtSvg = categoryGlyphSvg;
+export const categoryColors = (slug) => { const [bg, fg] = TINTS[groupOf(slug)]; return [bg, fg]; };
 
-// Yuvarlak zeminin gradyanı (ring rengi = ilk renk)
-const COLORS = {
-  yemek: ["#FF9A62", "#FF3D68"], orgu: ["#9B6BFF", "#D24BF5"], taki: ["#41B0FF", "#6C5CE7"], "ev-susu": ["#FFD35A", "#FF9F43"],
-  kurutmalik: ["#8BE15B", "#17B26A"], giyim: ["#FF74B4", "#FF3D8B"], bebek: ["#82D6FF", "#3A8DFF"], bakim: ["#34E0C8", "#00A8A0"],
-  hediyelik: ["#B58CFF", "#7C4DFF"], bahce: ["#B5F04D", "#3DD16F"], diger: ["#FF9EBB", "#E8336D"],
-};
-
-const groupOf = (slug) => { const g = groupSlugOf(slug); return ART[g] ? g : "diger"; };
-export const categoryColors = (slug) => COLORS[groupOf(slug)];
-export const categoryArtSvg = (slug) => ART[groupOf(slug)];
-
-/** Gradyanlı, halkalı yuvarlak kategori görseli. size: piksel. */
-export function categoryBadge(slug, { size = 72, cls = "" } = {}) {
-  const [c1, c2] = categoryColors(slug);
+/** Yuvarlak, pastel zeminli kategori simgesi. size: piksel (varsayılan 56). */
+export function categoryBadge(slug, { size = 56, cls = "" } = {}) {
+  const { bg, fg } = categoryTint(slug);
   return h("span", {
     class: `cat-badge ${cls}`, "aria-hidden": "true",
-    style: { width: `${size}px`, height: `${size}px`, background: `linear-gradient(145deg, ${c1}, ${c2})`, boxShadow: `0 0 0 2.5px ${c1}, 0 8px 18px rgba(74, 12, 33, .18)` },
-    html: categoryArtSvg(slug),
+    style: { width: `${size}px`, height: `${size}px`, backgroundColor: bg, color: fg },
+    html: GLYPHS[groupOf(slug)],
   });
 }
 
-/** "Tümü" yuvarlağı: ana renkte zemin, renkli noktalar */
-export function allBadge(size = 72) {
-  const dots = ["#FF5E7E", "#FFC933", "#5BE1C6", "#7DB8FF", "#C58BFF", "#FF9F43", "#7BE05B", "#FF74B4", "#41B0FF"];
-  const svg = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">${dots.map((c, i) => `<circle cx="${18 + (i % 3) * 14}" cy="${18 + Math.floor(i / 3) * 14}" r="5" fill="${c}"/>`).join("")}</svg>`;
-  return h("span", { class: "cat-badge cat-badge-all", "aria-hidden": "true", style: { width: `${size}px`, height: `${size}px`, background: "linear-gradient(145deg, #4A0C21, #8E1B45)", boxShadow: "0 0 0 2.5px #4A0C21, 0 8px 18px rgba(74, 12, 33, .18)" }, html: svg });
+/** Fotoğrafsız ürün görseli: kategori tonunda zemin, ortada beyaz yuvarlak içinde simge. */
+export function categoryPlaceholder(slug, label = "") {
+  const { bg, fg } = categoryTint(slug);
+  return h("div", { class: "cat-ph", style: { backgroundColor: bg, color: fg }, role: "img", "aria-label": label },
+    h("span", { class: "cat-ph-dots", "aria-hidden": "true" }),
+    h("span", { class: "cat-ph-disc", "aria-hidden": "true", html: GLYPHS[groupOf(slug)] }));
+}
+
+/** "Tümü" yuvarlağı */
+export function allBadge(size = 56) {
+  return h("span", { class: "cat-badge", "aria-hidden": "true", style: { width: `${size}px`, height: `${size}px`, backgroundColor: "#6E1E39", color: "#fff" },
+    html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>' });
 }

@@ -1,5 +1,5 @@
 // Ürün sayfası — solda galeri, sağda fiyat ve "Satıcıya yaz" kutusu, altında satıcı ve güven bilgisi.
-import { h, formatPrice, formatDistance, monthsSince, toast, loading, emptyState, ask, icon, withIcon } from "../ui.js";
+import { h, formatPrice, formatDistance, monthsSince, toast, loading, emptyState, ask, icon, withIcon, safeImageUrl } from "../ui.js";
 import { categoryBadge } from "../category-art.js";
 import { state } from "../store.js";
 import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
@@ -71,7 +71,7 @@ export default async function render(root, { params: [id] }) {
         h("section", { class: "card stack" },
           h("h2", { style: { margin: 0 } }, "Satıcı"),
           h("div", { class: "profile-head" },
-            h("span", { class: "avatar avatar-sm" }, seller.avatar_url ? h("img", { src: seller.avatar_url, alt: "" }) : (seller.full_name || "?")[0].toLocaleUpperCase("tr-TR")),
+            h("span", { class: "avatar avatar-sm" }, safeImageUrl(seller.avatar_url) ? h("img", { src: safeImageUrl(seller.avatar_url), alt: "" }) : (seller.full_name || "?")[0].toLocaleUpperCase("tr-TR")),
             h("div", {},
               h("strong", {}, seller.full_name || "Komşu"),
               h("div", { class: "meta" }, months ? `Femoria'da ${months} aydır` : "Femoria'ya yeni katıldı"),

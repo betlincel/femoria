@@ -12,13 +12,13 @@
 //                 PLATFORM_COMMISSION (varsayılan 0.10 = %10), SITE_URL (ödeme sonrası dönüş için yedek adres).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { corsHeaders, json } from "../_shared/cors.ts";
+import { json, safeReturnUrl, withCors } from "../_shared/cors.ts";
 import { iyzico, iyzicoConfigured, price } from "../_shared/iyzico.ts";
 import { approveOrder, refundOrder, releaseCheckoutStock } from "../_shared/orders.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const COMMISSION = Math.min(Math.max(Number(Deno.env.get("PLATFORM_COMMISSION") ?? "0.10"), 0), 0.5);
+const COMMISSION = (() => { const c = Number(Deno.env.get("PLATFORM_COMMISSION") ?? "0.10"); return Number.isFinite(c) ? Math.min(Math.max(c, 0), 0.5) : 0.10; })();
 const SITE_URL = Deno.env.get("SITE_URL") ?? "";
 
 const admin = () => createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
@@ -107,6 +107,10 @@ async function checkout(req: Request, user: { id: string; email?: string; create
   if (!addr.city || !addr.district || addr.line.length < 10) return fail("İl, ilçe ve açık adresi yazın.");
 
   const db = admin();
+  // Stok kilitleme kötüye kullanımına karşı: aynı alıcının aynı anda açık ödeme sayısı sınırlı
+  const { count: pending } = await db.from("checkouts").select("id", { count: "exact", head: true })
+    .eq("buyer_id", user.id).eq("status", "bekliyor").gte("created_at", new Date(Date.now() - 45 * 60e3).toISOString());
+  if ((pending ?? 0) >= 5) return fail("Tamamlanmamış çok sayıda ödemeniz var. Biraz bekleyip tekrar deneyin.", 429);
   const ids = [...new Set(items.map((i) => i.product_id))];
   const { data: products, error: pe } = await db.from("products")
     .select("id,title,price,category,delivery,status,seller_id,stock").in("id", ids);
@@ -130,18 +134,20 @@ async function checkout(req: Request, user: { id: string; email?: string; create
     const { data: blocked } = await db.rpc("is_blocked_between", { a: user.id, b: p.seller_id }).then((r) => r, () => ({ data: false }));
     if (blocked === true) return fail(`"${p.title}" satıcısıyla alışveriş yapamazsınız.`);
     const offer = (offers ?? []).find((o) => o.product_id === p.id && (!o.expires_at || new Date(o.expires_at) > new Date()));
+    if (offer) { // teklif tek kullanımlık: bu teklifle açık/ödenmiş başka sipariş varsa tekrar kullanılamaz
+      const { count: used } = await db.from("orders").select("id", { count: "exact", head: true })
+        .eq("offer_id", offer.id).in("payment_status", ["bekliyor", "odendi"]);
+      if ((used ?? 0) > 0) return fail(`"${p.title}" için teklifle başlatılmış bir ödeme zaten var. Birkaç dakika sonra tekrar deneyin.`, 409);
+    }
     if (offer && item.qty !== 1) return fail(`"${p.title}" teklif fiyatıyla yalnız 1 adet alınabilir.`);
     if (Number(p.stock ?? 1) < item.qty) return fail(`"${p.title}" için stokta ${p.stock ?? 0} adet kaldı. Sepetteki adedi azaltın.`);
     lines.push({ item, p, unit: offer ? Number(offer.amount) : Number(p.price), offerId: offer?.id ?? null });
   }
   if (lines.some((l) => l.unit <= 0)) return fail("Ücretsiz ürünler online ödemeyle alınamaz; satıcıya yazın.");
-  const total = round2(lines.reduce((s, l) => s + l.unit * l.item.qty, 0));
+  const total = round2(lines.reduce((s, l) => s + round2(l.unit * l.item.qty), 0)); // satır toplamlarının toplamı (iyzico sepetiyle birebir)
 
   const shipping = { ...addr, country: "Türkiye" };
-  const returnUrl = (() => {
-    try { const u = new URL(String(body.return_url ?? "")); return /^https?:$/.test(u.protocol) ? `${u.origin}${u.pathname}` : SITE_URL; }
-    catch { return SITE_URL; }
-  })();
+  const returnUrl = safeReturnUrl(body.return_url, SITE_URL);
   const { data: co, error: ce } = await db.from("checkouts")
     .insert({ buyer_id: user.id, total, shipping_address: shipping, return_url: returnUrl }).select("id").single();
   if (ce) throw ce;
@@ -150,7 +156,9 @@ async function checkout(req: Request, user: { id: string; email?: string; create
   const { error: se } = await db.rpc("reserve_stock", { p_items: lines.map((l) => ({ product_id: l.p.id, qty: l.item.qty })) });
   if (se) {
     await db.from("checkouts").update({ status: "basarisiz", error: String(se.message).slice(0, 300) }).eq("id", co.id);
-    return fail(String(se.message).replace(/^STOK:\s*/, "") + ". Sepetinizi yenileyin.", 409);
+    const stokHatasi = /^STOK:/.test(String(se.message));
+    if (!stokHatasi) console.error("[odeme] reserve_stock", se.message);
+    return fail((stokHatasi ? String(se.message).replace(/^STOK:\s*/, "") : "Stok ayrılamadı") + ". Sepetinizi yenileyin.", 409);
   }
   await db.from("checkouts").update({ stock_reserved: true }).eq("id", co.id);
 
@@ -229,8 +237,7 @@ async function cancel(req: Request, user: { id: string }, body: Record<string, u
   return json({ ok: true });
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+Deno.serve(withCors(async (req) => {
   if (req.method !== "POST") return fail("Yalnız POST", 405);
   if (!iyzicoConfigured()) return fail("Online ödeme henüz açılmadı (iyzico anahtarları tanımlı değil).", 503);
 
@@ -240,6 +247,7 @@ Deno.serve(async (req) => {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return fail("Geçersiz istek"); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return fail("Geçersiz istek");
 
   try {
     switch (body.mode) {
@@ -251,7 +259,8 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     console.error("[odeme]", body.mode, e);
-    const msg = (e as any)?.iyzico?.errorMessage || (e as Error)?.message || "Ödeme işlemi şu an yapılamıyor";
+    // Yalnız iyzico'nun kullanıcıya uygun hata iletisi gösterilir; veritabanı/iç hata ayrıntısı sızdırılmaz
+    const msg = (e as any)?.iyzico?.errorMessage || "Ödeme işlemi şu an yapılamıyor";
     return json({ error: `Ödeme işlemi yapılamadı: ${msg}` }, 502);
   }
-});
+}));

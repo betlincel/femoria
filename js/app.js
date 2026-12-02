@@ -4,14 +4,15 @@ import { state, initAuth, onChange, LS } from "./store.js";
 import { route, startRouter, onRoute, navigate } from "./router.js";
 import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree } from "./api.js";
 import { initAssistant, assistantEvent } from "./assistant.js";
-import { esc, toast, h } from "./ui.js";
+import { toast, h, icon, safeImageUrl } from "./ui.js";
 import { iconSVG, ayseAvatarSVG } from "./icons.js";
+import { categoryBadge } from "./category-art.js";
 import { ensureKvkkConsent } from "./consent.js";
 import { loadFavorites } from "./favorites.js";
 import { cartCount } from "./cart.js";
 import { pickBrowsePlace, getBrowsePlace, placeLabel } from "./components.js";
 
-route(/^\/$/, "vitrin", () => import("./views/vitrin.js"));
+route(/^\/$/, "vitrin", () => import("./views/vitrin.js"), "bleed");
 route(/^\/urunler$/, "urunler", () => import("./views/urunler.js"));
 // Eski "Yakınımda" bağlantıları yeni ürün listesine gider (kategori ve arama korunur)
 route(/^\/yakinimda$/, "urunler", async () => ({
@@ -42,16 +43,16 @@ route(/^\/aydinlatma$/, "aydinlatma", () => import("./views/aydinlatma.js"), "me
 
 // Rehber bağlantısı: rehbere hiç bakmamış kullanıcıda küçük bir dikkat noktası durur
 function paintGuideHint() {
-  document.getElementById("guide-link")?.classList.toggle("attn", !LS.get("guide_seen"));
+  const dot = document.getElementById("guide-dot");
+  if (dot) dot.hidden = !!LS.get("guide_seen");
 }
 paintGuideHint();
 onRoute(({ screen }) => { if (screen === "rehber") { LS.set("guide_seen", true); paintGuideHint(); } });
 
 // Alt menüde aktif sekme
 onRoute(({ screen }) => {
-  document.querySelectorAll(".bottom-nav a, .header-link").forEach((a) => {
+  document.querySelectorAll("#bottom-nav a, #site-header a[data-route]").forEach((a) => {
     const active = a.dataset.route === screen;
-    a.classList.toggle("active", active);
     if (active) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
@@ -61,14 +62,14 @@ onRoute(({ screen }) => {
 function renderAvatar() {
   const el = document.getElementById("topbar-avatar");
   const p = state.profile;
-  if (p?.avatar_url) el.innerHTML = `<img src="${esc(p.avatar_url)}" alt="">`;
+  const avatar = safeImageUrl(p?.avatar_url);
+  if (avatar) el.replaceChildren(h("img", { src: avatar, alt: "" }));
   else if (p?.full_name) el.textContent = p.full_name.trim()[0].toLocaleUpperCase("tr-TR");
-  else el.innerHTML = iconSVG("user", 22);
+  else el.innerHTML = iconSVG("user", 18);
   document.getElementById("account-label").textContent = state.user ? (p?.full_name?.split(" ")[0] || "Hesabım") : "Giriş yap";
-  document.querySelector('.header-link[data-route="profil"]').setAttribute("href", state.user ? "#/profil" : "#/giris");
   // Giriş yapılmamışsa belirgin "Giriş" düğmesi, yapılmışsa hesap bağlantısı
   document.getElementById("login-pill").hidden = !!state.user;
-  document.querySelector('.header-link[data-route="profil"]').classList.toggle("logged-out", !state.user);
+  document.getElementById("account-link").hidden = !state.user;
   document.querySelector(".fab-face").innerHTML = ayseAvatarSVG(40);
 }
 
@@ -149,32 +150,17 @@ document.getElementById("header-search").addEventListener("submit", (e) => {
   navigate(q ? `/urunler?q=${encodeURIComponent(q)}` : "/urunler");
 });
 
-// Masaüstünde arama simgeyle açılan şeride dönüşür (telefonda hep görünür)
-{
-  const header = document.querySelector(".site-header");
-  const toggle = document.getElementById("search-toggle");
-  const setOpen = (open) => {
-    header.classList.toggle("search-open", open);
-    toggle.setAttribute("aria-expanded", String(open));
-    if (open) document.getElementById("q").focus();
-  };
-  toggle.addEventListener("click", () => setOpen(!header.classList.contains("search-open")));
-  document.getElementById("header-search").addEventListener("submit", () => setOpen(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && header.classList.contains("search-open")) { setOpen(false); toggle.focus(); } });
-  onRoute(() => setOpen(false));
-}
-
 // Başlıktaki konum düğmesi: il / ilçe seç → o yerin ürünleri
 function paintPlace(place = getBrowsePlace()) {
   const label = document.getElementById("place-label");
   const name = [place?.district, place?.city].filter(Boolean).join(", ");
   if (place?.current && name) {
     // İki satır: küçük "Mevcut konum" etiketi + yer adı (kısalıp kaybolmasın)
-    label.replaceChildren(h("small", {}, "Mevcut konum"), h("b", {}, place.district || place.city));
-    label.classList.add("is-current");
+    label.textContent = place.district || place.city;
+    label.title = "Mevcut konum";
   } else {
     label.textContent = placeLabel(place);
-    label.classList.remove("is-current");
+    label.title = "";
   }
   document.getElementById("place-pill").title = placeLabel(place);
 }
@@ -189,46 +175,48 @@ document.getElementById("place-pill").addEventListener("click", async () => {
 });
 window.addEventListener("femoria:place", (e) => paintPlace(e.detail));
 
-// Üst kategori çubuğu: ana kategoriler + "Tüm Kategoriler" paneli (alt kategoriler sütunlar halinde)
+// Üst kategori çubuğu: "Tüm Kategoriler" paneli (alt kategoriler sütunlar halinde) + ana kategoriler
 async function fillCategoryBar() {
   const tree = categoryTree(await getCategories());
   const bar = document.getElementById("category-bar");
   const fcol = document.getElementById("footer-cats");
-  if (fcol) for (const g of tree.filter((x) => x.slug !== "diger")) fcol.append(h("a", { href: `#/urunler?kategori=${g.slug}` }, g.name));
+  const linkCls = "whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent text-muted hover:text-ink transition-colors";
   for (const g of tree) {
-    const a = document.createElement("a");
-    a.href = `#/urunler?kategori=${g.slug}`;
-    a.textContent = g.name;
-    bar.append(a);
+    bar.append(h("a", { href: `#/urunler?kategori=${g.slug}`, class: linkCls, "data-cat": g.slug }, g.name));
+    if (fcol && g.slug !== "diger") fcol.append(h("li", {}, h("a", { class: "hover:text-wine transition-colors", href: `#/urunler?kategori=${g.slug}` }, g.name)));
   }
-
-  // Çubuğa sığmayan kategoriler gizlenir (hepsi "Tüm Kategoriler" panelinde)
-  const links = [...bar.querySelectorAll("a")];
-  const fit = () => {
-    links.forEach((a) => (a.hidden = false));
-    const firstTop = links[0]?.offsetTop;
-    links.forEach((a) => { if (a.offsetTop > firstTop + 4) a.hidden = true; });
+  // Açık kategori vurgulanır
+  const paintActive = ({ screen, query }) => {
+    const cur = screen === "urunler" ? String(query?.kategori || "").split(",")[0] : "";
+    bar.querySelectorAll("a[data-cat]").forEach((a) => {
+      const on = !!cur && a.dataset.cat === cur;
+      a.classList.toggle("border-wine", on); a.classList.toggle("text-wine", on); a.classList.toggle("font-semibold", on);
+      a.classList.toggle("border-transparent", !on); a.classList.toggle("text-muted", !on);
+    });
   };
-  fit();
-  document.fonts?.ready.then(fit);
-  window.addEventListener("load", fit);
-  let fitTimer;
-  window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 120); });
+  onRoute(paintActive);
 
   const btn = document.getElementById("all-cats-btn");
   const mega = document.getElementById("cat-mega");
-  mega.replaceChildren(h("div", { class: "cat-mega-grid" }, tree.filter((g) => g.slug !== "diger").map((g) => h("section", { class: "cat-col" },
-    h("a", { class: "cat-col-title", href: `#/urunler?kategori=${g.slug}` }, g.name),
-    h("ul", {}, g.children.map((c) => h("li", {}, h("a", { href: `#/urunler?kategori=${c.slug}` }, c.name)))),
-  ))), h("a", { class: "cat-mega-all", href: "#/urunler" }, "Tüm ürünleri gör"));
+  mega.replaceChildren(h("div", { class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6" },
+    h("div", { class: "flex items-center justify-between pb-4 mb-5 border-b border-line" },
+      h("div", { class: "flex items-center gap-3 flex-wrap" },
+        h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Tüm kategoriler ve alt bölümler"),
+        h("a", { class: "px-4 py-1.5 rounded-full bg-wine-soft text-wine text-sm font-semibold hover:bg-[#f2dce4]", href: "#/urunler" }, "Tüm ürünleri gör")),
+      h("button", { type: "button", id: "mega-close", "aria-label": "Kategori menüsünü kapat", class: "w-10 h-10 rounded-full flex items-center justify-center text-muted hover:bg-surface cursor-pointer" }, icon("x", 20))),
+    h("div", { class: "grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-x-6 gap-y-7" }, tree.filter((g) => g.slug !== "diger").map((g) => h("section", { class: "space-y-2" },
+      h("a", { class: "flex items-center gap-2 font-semibold text-ink hover:text-wine transition-colors", href: `#/urunler?kategori=${g.slug}` },
+        categoryBadge(g.slug, { size: 30 }), h("span", { class: "text-sm" }, g.name)),
+      h("ul", { class: "space-y-1 pl-1" }, g.children.map((c) => h("li", {}, h("a", { class: "text-xs sm:text-sm text-muted hover:text-wine hover:underline py-0.5 inline-block", href: `#/urunler?kategori=${c.slug}` }, c.name)))),
+    )))));
   const set = (open) => {
     mega.hidden = !open;
     btn.setAttribute("aria-expanded", String(open));
-    btn.classList.toggle("open", open);
+    btn.querySelector(".all-cats-caret")?.classList.toggle("rotate-180", open);
   };
   btn.addEventListener("click", (e) => { e.stopPropagation(); set(mega.hidden); });
-  mega.addEventListener("click", (e) => e.target.closest("a") && set(false));
-  document.addEventListener("click", (e) => { if (!mega.hidden && !e.target.closest("#cat-mega")) set(false); });
+  mega.addEventListener("click", (e) => { if (e.target.closest("a, #mega-close")) set(false); });
+  document.addEventListener("click", (e) => { if (!mega.hidden && !e.target.closest("#cat-mega, #all-cats-btn")) set(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !mega.hidden) { set(false); btn.focus(); } });
   onRoute(() => set(false));
 }

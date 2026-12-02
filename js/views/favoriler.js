@@ -1,5 +1,5 @@
 // Favorilerim — kullanıcının kalple işaretlediği ürünler (en son eklenen önce).
-import { h, loading, emptyState } from "../ui.js";
+import { h, loading, emptyState, safeImageUrl } from "../ui.js";
 import { productGrid, breadcrumb } from "../components.js";
 import { listFavoriteProducts, isFavorite, loadFavorites } from "../favorites.js";
 import { requireAuth } from "../router.js";
@@ -44,7 +44,7 @@ export default async function render(root) {
     followsEl.replaceChildren(
       h("div", { class: "section-title" }, h("h2", {}, "Takip ettiğim satıcılar")),
       h("div", { class: "seller-list" }, sellers.map((s) => h("a", { class: "card card-link seller-chip", href: `#/magaza/${s.id}` },
-        h("span", { class: "avatar avatar-sm" }, s.avatar_url ? h("img", { src: s.avatar_url, alt: "" }) : (s.full_name || "?")[0].toLocaleUpperCase("tr-TR")),
+        h("span", { class: "avatar avatar-sm" }, safeImageUrl(s.avatar_url) ? h("img", { src: safeImageUrl(s.avatar_url), alt: "" }) : (s.full_name || "?")[0].toLocaleUpperCase("tr-TR")),
         h("span", { class: "seller-chip-text" }, h("strong", {}, s.full_name || "Komşu"), s.bio ? h("span", { class: "small muted" }, s.bio) : null)))));
   }).catch(() => {});
 

@@ -11,6 +11,11 @@ import { breadcrumb, addProductToCart } from "../components.js";
 import { removeFromCart } from "../cart.js";
 import { requireAuth, navigate } from "../router.js";
 
+// Adres çubuğundan gelen ?not= metni (sahte uyarı/oltalama bağlantılarına karşı): kısa, bağlantısız, düz metin
+const safeNote = (t) => {
+  const s = String(t || "").replace(/[\u0000-\u001f]/g, " ").trim();
+  return s && s.length <= 140 && !/https?:|www\.|\w+\.(com|net|org|ru|xyz|tk)\b/i.test(s) ? s : "";
+};
 const CARGO = ["Yurtiçi Kargo", "Aras Kargo", "MNG Kargo", "PTT Kargo", "Sürat Kargo", "Hepsijet", "UPS", "Kolay Gelsin", "Diğer"];
 // Sunucudaki zamanlayıcıyla aynı süreler (SHIP_DAYS, CONFIRM_DAYS)
 const SHIP_DAYS = 5, CONFIRM_DAYS = 7;
@@ -33,7 +38,7 @@ export default async function render(root, { query }) {
       track("checkout_paid", {});
     } else {
       banner.append(h("div", { class: "notice", role: "alert" }, icon("alert", 20),
-        h("span", {}, h("strong", {}, "Ödeme tamamlanamadı. "), query.not || "Kartınızdan para çekilmedi. Sepetiniz duruyor; tekrar deneyebilirsiniz.")));
+        h("span", {}, h("strong", {}, "Ödeme tamamlanamadı. "), safeNote(query.not) || "Kartınızdan para çekilmedi. Sepetiniz duruyor; tekrar deneyebilirsiniz.")));
     }
     LS.set("pending_checkout", null);
     history.replaceState(null, "", `#/siparislerim${tab !== "alislarim" ? `?sekme=${tab}` : ""}`);

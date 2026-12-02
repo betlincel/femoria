@@ -154,6 +154,7 @@ export default async function render(root) {
   }
 
   async function checkout() {
+    if (busy) return; // çift dokunuşta aynı sipariş iki kez gönderilmesin
     if (!requireAuth("/sepet")) return;
     const list = cartItems().filter((i) => !problemOf(i) && !payable(i));
     if (!list.length) return;

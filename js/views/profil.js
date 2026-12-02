@@ -1,5 +1,5 @@
 // Profil — tek hesap: alıcı ve satıcı. "Sattıklarım" / "Aldıklarım" + "Kazancım".
-import { h, loading, emptyState, formatPrice, monthsSince, toast, prepareImage, icon, withIcon } from "../ui.js";
+import { h, loading, emptyState, formatPrice, monthsSince, toast, prepareImage, icon, withIcon, safeImageUrl, imageFileProblem } from "../ui.js";
 import { state, updateProfile, signOut } from "../store.js";
 import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar } from "../api.js";
 import { productCard, badgeChips, productPhoto } from "../components.js";
@@ -43,16 +43,19 @@ export default async function render(root) {
   const months = monthsSince(p.created_at || Date.now());
   const avatarInput = h("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => {
     const f = e.target.files?.[0];
+    e.target.value = "";
     if (!f) return;
+    const bad = imageFileProblem(f);
+    if (bad) return toast(bad);
     try {
       const url = await uploadAvatar(await prepareImage(f, 512));
       await updateProfile({ avatar_url: url });
       toast("Fotoğrafınız güncellendi.");
-      avatar.replaceChildren(h("img", { src: url, alt: "" }));
+      avatar.replaceChildren(h("img", { src: safeImageUrl(url) || "", alt: "" }));
     } catch { toast("Fotoğraf yüklenemedi."); }
   } });
   const avatar = h("button", { class: "avatar avatar-lg", "aria-label": "Profil fotoğrafını değiştir", onclick: () => avatarInput.click(), style: { cursor: "pointer" } },
-    p.avatar_url ? h("img", { src: p.avatar_url, alt: "" }) : (p.full_name || "?")[0].toLocaleUpperCase("tr-TR"));
+    safeImageUrl(p.avatar_url) ? h("img", { src: safeImageUrl(p.avatar_url), alt: "" }) : (p.full_name || "?")[0].toLocaleUpperCase("tr-TR"));
 
   const badgesEl = h("div");
   const earningsEl = h("div", { class: "card section" }, loading());

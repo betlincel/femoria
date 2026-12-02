@@ -4,3 +4,25 @@ node_modules/
 supabase/.env
 supabase/.branches
 supabase/.temp
+.env.*
+!.env.example
+!supabase/.env.example
+supabase/.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+*.sqlite
+*.sql.gz
+*.dump
+*.bak
+backups/
+dumps/
+uploads/
+.vercel
+.netlify
+*.log
+# Sır içeren yerel kopyalar (cron dosyalarını doldurup kaydetmeyin)
+supabase/cron/*.local.sql

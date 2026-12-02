@@ -1,5 +1,6 @@
 // Küçük arayüz yardımcıları: DOM oluşturma, bildirim, alt sayfa, ses, görsel.
 import { icon } from "./icons.js";
+import { SUPABASE_URL } from "./config.js";
 
 export { icon };
 
@@ -40,6 +41,40 @@ function append(el, children) {
 }
 
 export const $ = (sel, root = document) => root.querySelector(sel);
+
+// ---------- Güvenli adres denetimi ----------
+// Kullanıcının yazabildiği alanlardan (profil fotoğrafı adresi vb.) gelen görsel adresleri yalnız şu durumlarda kabul edilir:
+// bu siteden göreli yol, kendi Supabase Storage adresimiz, blob: ya da base64 görsel (data:image/png|jpeg|webp|gif).
+// javascript:, dış sitelerdeki izleme pikselleri ve http: reddedilir.
+const SUPABASE_HOST = (() => { try { return new URL(SUPABASE_URL).host; } catch { return ""; } })();
+export function safeImageUrl(u) {
+  if (typeof u !== "string" || !u || u.length > 3_000_000) return null;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(u)) return u;
+  if (/^blob:/i.test(u)) return u;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) return u.startsWith("//") ? null : u; // göreli yol (assets/...)
+  try {
+    const url = new URL(u);
+    if (url.protocol === "https:" && SUPABASE_HOST && url.host === SUPABASE_HOST) return url.href;
+  } catch { /* geçersiz adres */ }
+  return null;
+}
+
+/** Ödeme sağlayıcısına (iyzico) yönlendirme adresi: yalnız https ve iyzico alan adları. */
+export function safePaymentUrl(u) {
+  try {
+    const url = new URL(String(u));
+    return url.protocol === "https:" && /(^|\.)(iyzipay|iyzico)\.com$/i.test(url.hostname) ? url.href : null;
+  } catch { return null; }
+}
+
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+/** Seçilen dosya makul bir görsel mi? (Asıl doğrulama sunucuda; bu yalnız erken geri bildirim ve kötüye kullanım caydırıcısıdır.) */
+export function imageFileProblem(file) {
+  if (!file) return "Dosya seçilmedi.";
+  if (!/^image\//i.test(file.type || "") || /svg/i.test(file.type)) return "Lütfen bir fotoğraf (JPEG, PNG, WebP) seçin.";
+  if (file.size > MAX_IMAGE_BYTES) return "Fotoğraf çok büyük (en çok 25 MB).";
+  return null;
+}
 
 export function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

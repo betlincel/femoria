@@ -13,6 +13,12 @@
     "db:types": "supabase gen types typescript --local > supabase/types.ts",
     "functions:serve": "supabase functions serve ayse-abla --env-file supabase/.env",
     "functions:deploy": "supabase functions deploy ayse-abla && supabase functions deploy purge-removed-photos --no-verify-jwt",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "build:css": "tailwindcss -i css/tw-input.css -o css/app.css --minify",
+    "watch:css": "tailwindcss -i css/tw-input.css -o css/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

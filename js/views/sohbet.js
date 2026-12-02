@@ -169,9 +169,14 @@ export default async function render(root, { params: [id] }) {
   }
 
   // ---------- Gönderme ----------
+  let sending = false;
   async function send(text, kind = "metin") {
-    const body = String(text || "").trim();
-    if (!body) return;
+    const body = String(text || "").trim().slice(0, 2000);
+    if (!body || sending) return;
+    sending = true;
+    try { await doSend(body, kind); } finally { sending = false; }
+  }
+  async function doSend(body, kind) {
     // Telefon ve IBAN kalkanı: yumuşak uyarı, karar kullanıcının.
     if (shieldCheck(body).length) {
       const goOn = await ask("Bilgilerinizi paylaşmadan önce emin olun",
@@ -199,9 +204,11 @@ export default async function render(root, { params: [id] }) {
         recorder = null;
         const blob = new Blob(chunks, { type: chunks[0]?.type || "audio/webm" });
         if (blob.size < 1500) return toast("Çok kısa oldu. Basıp konuşun, bitince tekrar dokunun.");
+        if (blob.size > 10 * 1024 * 1024) return toast("Kayıt çok uzun oldu; daha kısa bir mesaj kaydedin.");
         try { upsert(await sendVoiceMessage(id, blob)); } catch { toast("Sesli mesaj gönderilemedi."); }
       };
       recorder.start();
+      setTimeout(() => { if (recorder && recorder.state === "recording") recorder.stop(); }, 3 * 60e3); // en çok 3 dakika
       recordBtn.classList.add("listening");
       recordBtn.replaceChildren(icon("stop"));
       toast("Kaydediyorum… Bitince tekrar dokunun.");

@@ -2,13 +2,19 @@
 // Bölüm 3: persona, proaktif yardım tetikleyicileri ve "anket hissi vermeden" geri bildirim.
 import { h, $, speak, stopSpeaking, ttsOn, canSpeak, micButton, icon, hitap } from "./ui.js";
 import { ayseAvatar } from "./icons.js";
-import { state, LS, saveSettings } from "./store.js";
+import { state, LS, saveSettings, onChange } from "./store.js";
 import { navigate, currentScreen, onRoute } from "./router.js";
 import { askAssistant, track, saveFeedback, logSearchRequest } from "./api.js";
 
 const panel = () => $("#assistant-panel");
 const fab = () => $("#assistant-fab");
-const history = JSON.parse(sessionStorage.getItem("femoria:ayse") || "[]"); // {role, content}
+const loadHistory = () => {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem("femoria:ayse") || "[]");
+    return Array.isArray(raw) ? raw.filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-20) : [];
+  } catch { return []; }
+};
+const history = loadHistory(); // {role, content}
 const DAY = 864e5;
 // "Sonra" → 7 gün boyunca kendiliğinden çıkmaz (tarayıcıyı kapatsanız da hatırlanır)
 let snoozed = LS.get("ayse_snooze_until", 0) > Date.now();
@@ -34,7 +40,7 @@ function routeFor(go) {
   return m ? `/urunler?kategori=${m[1]}` : null;
 }
 
-const save = () => sessionStorage.setItem("femoria:ayse", JSON.stringify(history.slice(-20)));
+const save = () => { try { sessionStorage.setItem("femoria:ayse", JSON.stringify(history.slice(-20))); } catch { /* yoksay */ } };
 // Hitap: "Ayşe Hanım", "Erdem Bey" ya da yalnız ad (cinsiyet belirtilmediyse)
 const name = () => hitap(state.profile?.full_name, state.profile?.gender);
 
@@ -160,8 +166,8 @@ async function userSays(text, { echo = true } = {}) {
 
   const ai = await askAssistant({ mode: "chat", messages: history, screen: currentScreen(), userName: name() });
   thinking.remove();
-  const res = ai || scripted(text);
-  say(res.reply, (res.buttons || []).map((b) => ({ label: b })), { open: true });
+  const res = sanitizeReply(ai) || sanitizeReply(scripted(text));
+  say(res.reply, res.buttons.map((b) => ({ label: b })), { open: true });
   // Panel açık kalır; yalnız kullanıcı kapatınca kapanır
   if (res.highlight) setTimeout(() => highlight(res.highlight), 250);
   const target = routeFor(res.go);
@@ -169,6 +175,18 @@ async function userSays(text, { echo = true } = {}) {
   else if (res.search) {
     navigate(`/urunler?q=${encodeURIComponent(res.search)}`);
   }
+}
+
+/** Sunucudan gelen cevabı beklenen biçime zorlar: yalnız düz metin, beyaz listeli yönlendirme, güvenli seçici. */
+function sanitizeReply(r) {
+  if (!r || typeof r !== "object" || typeof r.reply !== "string" || !r.reply.trim()) return null;
+  return {
+    reply: r.reply.slice(0, 1500),
+    buttons: Array.isArray(r.buttons) ? r.buttons.filter((b) => typeof b === "string" && b.trim()).map((b) => b.slice(0, 60)).slice(0, 6) : [],
+    highlight: typeof r.highlight === "string" && /^[a-z0-9-]{1,40}$/i.test(r.highlight) ? r.highlight : null,
+    go: typeof r.go === "string" ? r.go : null, // routeFor beyaz listeyle yola çevirir
+    search: typeof r.search === "string" ? r.search.slice(0, 100) : null,
+  };
 }
 
 // Yapay zeka bağlı değilken basit, kurallı cevaplar.
@@ -348,6 +366,13 @@ export function assistantEvent(event, payload) {
 // ---------- Başlat ----------
 export function initAssistant() {
   buildPanel();
+  // Çıkışta (ya da kullanıcı değişince) konuşma geçmişi silinir
+  let lastUser = state.user?.id ?? null;
+  onChange((s) => {
+    const now = s.user?.id ?? null;
+    if (lastUser && now !== lastUser) { history.length = 0; log.replaceChildren(); choices.replaceChildren(); try { sessionStorage.removeItem("femoria:ayse"); } catch { /* yoksay */ } }
+    lastUser = now;
+  });
   fab().addEventListener("click", () => {
     if (panel().hidden) {
       open();

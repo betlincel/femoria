@@ -5,12 +5,13 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { finalizeCheckout } from "../_shared/orders.ts";
+import { safeReturnUrl } from "../_shared/cors.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SITE_URL = Deno.env.get("SITE_URL") ?? "";
 
 const back = (base: string | null, result: "basarili" | "basarisiz", note = "") => {
-  const target = `${(base || SITE_URL || "/").replace(/#.*$/, "")}#/siparislerim?odeme=${result}${note ? `&not=${encodeURIComponent(note.slice(0, 140))}` : ""}`;
+  const target = `${(safeReturnUrl(base, SITE_URL) || SITE_URL || "/").replace(/#.*$/, "")}#/siparislerim?odeme=${result}${note ? `&not=${encodeURIComponent(note.slice(0, 140))}` : ""}`;
   return new Response(null, { status: 303, headers: { Location: target } });
 };
 

@@ -28,6 +28,17 @@ sessionStorage.setItem("femoria:sid", state.sessionId);
 // Konum artık cihazda da tutulmuyor (yalnız ürünlerde); eski sürümlerden kalan kaydı temizle
 LS.set("location", null);
 
+/**
+ * Bu cihazdaki kişisel/oturuma bağlı kayıtları siler: teslimat adresi + telefon, sepet, yarım ürün taslağı,
+ * bekleyen ödeme kaydı, Ayşe Abla konuşması. Çıkışta, hesap silmede ve kullanıcı değişince çağrılır
+ * (ortak kullanılan telefon/bilgisayarda bir sonraki kişi öncekinin bilgisini görmesin).
+ */
+export function clearPrivateData() {
+  for (const k of ["address", "cart", "draft", "pending_checkout", "ayse_draft_nudged"]) LS.set(k, null);
+  try { sessionStorage.removeItem("femoria:ayse"); } catch { /* yoksay */ }
+  window.dispatchEvent(new CustomEvent("femoria:cart", { detail: { count: 0 } }));
+}
+
 const listeners = new Set();
 export const onChange = (fn) => (listeners.add(fn), () => listeners.delete(fn));
 const emit = () => listeners.forEach((fn) => fn(state));
@@ -66,6 +77,9 @@ export const syncSession = (session) => setSession(session);
 
 async function setSession(session) {
   const prevUser = state.user?.id;
+  // Oturum kapandı ya da başka kullanıcı girdi: önceki kişinin yerel verileri silinir
+  // (anonim → girişe geçişte silinmez: gezerken doldurulan sepet/taslak giriş sonrası devam eder)
+  if (prevUser && prevUser !== session?.user?.id) clearPrivateData();
   state.session = session;
   state.user = session?.user ?? null;
   if (state.user && state.user.id !== prevUser) await loadProfile();
@@ -128,7 +142,8 @@ export function applySettings() {
 }
 
 export async function signOut() {
-  if (isConfigured) await supabase.auth.signOut();
+  try { if (isConfigured) await supabase.auth.signOut(); }
+  finally { clearPrivateData(); }
   state.profile = null;
   emit();
 }

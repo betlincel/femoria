@@ -316,3 +316,16 @@ Satış formunda her fotoğrafın üstündeki **"Arka plan"** düğmesi bir penc
      ```
   3. `npx supabase functions deploy ayse-abla --remote=<proje-kodu>`
 - Yapay zeka sonuçları her zaman ürüne sadık olmayabilir; satıcıya "sonucu kontrol edin" uyarısı gösterilir ve kullanım koşullarına eklenmiştir.
+
+## Arayüz (Stitch tasarımı) ve CSS derleme
+
+Tasarım Google Stitch / AI Studio'dan (Tailwind CSS) sayfa sayfa bu düz JavaScript siteye taşınıyor. Taşınan parçalar Tailwind sınıflarıyla yazılır, eski sayfalar `css/styles.css` ile çalışmaya devam eder.
+
+- `css/tw-input.css` kaynaktır; `css/styles.css` buna "legacy" katmanı olarak girer. **Derlenmiş çıktı `css/app.css` depoda durur** (`index.html` yalnız onu yükler).
+- `css/styles.css`, `css/tw-input.css` ya da `js/` / `index.html` içindeki Tailwind sınıflarını değiştirince yeniden derleyin:
+  ```bash
+  npm install
+  npm run build:css
+  ```
+- Taşınan sayfalar: başlık, alt bilgi, alt menü, ana sayfa, ürün kartı. Sırada: ürün listesi, ürün detayı, sepet, siparişler, satış formu, mesajlar, rehber, hesap sayfaları.
+- Marka: renk `#6E1E39` (bordo), yazı tipleri Fraunces (başlık) ve Plus Jakarta Sans (metin). Logo dosyaları `assets/logo/`.
