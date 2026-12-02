@@ -32,7 +32,7 @@ export default async function render(root, { query }) {
   const chipsEl = h("div", { class: "flex flex-wrap items-center gap-2 mb-5", "aria-label": "Seçilen filtreler" });
   const filtersEl = h("div", { class: "filters" });
   const resultsEl = h("div");
-  const sortSel = h("select", { id: "sort-select", class: "min-h-[48px] px-4 rounded-full border border-line bg-white text-sm sm:text-base text-ink cursor-pointer", "aria-label": "Sırala" });
+  const sortSel = h("select", { id: "sort-select", class: "min-w-0 w-full md:w-auto min-h-[48px] px-4 rounded-full border border-line bg-white text-sm sm:text-base text-ink cursor-pointer", "aria-label": "Sırala" });
   const moreEl = h("div", { class: "text-center pt-6" });
 
   // Telefonda filtreler alttan açılan bir panel; masaüstünde solda hep açık
@@ -58,8 +58,8 @@ export default async function render(root, { query }) {
     crumbs,
     h("div", { class: "flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 mb-6 border-b border-line" },
       h("div", {}, titleEl, countEl),
-      h("div", { class: "flex items-center gap-3" }, filterBtn,
-        h("label", { class: "flex items-center gap-2", for: "sort-select" }, h("span", { class: "text-sm text-muted hidden sm:inline" }, "Sırala:"), sortSel))),
+      h("div", { class: "flex items-center gap-3 w-full md:w-auto" }, filterBtn,
+        h("label", { class: "flex items-center gap-2 flex-1 min-w-0 md:flex-none", for: "sort-select" }, h("span", { class: "text-sm text-muted hidden sm:inline" }, "Sırala:"), sortSel))),
     h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" }, filtersAside,
       h("section", { class: "lg:col-span-9 min-w-0", "aria-label": "Ürünler" }, chipsEl, resultsEl, moreEl))));
 
