@@ -50,7 +50,7 @@
 @layer components {
   .app-bleed { max-width: none; padding: 0 0 48px; }
   .cat-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 9999px; border: 1px solid rgb(0 0 0 / .05); transition: transform .2s ease; }
-  .cat-badge svg { width: 50%; height: 50%; }
+  .cat-badge svg { width: 62%; height: 62%; }
   .cat-ph { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .cat-ph-dots { position: absolute; inset: 0; opacity: .2; background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 18px 18px; }
   .cat-ph-disc { position: relative; width: 5.5rem; height: 5.5rem; border-radius: 9999px; background: rgb(255 255 255 / .95); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 4px rgb(255 255 255 / .6); }
