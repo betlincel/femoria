@@ -8,7 +8,7 @@ import {
 import { productRow, productCard } from "../components.js";
 import { recentIds } from "../recent.js";
 import { listFavoriteProducts } from "../favorites.js";
-import { categoryBadge } from "../category-art.js";
+import { categoryBadge, categoryGlyphSvg, categoryTint } from "../category-art.js";
 import { COMMISSION_RATE } from "../config.js";
 
 const PCT = Math.round(COMMISSION_RATE * 100);
@@ -38,24 +38,77 @@ const trust = (ico, tint, fg, title, text) => h("div", { class: "flex items-star
   h("span", { class: "w-11 h-11 rounded-2xl flex items-center justify-center shrink-0", style: { backgroundColor: tint, color: fg } }, icon(ico, 20)),
   h("div", {}, h("h3", { class: "text-base font-semibold text-ink" }, title), h("p", { class: "mt-1 text-sm text-muted leading-relaxed" }, text)));
 
+
+// Giriş kaydırıcısı: yeni slayt eklemek için bu listeye bir satır ekleyin.
+// photo: assets/images altına koyduğunuz fotoğraf; yoksa kategori simgeleriyle renkli bir sahne çizilir.
+const SLIDES = [
+  { photo: "assets/images/hero-atolye.jpg", alt: "Güneşli bir mutfak masasında ev yapımı reçel kavanozları ve el örgüsü şal",
+    kicker: "Türkiye’nin kadın emeği mahalle pazarı", title: "Ev mutfağından ve atölyeden komşunun sofrasına",
+    text: "Reçeller, el açması mantılar, doğal sabunlar ve örgüler. Paran teslim onayına kadar güvende, teslimat kapında ya da mahallende.",
+    cta: ["Alışverişe başla", "#/urunler"] },
+  { scene: ["yemek", ["kurutmalik", "hediyelik", "bahce", "bakim"]], kicker: "Mutfaktan taze", title: "Ev yapımı lezzetler, anne eli değmiş gibi",
+    text: "Katkısız reçeller, turşular, mantılar ve baklavalar. Mahalleden ya da özenli kargoyla kapında.", cta: ["Lezzetlere bak", "#/urunler?kategori=yemek"] },
+  { scene: ["orgu", ["taki", "giyim", "bebek", "ev-susu"]], kicker: "Her ilmekte emek var", title: "El örgüsü ve takılar, tek tek yapıldı",
+    text: "Bebek patiğinden hırkaya, doğal taş kolyeden amigurumiye kadar eşi olmayan parçalar.", cta: ["El işlerine bak", "#/urunler?kategori=orgu"] },
+  { scene: ["bakim", ["hediyelik", "bahce", "yemek", "taki"]], kicker: "Doğal ve özel", title: "Doğal bakım ve hediyelik ürünler",
+    text: "Zeytinyağlı sabunlar, kolonyalar ve sevdiklerinize özel hazırlanmış hediye setleri.", cta: ["Keşfet", "#/urunler?kategori=bakim"] },
+];
+const ORBIT = ["top-[10%] left-[10%]", "top-[14%] right-[10%]", "bottom-[12%] left-[16%]", "bottom-[10%] right-[14%]"];
+const glyphDisc = (slug, cls, size) => h("span", { class: `absolute flex items-center justify-center rounded-full bg-white shadow-lg ${cls}`, style: { width: size, height: size },
+  html: categoryGlyphSvg(slug).replace("<svg ", '<svg style="width:62%;height:62%" ') });
+
+function slideVisual(sl) {
+  if (sl.photo) return h("img", { src: sl.photo, alt: sl.alt || "", class: "w-full h-full object-cover absolute inset-0", loading: "lazy", decoding: "async" });
+  const [main, others] = sl.scene; const { bg } = categoryTint(main);
+  return h("div", { class: "absolute inset-0 overflow-hidden", style: { background: `linear-gradient(135deg, ${bg}, #fff 120%)` }, "aria-hidden": "true" },
+    h("span", { class: "absolute -top-10 -right-10 w-48 h-48 rounded-full bg-white/60" }),
+    h("span", { class: "absolute -bottom-12 -left-8 w-56 h-56 rounded-full bg-white/50" }),
+    glyphDisc(main, "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2", "clamp(130px, 18vw, 220px)"),
+    ...others.map((slug, i) => glyphDisc(slug, ORBIT[i], "clamp(52px, 7vw, 84px)")));
+}
+
+function heroCarousel(stops) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let cur = 0, timer = null, paused = false;
+  const panes = SLIDES.map((sl, i) => h("div", { class: `col-start-1 row-start-1 grid grid-cols-1 lg:grid-cols-12 items-stretch transition-opacity duration-500 ${i ? "opacity-0 pointer-events-none" : ""}`, "aria-hidden": String(!!i), role: "group", "aria-label": `Slayt ${i + 1} / ${SLIDES.length}` },
+    h("div", { class: "lg:col-span-6 p-6 sm:p-10 lg:p-12 pb-14 sm:pb-16 flex flex-col justify-center order-2 lg:order-1" },
+      h("p", { class: "text-sm font-medium text-wine mb-2.5" }, sl.kicker),
+      i === 0 ? h("h1", { class: "font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-ink leading-[1.15] tracking-tight" }, sl.title)
+        : h("h2", { class: "font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-ink leading-[1.15] tracking-tight" }, sl.title),
+      h("p", { class: "mt-4 text-base sm:text-lg text-muted leading-relaxed max-w-xl" }, sl.text),
+      h("div", { class: "mt-7 flex flex-wrap items-center gap-3.5" },
+        h("a", { href: sl.cta[1], ...(i === 0 ? { "data-highlight": "bir-sey-sat" } : {}), class: "group inline-flex items-center gap-2 px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover transition-all duration-200" },
+          h("span", {}, sl.cta[0]), h("span", { class: "group-hover:translate-x-0.5 transition-transform duration-200" }, icon("arrow-right", 20))),
+        h("a", { href: "#/rehber", class: "inline-flex items-center gap-2 px-5 min-h-[48px] rounded-full border border-line bg-white text-base font-medium text-ink hover:border-wine hover:text-wine transition-colors" }, "Nasıl çalışır?"))),
+    h("div", { class: "lg:col-span-6 min-h-[220px] sm:min-h-[300px] lg:min-h-[420px] relative order-1 lg:order-2" }, slideVisual(sl))));
+  const dots = SLIDES.map((_, i) => h("button", { type: "button", "aria-label": `${i + 1}. slayta git`, class: "w-2.5 h-2.5 rounded-full bg-line transition-all", onclick: () => { go(i); restart(); } }));
+  function go(n) {
+    cur = (n + SLIDES.length) % SLIDES.length;
+    panes.forEach((p, i) => {
+      p.classList.toggle("opacity-0", i !== cur); p.classList.toggle("pointer-events-none", i !== cur);
+      p.setAttribute("aria-hidden", String(i !== cur)); p.toggleAttribute("inert", i !== cur);
+    });
+    dots.forEach((d, i) => { d.className = `h-2.5 rounded-full transition-all ${i === cur ? "w-6 bg-wine" : "w-2.5 bg-line hover:bg-muted"}`; d.setAttribute("aria-current", String(i === cur)); });
+  }
+  const restart = () => { clearInterval(timer); if (!reduce) timer = setInterval(() => { if (!paused && !document.hidden) go(cur + 1); }, 6500); };
+  const arrow = (dir, side, ico) => h("button", { type: "button", "aria-label": dir < 0 ? "Önceki slayt" : "Sonraki slayt", onclick: () => { go(cur + dir); restart(); },
+    class: `hidden sm:flex absolute top-1/2 -translate-y-1/2 ${side} z-10 w-10 h-10 items-center justify-center rounded-full bg-white/90 border border-line text-ink shadow-sm hover:bg-white` }, icon(ico, 18));
+  const box = h("div", { class: "relative bg-surface rounded-2xl border border-line overflow-hidden grid", "aria-roledescription": "carousel", "aria-label": "Öne çıkanlar",
+      onmouseenter: () => (paused = true), onmouseleave: () => (paused = false), onfocusin: () => (paused = true), onfocusout: () => (paused = false) },
+    ...panes,
+    h("div", { class: "absolute bottom-4 left-6 sm:left-10 lg:left-12 flex items-center gap-2 z-10" }, ...dots),
+    arrow(-1, "left-3", "chevron-left"), arrow(1, "right-3", "chevron-right"));
+  go(0); restart(); stops.push(() => clearInterval(timer));
+  return box;
+}
+
 export default async function render(root) {
   const stops = [];
   const slots = Object.fromEntries(["circles", "loved", "fresh", "personal", "recent", "followed", "style", "gallery", "extras"].map((k) => [k, h("div")]));
-  const heroImg = h("img", { src: "assets/images/hero-atolye.jpg", alt: "Güneşli bir mutfak masasında ev yapımı reçel kavanozları ve el örgüsü şal", class: "w-full h-full object-cover lg:absolute lg:inset-0" });
 
   root.append(h("div", { class: "tw-scope space-y-12 sm:space-y-16" },
     // 1. Giriş
-    h("section", { class: `${WRAP} pt-6 sm:pt-8 w-full` },
-      h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch bg-surface rounded-2xl border border-line overflow-hidden" },
-        h("div", { class: "lg:col-span-6 p-6 sm:p-10 lg:p-12 flex flex-col justify-center" },
-          h("p", { class: "text-sm font-medium text-wine mb-2.5" }, "Türkiye’nin kadın emeği mahalle pazarı"),
-          h("h1", { class: "font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-ink leading-[1.15] tracking-tight" }, "Ev mutfağından ve atölyeden komşunun sofrasına"),
-          h("p", { class: "mt-4 text-base sm:text-lg text-muted leading-relaxed max-w-xl" }, "Reçeller, el açması mantılar, doğal sabunlar ve örgüler. Paran teslim onayına kadar güvende, teslimat kapında ya da mahallende."),
-          h("div", { class: "mt-7 flex flex-wrap items-center gap-3.5" },
-            h("a", { href: "#/urunler", "data-highlight": "bir-sey-sat", class: "group inline-flex items-center gap-2 px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover transition-all duration-200" },
-              h("span", {}, "Alışverişe başla"), h("span", { class: "group-hover:translate-x-0.5 transition-transform duration-200" }, icon("arrow-right", 20))),
-            h("a", { href: "#/rehber", class: "inline-flex items-center gap-2 px-5 min-h-[48px] rounded-full border border-line bg-white text-base font-medium text-ink hover:border-wine hover:text-wine transition-colors" }, "Nasıl çalışır?"))),
-        h("div", { class: "lg:col-span-6 min-h-[240px] sm:min-h-[300px] lg:min-h-full relative" }, heroImg))),
+    h("section", { class: `${WRAP} pt-6 sm:pt-8 w-full` }, heroCarousel(stops)),
 
     // 2. Yuvarlak kategori şeridi
     h("section", { class: WRAP + " w-full", "aria-label": "Ana kategoriler" }, slots.circles),
