@@ -13,7 +13,7 @@ import { cartCount } from "./cart.js";
 import { pickBrowsePlace, getBrowsePlace, placeLabel } from "./components.js";
 
 route(/^\/$/, "vitrin", () => import("./views/vitrin.js"), "bleed");
-route(/^\/urunler$/, "urunler", () => import("./views/urunler.js"));
+route(/^\/urunler$/, "urunler", () => import("./views/urunler.js"), "bleed");
 // Eski "Yakınımda" bağlantıları yeni ürün listesine gider (kategori ve arama korunur)
 route(/^\/yakinimda$/, "urunler", async () => ({
   default: (_root, { query }) => {
@@ -30,7 +30,7 @@ route(/^\/siparislerim$/, "siparislerim", () => import("./views/siparislerim.js"
 route(/^\/odeme-hesabi$/, "profil", () => import("./views/odeme-hesabi.js"), "narrow");
 route(/^\/magaza\/([\w-]+)$/, "magaza", () => import("./views/magaza.js"));
 route(/^\/sohbet\/([\w-]+)$/, "mesajlar", () => import("./views/sohbet.js"), "medium");
-route(/^\/urun\/([\w-]+)$/, "urun", () => import("./views/urun.js"));
+route(/^\/urun\/([\w-]+)$/, "urun", () => import("./views/urun.js"), "bleed");
 route(/^\/profil$/, "profil", () => import("./views/profil.js"));
 route(/^\/ayarlar$/, "profil", () => import("./views/ayarlar.js"), "narrow");
 route(/^\/rehber$/, "rehber", () => import("./views/rehber.js"), "medium");

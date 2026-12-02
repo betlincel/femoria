@@ -94,11 +94,12 @@ function cartPlusButton(p) {
 
 /** Ürün sayfasındaki büyük "Sepete ekle" düğmesi; sepetteyse "Sepette (n) · Sepete git" */
 export function cartButton(p) {
-  const btn = h("button", { type: "button", class: "btn btn-primary btn-xl cart-btn", "data-highlight": "sepete-ekle" });
+  const BASE = "w-full min-h-[50px] px-7 rounded-full text-base font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer";
+  const btn = h("button", { type: "button", class: `${BASE} bg-wine text-white hover:bg-wine-hover`, "data-highlight": "sepete-ekle" });
   const paint = () => {
     const it = inCart(p.id);
     btn.replaceChildren(icon("cart"), it ? `Sepette (${it.qty}) · Sepete git` : "Sepete ekle");
-    btn.classList.toggle("in-cart", !!it);
+    btn.className = `${BASE} ${it ? "bg-white text-wine border border-wine hover:bg-wine-soft" : "bg-wine text-white hover:bg-wine-hover"}`;
   };
   btn.onclick = () => {
     if (inCart(p.id)) { location.hash = "#/sepet"; return; }
