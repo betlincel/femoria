@@ -10,11 +10,15 @@ import { cartItems } from "../cart.js";
 import { requireAuth } from "../router.js";
 import { loadProvinces } from "../tr-locations.js";
 
+const FIELD = "w-full min-h-[48px] px-4 rounded-xl border border-line bg-white text-base text-ink focus:outline-none focus:border-wine disabled:opacity-60";
+
 export default async function render(root) {
   if (!requireAuth("/odeme")) return;
-  root.append(breadcrumb(["Ana sayfa", "#/"], ["Sepetim", "#/sepet"], ["Ödeme"]), h("h1", {}, "Ödeme"));
   const body = h("div", {}, loading());
-  root.append(body);
+  root.append(h("div", { class: "tw-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full" },
+    h("div", { class: "mb-4" }, breadcrumb(["Ana sayfa", "#/"], ["Sepetim", "#/sepet"], ["Ödeme"])),
+    h("h1", { class: "font-display text-3xl font-semibold text-ink mb-6" }, "Ödeme"),
+    body));
 
   // Sepetteki ürünlerin güncel hali; yalnız online ödeme alan satıcıların ürünleri
   const cart = cartItems();
@@ -25,7 +29,7 @@ export default async function render(root) {
     [info, offers] = await Promise.all([sellerInfo([...new Set(fresh.map((p) => p.seller_id))]), acceptedOffers(ids)]);
   } catch (e) {
     console.error("[Ödeme]", e);
-    body.replaceChildren(h("div", { class: "card" }, emptyState("alert", "Bilgiler alınamadı", "İnternet bağlantınızı kontrol edip sayfayı yenileyin.")));
+    body.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("alert", "Bilgiler alınamadı", "İnternet bağlantınızı kontrol edip sayfayı yenileyin.")));
     return;
   }
   const lines = cart.map((it) => {
@@ -38,9 +42,9 @@ export default async function render(root) {
   }).filter(Boolean);
 
   if (!lines.length) {
-    body.replaceChildren(h("div", { class: "card" }, emptyState("cart", "Online ödenecek ürün yok",
+    body.replaceChildren(h("div", { class: "max-w-2xl mx-auto rounded-2xl bg-surface border border-line p-6 sm:p-10" }, emptyState("cart", "Online ödenecek ürün yok",
       "Sepetinizdeki ürünlerin satıcıları henüz online ödeme almıyor ya da ürünler satışta değil.",
-      h("a", { class: "btn btn-primary", href: "#/sepet" }, "Sepete dön"))));
+      h("a", { class: "inline-flex items-center justify-center px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", href: "#/sepet" }, "Sepete dön"))));
     return;
   }
   const total = lines.reduce((s, l) => s + l.unit * l.qty, 0);
@@ -56,25 +60,26 @@ export default async function render(root) {
     surname: saved.surname || (fullName.length > 1 ? fullName.at(-1) : ""),
     phone: saved.phone || "", city: saved.city || "", district: saved.district || "", line: saved.line || "",
   };
-  const input = (id, label, key, attrs = {}) => h("div", { class: "field" },
-    h("label", { for: id }, label),
-    h("input", { class: "input", id, value: f[key], oninput: (e) => (f[key] = e.target.value), ...attrs }));
-  const ilceSel = h("select", { class: "input", id: "ad-ilce", onchange: (e) => (f.district = e.target.value) });
+  const lbl = (id, text) => h("label", { for: id, class: "block text-sm font-medium text-ink mb-1.5" }, text);
+  const input = (id, label, key, attrs = {}) => h("div", {},
+    lbl(id, label),
+    h("input", { class: FIELD, id, value: f[key], oninput: (e) => (f[key] = e.target.value), ...attrs }));
+  const ilceSel = h("select", { class: FIELD, id: "ad-ilce", onchange: (e) => (f.district = e.target.value) });
   const drawIlce = () => {
     const prov = provinces.find((p) => p.n === f.city);
     ilceSel.replaceChildren(h("option", { value: "" }, "İlçe seçin"), ...(prov?.d || []).map((d) => h("option", { value: d, selected: d === f.district }, d)));
     ilceSel.disabled = !prov;
   };
-  const ilSel = h("select", { class: "input", id: "ad-il", onchange: (e) => { f.city = e.target.value; f.district = ""; drawIlce(); } },
+  const ilSel = h("select", { class: FIELD, id: "ad-il", onchange: (e) => { f.city = e.target.value; f.district = ""; drawIlce(); } },
     h("option", { value: "" }, "İl seçin"), ...provinces.map((p) => h("option", { value: p.n, selected: p.n === f.city }, p.n)));
   drawIlce();
 
   let legalOk = false;
-  const err = h("p", { class: "field-error", hidden: true, role: "alert" });
-  const payBtn = h("button", { type: "submit", class: "btn btn-primary btn-xl" }, ...withIcon("lock", `iyzico ile güvenli öde · ${formatPrice(total)}`));
+  const err = h("p", { class: "text-sm font-medium text-[#9A2E2E] bg-[#FDF0F0] p-3 rounded-xl m-0", hidden: true, role: "alert" });
+  const payBtn = h("button", { type: "submit", class: "w-full min-h-[54px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60" }, ...withIcon("lock", `iyzico ile güvenli öde · ${formatPrice(total)}`));
 
   let submitting = false;
-  const form = h("form", { class: "card stack checkout-form", novalidate: true, onsubmit: async (e) => {
+  const form = h("form", { class: "lg:col-span-7 rounded-2xl border border-line bg-white p-5 sm:p-6 space-y-4", novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     if (submitting) return; // çift dokunuş / çift Enter ile ikinci ödeme oturumu açılmasın
     err.hidden = true;
@@ -104,39 +109,42 @@ export default async function render(root) {
       payBtn.replaceChildren(...withIcon("lock", `iyzico ile güvenli öde · ${formatPrice(total)}`));
     }
   } },
-    h("h2", {}, hasCargo ? "Teslimat ve fatura adresi" : "Fatura bilgileri"),
-    hasCargo ? null : h("p", { class: "small muted", style: { margin: 0 } }, "Ürünler elden teslim edilecek; adresiniz yalnızca fatura için iyzico'ya iletilir."),
-    h("div", { class: "grid-2" }, input("ad-name", "Ad", "name", { autocomplete: "given-name" }), input("ad-surname", "Soyad", "surname", { autocomplete: "family-name" })),
+    h("h2", { class: "font-display text-xl font-semibold text-ink" }, hasCargo ? "Teslimat ve fatura adresi" : "Fatura bilgileri"),
+    hasCargo ? null : h("p", { class: "text-sm text-muted m-0" }, "Ürünler elden teslim edilecek; adresiniz yalnızca fatura için iyzico'ya iletilir."),
+    h("div", { class: "grid grid-cols-1 sm:grid-cols-2 gap-4" }, input("ad-name", "Ad", "name", { autocomplete: "given-name" }), input("ad-surname", "Soyad", "surname", { autocomplete: "family-name" })),
     input("ad-phone", "Cep telefonu", "phone", { type: "tel", inputmode: "tel", autocomplete: "tel", placeholder: "05xx xxx xx xx" }),
-    h("div", { class: "grid-2" },
-      h("div", { class: "field" }, h("label", { for: "ad-il" }, "İl"), ilSel),
-      h("div", { class: "field" }, h("label", { for: "ad-ilce" }, "İlçe"), ilceSel)),
-    h("div", { class: "field" }, h("label", { for: "ad-line" }, "Açık adres"),
-      h("textarea", { class: "input", id: "ad-line", rows: 3, placeholder: "Mahalle, sokak, bina ve kapı numarası", oninput: (e) => (f.line = e.target.value) }, f.line)),
-    hasCargo ? h("p", { class: "small muted", style: { margin: 0 } }, "Adresiniz yalnızca kargo ile gönderilecek ürünlerin satıcısına gösterilir.") : null,
-    h("label", { class: "check legal-check" },
-      h("input", { type: "checkbox", id: "legal-ok", onchange: (e) => (legalOk = e.target.checked) }),
+    h("div", { class: "grid grid-cols-1 sm:grid-cols-2 gap-4" },
+      h("div", {}, lbl("ad-il", "İl"), ilSel),
+      h("div", {}, lbl("ad-ilce", "İlçe"), ilceSel)),
+    h("div", {}, lbl("ad-line", "Açık adres"),
+      h("textarea", { class: FIELD + " py-3", id: "ad-line", rows: 3, placeholder: "Mahalle, sokak, bina ve kapı numarası", oninput: (e) => (f.line = e.target.value) }, f.line)),
+    hasCargo ? h("p", { class: "text-sm text-muted m-0" }, "Adresiniz yalnızca kargo ile gönderilecek ürünlerin satıcısına gösterilir.") : null,
+    h("label", { class: "flex items-start gap-3 p-3.5 rounded-xl bg-surface border border-line cursor-pointer text-sm text-ink/90 leading-snug [&_a]:text-wine [&_a]:underline" },
+      h("input", { type: "checkbox", id: "legal-ok", class: "w-5 h-5 mt-0.5 accent-wine shrink-0", onchange: (e) => (legalOk = e.target.checked) }),
       h("span", {}, "", h("a", { href: "#/yasal/mesafeli-satis", target: "_blank", rel: "noopener" }, "Ön bilgilendirme ve mesafeli satış sözleşmesini"), " ve ", h("a", { href: "#/yasal/iade-politikasi", target: "_blank", rel: "noopener" }, "iade koşullarını"), " okudum, kabul ediyorum.")),
     err,
     payBtn,
-    h("div", { class: "pay-trust" },
-      h("span", {}, icon("shield-check", 18), "Kart bilgileriniz Femoria'ya gelmez; iyzico'nun güvenli sayfasında girilir."),
-      h("span", {}, icon("lock", 18), "Paranız, ürünü teslim aldığınızı onaylayana kadar satıcıya geçmez.")),
+    h("div", { class: "space-y-2 text-sm text-muted bg-surface p-4 rounded-xl" },
+      h("p", { class: "flex items-start gap-2 m-0" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("shield-check", 16)), "Kart bilgileriniz Femoria'ya gelmez; iyzico'nun güvenli sayfasında girilir."),
+      h("p", { class: "flex items-start gap-2 m-0" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("lock", 16)), "Paranız, ürünü teslim aldığınızı onaylayana kadar satıcıya geçmez.")),
   );
 
-  const summary = h("aside", { class: "card cart-summary", "aria-label": "Sipariş özeti" },
-    h("h2", {}, "Sipariş özeti"),
-    h("div", { class: "stack", style: { gap: "10px" } }, lines.map((l) => h("div", { class: "pay-line" },
-      h("span", { class: "cart-img sm", "aria-hidden": "true" },
-        l.p.photos?.[0] ? h("img", { src: photoUrl(l.p.photos[0]), alt: "" }) : icon(categoryIconName(l.p.category), 20)),
-      h("span", { class: "pay-line-text" }, h("strong", {}, l.p.title),
-        h("span", { class: "small muted" }, `${l.qty} adet · ${l.delivery === "kargo" ? "Kargo" : "Elden teslim"}${offers[l.p.id] ? " · teklif fiyatı" : ""}`)),
-      h("strong", {}, formatPrice(l.unit * l.qty))))),
-    h("div", { class: "sum-row muted" }, h("span", {}, "Kargo"), h("span", {}, hasCargo ? "Satıcıdan, fiyata dahil" : "—")),
-    h("div", { class: "sum-row sum-total" }, h("span", {}, "Toplam"), h("strong", {}, formatPrice(total))),
-    cart.length > lines.length ? h("p", { class: "small muted", style: { margin: 0 } },
+  const sumRow = (l, v) => h("div", { class: "flex justify-between text-muted" }, h("span", {}, l), h("span", { class: "tabular-nums font-medium text-ink" }, v));
+  const summary = h("aside", { class: "lg:col-span-5 rounded-2xl border border-line bg-white p-6 space-y-5 lg:sticky lg:top-32", "aria-label": "Sipariş özeti" },
+    h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Sipariş özeti"),
+    h("div", { class: "space-y-3" }, lines.map((l) => h("div", { class: "flex items-center gap-3" },
+      h("span", { class: "w-14 h-14 rounded-xl overflow-hidden bg-surface border border-line shrink-0 flex items-center justify-center text-muted", "aria-hidden": "true" },
+        l.p.photos?.[0] ? h("img", { src: photoUrl(l.p.photos[0]), alt: "", class: "w-full h-full object-cover" }) : icon(categoryIconName(l.p.category), 20)),
+      h("span", { class: "flex-1 min-w-0 text-sm" }, h("strong", { class: "block font-semibold text-ink truncate" }, l.p.title),
+        h("span", { class: "text-muted" }, `${l.qty} adet · ${l.delivery === "kargo" ? "Kargo" : "Elden teslim"}${offers[l.p.id] ? " · teklif fiyatı" : ""}`)),
+      h("strong", { class: "font-semibold text-ink tabular-nums shrink-0" }, formatPrice(l.unit * l.qty))))),
+    h("div", { class: "pt-3 border-t border-line space-y-2 text-base" },
+      sumRow("Kargo", hasCargo ? "Satıcıdan, fiyata dahil" : "—"),
+      h("div", { class: "pt-3 border-t border-line flex justify-between items-baseline" },
+        h("span", { class: "text-lg font-semibold text-ink" }, "Ödenecek tutar"), h("span", { class: "text-2xl font-bold text-wine tabular-nums" }, formatPrice(total)))),
+    cart.length > lines.length ? h("p", { class: "text-sm text-muted m-0" },
       "Sepetinizdeki diğer ürünlerin satıcıları online ödeme almıyor; onlar sepette kalır.") : null,
   );
 
-  body.replaceChildren(h("div", { class: "cart-layout" }, form, summary));
+  body.replaceChildren(h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" }, form, summary));
 }
