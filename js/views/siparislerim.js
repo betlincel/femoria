@@ -10,13 +10,13 @@ import {
 import { breadcrumb, addProductToCart } from "../components.js";
 import { removeFromCart } from "../cart.js";
 import { requireAuth, navigate } from "../router.js";
+import { CARGO_NAMES as CARGO, cleanTracking, trackingUrl } from "../shipping.js";
 
 // Adres çubuğundan gelen ?not= metni (sahte uyarı/oltalama bağlantılarına karşı): kısa, bağlantısız, düz metin
 const safeNote = (t) => {
   const s = String(t || "").replace(/[\u0000-\u001f]/g, " ").trim();
   return s && s.length <= 140 && !/https?:|www\.|\w+\.(com|net|org|ru|xyz|tk)\b/i.test(s) ? s : "";
 };
-const CARGO = ["Yurtiçi Kargo", "Aras Kargo", "MNG Kargo", "PTT Kargo", "Sürat Kargo", "Hepsijet", "UPS", "Kolay Gelsin", "Diğer"];
 // Sunucudaki zamanlayıcıyla aynı süreler (SHIP_DAYS, CONFIRM_DAYS)
 const SHIP_DAYS = 5, CONFIRM_DAYS = 7;
 const DISPUTE_REASONS = ["Ürün gelmedi", "Ürün hasarlı geldi", "Ürün tarifinden farklı", "Eksik ürün geldi", "Diğer"];
@@ -88,6 +88,9 @@ export default async function render(root, { query }) {
     };
 
     if (o.status !== "iptal" && o.status !== "teslim_edildi") {
+      if (asSeller && o.shipping_status === "kargoda" && o.delivery === "kargo") {
+        actions.append(h("details", { class: "ship-edit" }, h("summary", {}, "Takip numarasını düzelt"), shipForm(o, true)));
+      }
       if (asSeller && o.shipping_status !== "kargoda") {
         if (o.delivery === "kargo") actions.append(shipForm(o));
         else {
@@ -135,7 +138,7 @@ export default async function render(root, { query }) {
       ),
       st.step > 0 ? h("ol", { class: "order-steps", "aria-label": "Sipariş durumu" }, steps.map((s, i) =>
         h("li", { class: i < st.step ? "done" : "", "aria-current": i === st.step - 1 ? "step" : null }, s))) : null,
-      o.tracking_no ? h("div", { class: "order-track small" }, icon("truck", 16), `${o.cargo_company || "Kargo"} · Takip no: `, h("strong", { class: "mono" }, o.tracking_no)) : null,
+      o.tracking_no ? trackBox(o) : null,
       addr,
       o.dispute_status === "acik" ? h("div", { class: "notice" }, icon("alert", 20), h("span", {},
         h("strong", {}, asSeller ? "Alıcı sorun bildirdi: " : "Sorun bildirdiniz: "), o.dispute_reason,
@@ -189,18 +192,31 @@ export default async function render(root, { query }) {
     });
   }
 
-  function shipForm(o) {
-    let company = CARGO[0], tracking = "";
-    const b = h("button", { type: "submit", class: "btn btn-primary" }, ...withIcon("truck", "Kargoya verdim"));
+  // Takip kutusu: firma, numara, kopyala ve firmanın takip sayfası
+  function trackBox(o) {
+    const url = trackingUrl(o.cargo_company, o.tracking_no);
+    const copy = h("button", { type: "button", class: "link-btn", onclick: async () => {
+      try { await navigator.clipboard.writeText(o.tracking_no); toast("Takip numarası kopyalandı."); } catch { toast("Kopyalanamadı; numarayı elle seçin."); }
+    } }, "Kopyala");
+    return h("div", { class: "order-track small" }, icon("truck", 16),
+      h("span", {}, `${o.cargo_company || "Kargo"} · Takip no: `, h("strong", { class: "mono" }, o.tracking_no), " ", copy,
+        url ? h("a", { class: "link-btn", href: url, target: "_blank", rel: "noopener noreferrer", style: { marginLeft: "8px" } }, "Kargoyu takip et") : null,
+        url ? null : h("span", { class: "muted" }, " (numarayı kargo firmasının sitesinde sorgulayın)")));
+  }
+
+  function shipForm(o, editing = false) {
+    let company = o.cargo_company && CARGO.includes(o.cargo_company) ? o.cargo_company : CARGO[0], tracking = editing ? o.tracking_no || "" : "";
+    const b = h("button", { type: "submit", class: "btn btn-primary" }, ...withIcon("truck", editing ? "Kaydet" : "Kargoya verdim"));
     return h("form", { class: "ship-form", onsubmit: async (e) => {
       e.preventDefault();
-      if (tracking.trim().length < 4) return toast("Kargo takip numarasını yazın.");
+      const no = cleanTracking(tracking);
+      if (!no) return toast("Takip numarası 4-40 karakter olmalı; yalnız harf, rakam ve tire kullanın.");
       b.disabled = true;
-      try { await setShipment(o.id, company, tracking.trim()); toast("Alıcıya takip numarası gönderildi."); load(); }
+      try { await setShipment(o.id, company, no); toast(editing ? "Takip numarası güncellendi." : "Alıcıya takip numarası gönderildi."); load(); }
       catch (err) { toast(err.message || "Kaydedilemedi."); b.disabled = false; }
     } },
-      h("select", { class: "input", "aria-label": "Kargo firması", onchange: (e) => (company = e.target.value) }, CARGO.map((c) => h("option", { value: c }, c))),
-      h("input", { class: "input", placeholder: "Takip numarası", "aria-label": "Takip numarası", maxlength: 40, oninput: (e) => (tracking = e.target.value) }),
+      h("select", { class: "input", "aria-label": "Kargo firması", onchange: (e) => (company = e.target.value) }, CARGO.map((c) => h("option", { value: c, selected: c === company }, c))),
+      h("input", { class: "input", placeholder: "Takip numarası", "aria-label": "Takip numarası", maxlength: 40, value: tracking, oninput: (e) => (tracking = e.target.value) }),
       b);
   }
 
