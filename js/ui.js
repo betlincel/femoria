@@ -215,7 +215,6 @@ const MALE_TR = /(tolga|ahmet|cem|mehmet|male\b|erkek)/i;
 
 let speakSeq = 0;          // yeni okuma eskisini iptal eder
 let currentAudio = null;
-let cloudVoiceDown = false; // sunucu sesi bu oturumda çalışmadıysa tekrar denenmez
 const audioCache = new Map(); // metin → blob URL (en fazla 30)
 
 export function stopSpeaking() {
@@ -232,8 +231,8 @@ export function speak(text, { force = false } = {}) {
   if (!clean) return;
   const parts = splitForSpeech(clean);
   playCloud(parts, seq).catch((e) => {
-    // Sunucu sesi alınamazsa tarayıcı sesiyle, kalınan yerden devam et
-    if (seq === speakSeq) browserSpeak(parts.slice(e?.from || 0).join(" "));
+    // Ayşe Abla'nın sesi her zaman aynı kalsın: tarayıcı sesine yalnızca sunucu hiç yapılandırılmamışsa düşülür
+    if (seq === speakSeq && e?.notConfigured) browserSpeak(parts.slice(e?.from || 0).join(" "));
   });
 }
 
@@ -254,9 +253,15 @@ export function splitForSpeech(text, max = 400) {
 async function cloudAudioUrl(part) {
   if (audioCache.has(part)) return audioCache.get(part);
   const { supabase, isConfigured } = await import("./supabase.js");
-  if (!isConfigured || cloudVoiceDown) throw new Error("sunucu sesi yok");
-  const { data, error } = await supabase.functions.invoke("ayse-abla", { body: { mode: "speak", text: part } });
-  if (error || !(data instanceof Blob) || !data.size) { cloudVoiceDown = true; throw new Error("sunucu sesi alınamadı"); }
+    if (!isConfigured) throw Object.assign(new Error("sunucu sesi yok"), { notConfigured: true });
+  // Geçici hata (sınır, ağ) olursa kısa beklemeyle yeniden dene: ses asla değişmesin
+  let data = null;
+  for (let attempt = 0; attempt < 4 && !data; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 1500 * attempt));
+    const res = await supabase.functions.invoke("ayse-abla", { body: { mode: "speak", text: part } });
+    if (!res.error && res.data instanceof Blob && res.data.size) data = res.data;
+  }
+  if (!data) throw new Error("sunucu sesi alınamadı");
   // Gemini WAV ("RIFF"), OpenAI MP3 döndürür; türü ilk baytlardan anla
   const head = new Uint8Array(await data.slice(0, 4).arrayBuffer());
   const isWav = String.fromCharCode(...head) === "RIFF";

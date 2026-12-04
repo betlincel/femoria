@@ -69,7 +69,7 @@ function caller(req: Request): { key: string; anon: boolean } {
   return { key: `ip:${ip}`, anon: true };
 }
 const LIMITS: Record<string, [number, number]> = { // [dakikada, saatte]
-  chat: [10, 120], speak: [20, 300], describe: [6, 40], bio: [6, 40], transcribe: [6, 60], image_edit: [4, 40],
+  chat: [10, 120], speak: [40, 600], describe: [6, 40], bio: [6, 40], transcribe: [6, 60], image_edit: [4, 40],
 };
 const hits = new Map<string, number[]>();
 // deno-lint-ignore no-explicit-any
