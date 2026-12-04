@@ -47,7 +47,9 @@ const TTS_MAX_CHARS = 600; // istemci uzun metinleri cümle cümle böler
 
 const USE_GEMINI = !!GEMINI_API_KEY;
 
-// Ayşe Abla'nın ses tonu (OpenAI gpt-4o-mini-tts ve Gemini TTS doğal dilde ton tarifini anlar)
+// Ayşe Abla'nın ses tonu. Yalnız OpenAI gpt-4o-mini-tts'e ayrı "instructions" alanıyla verilir.
+// Gemini TTS'e ton tarifi METNE EKLENMEZ: model, istemin tamamını sesli okur (tarifi de okuyordu).
+// Gemini'de ton, GEMINI_TTS_VOICE ile (varsayılan Sulafat, sıcak kadın sesi) belirlenir.
 const TTS_INSTRUCTIONS =
   "Ellili yaşlarda, sıcak, sakin ve şefkatli bir Türk kadın gibi konuş. " +
   "Yavaş ve net konuş; mahallenin sevilen ablası gibi içten ve güven veren bir tonla. Doğal Türkçe vurgular kullan.";
@@ -359,7 +361,7 @@ async function speak(body: Record<string, unknown>) {
   if (!text) return json({ error: "text boş" }, 400);
   if (USE_GEMINI) {
     const data = await gemini(GEMINI_TTS_MODEL, {
-      contents: [{ role: "user", parts: [{ text: `${TTS_INSTRUCTIONS}\nŞu metni bu tonla oku:\n${text}` }] }],
+      contents: [{ role: "user", parts: [{ text }] }],
       generationConfig: {
         responseModalities: ["AUDIO"],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_TTS_VOICE } } },
