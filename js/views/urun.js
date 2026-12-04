@@ -3,7 +3,7 @@ import { h, formatPrice, formatDistance, monthsSince, toast, loading, emptyState
 import { categoryBadge } from "../category-art.js";
 import { state } from "../store.js";
 import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
-import { badgeChips, breadcrumb, favButton, cartButton, productRow } from "../components.js";
+import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow } from "../components.js";
 import { rememberProduct } from "../recent.js";
 import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
@@ -74,6 +74,8 @@ export default async function render(root, { params: [id] }) {
             h("span", {}, cat.name),
             placeText ? h("span", { "aria-hidden": "true" }, "·") : null,
             placeText ? h("span", { class: "inline-flex items-center gap-1" }, h("span", { class: "text-wine" }, icon("map-pin", 16)), placeText) : null),
+          h("a", { href: `#/magaza/${p.seller_id}`, class: "mt-2 inline-flex items-center gap-2 text-sm text-muted hover:text-wine", "aria-label": "Satıcının puanı ve yorumları" },
+            h("span", { class: "font-medium text-ink" }, seller.full_name || "Komşu"), topRating(p.seller_id)),
           h("h1", { class: "mt-2 font-display text-3xl sm:text-4xl font-semibold text-ink leading-tight break-words" }, p.title),
           h("div", { class: "mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1" },
             h("span", { class: "text-3xl sm:text-4xl font-bold text-wine tabular-nums" }, formatPrice(p.price)),
@@ -135,6 +137,13 @@ function buyerActions(p) {
       } }, icon("message", 16), "Satıcıya yaz"),
       favButton(p.id, { cls: `${OUTLINE} border-line text-ink hover:bg-surface hover:border-wine/40`, withText: true, bare: true }),
       h("button", { type: "button", class: `${OUTLINE} border-line text-ink hover:bg-surface`, onclick: () => shareProduct(p) }, icon("share", 16), "Paylaş")));
+}
+
+// Başlığın üstünde küçük puan etiketi (yıldızlar yüklenince dolar)
+function topRating(sellerId) {
+  const el = h("span", { class: "inline-flex" });
+  sellerStats(sellerId).then((s) => el.replaceChildren(sellerStars(s?.rating, s?.review_count))).catch(() => el.remove());
+  return el;
 }
 
 // Satıcının ortalama puanı (mağaza özetinden)

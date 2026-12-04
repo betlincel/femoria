@@ -111,6 +111,17 @@ export function cartButton(p) {
   return btn;
 }
 
+/** Satıcı puanı: 5 yıldız + ortalama + yorum sayısı; puan yoksa "Yeni satıcı". */
+export function sellerStars(rating, reviews, { size = "text-sm" } = {}) {
+  const r = Number(rating) || 0, n = Number(reviews) || 0;
+  if (!(r > 0 && n > 0)) return h("div", { class: "flex items-center gap-1.5 text-xs text-muted" }, h("span", { class: `${size} leading-none text-[#D9CDD2]`, "aria-hidden": "true" }, "★★★★★"), "Yeni satıcı");
+  const full = Math.min(5, Math.round(r));
+  return h("div", { class: "flex items-center gap-1.5 text-xs text-muted", "aria-label": `5 üzerinden ${r.toFixed(1)} puan, ${n} değerlendirme` },
+    h("span", { class: `${size} leading-none tracking-tight`, "aria-hidden": "true" },
+      h("span", { class: "text-[#E2A100]" }, "★".repeat(full)), h("span", { class: "text-[#D9CDD2]" }, "★".repeat(5 - full))),
+    h("span", { class: "font-semibold text-ink tabular-nums" }, r.toFixed(1).replace(".", ",")), h("span", { class: "tabular-nums" }, `(${n})`));
+}
+
 export function productCard(p) {
   const url = photoUrl(p.photos?.[0]);
   const own = !!(state.user?.id && state.user.id === p.seller_id);
@@ -137,9 +148,7 @@ export function productCard(p) {
           : place ? h("div", { class: "text-xs text-muted truncate" }, place) : null,
         h("a", { href: `#/urun/${p.id}`, class: "block w-full", onclick: goto },
           h("h3", { class: "text-base font-semibold text-ink leading-snug truncate group-hover:text-wine transition-colors" }, p.title)),
-        rating > 0 && reviews > 0 ? h("div", { class: "flex items-center gap-1.5 text-xs text-muted", "aria-label": `${rating} puan, ${reviews} değerlendirme` },
-          h("span", { class: "text-[#B97B16] [&_svg]:w-3.5 [&_svg]:h-3.5 [&_svg]:fill-current inline-flex" }, icon("star", 14)),
-          h("span", { class: "font-semibold text-ink tabular-nums" }, rating.toFixed(1)), h("span", { class: "tabular-nums" }, `(${reviews})`)) : null,
+        sellerStars(rating, reviews),
         h("div", { class: "meta empty:hidden mt-1" })),
       h("div", { class: "pt-3 border-t border-line/70 flex items-center justify-between gap-3" },
         h("span", { class: `text-lg font-bold tabular-nums whitespace-nowrap ${sold ? "text-[#8A7B80] line-through" : "text-ink"}` }, formatPrice(p.price)),
