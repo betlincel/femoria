@@ -14,7 +14,7 @@ export const MIN_PASSWORD = 8;
 export function authError(error) {
   const code = String(error?.code || "");
   const m = String(error?.message || "").toLowerCase();
-  if (code === "invalid_credentials" || m.includes("invalid login credentials")) return "E-posta adresi ya da şifre hatalı.";
+  if (code === "invalid_credentials" || m.includes("invalid login credentials")) return "E-posta veya şifre yanlış.";
   if (code === "email_not_confirmed" || m.includes("email not confirmed")) return "E-posta adresinizi henüz onaylamadınız. Gelen kutunuzdaki bağlantıya tıklayın.";
   if (["user_already_exists", "email_exists"].includes(code) || m.includes("already registered") || m.includes("already been registered")) return "Bu e-posta ile zaten bir hesap var. \"Giriş yap\" sekmesini kullanın.";
   if (code === "weak_password" || (m.includes("password") && (m.includes("at least") || m.includes("short") || m.includes("weak") || m.includes("should contain")))) return `Şifre çok zayıf. En az ${MIN_PASSWORD} karakter olmalı; harf ve rakam karıştırın.`;
@@ -35,7 +35,9 @@ export function authError(error) {
 /** Formun altında Türkçe açıklama + teknik ayrıntı gösterir (sorunu bulmayı kolaylaştırır). */
 function errorBox(error) {
   console.error("Supabase Auth hatası:", error);
-  const detail = [error?.code, error?.status, error?.message].filter(Boolean).join(" · ");
+  // Yanlış e-posta/şifrede teknik ayrıntı gösterilmez; yalnızca sade uyarı çıkar
+  const wrongLogin = String(error?.code) === "invalid_credentials" || /invalid login credentials/i.test(String(error?.message));
+  const detail = wrongLogin ? "" : [error?.code, error?.status, error?.message].filter(Boolean).join(" · ");
   return h("div", { class: "notice", role: "alert" },
     icon("alert", 20),
     h("div", {},
