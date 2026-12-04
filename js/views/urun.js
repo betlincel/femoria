@@ -9,7 +9,7 @@ import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
 import { starsText } from "./magaza.js";
-import { sellerStats } from "../api.js";
+import { sellerStats, productReviews } from "../api.js";
 import { COMMISSION_RATE } from "../config.js";
 
 export default async function render(root, { params: [id] }) {
@@ -90,6 +90,7 @@ export default async function render(root, { params: [id] }) {
         p.description ? h("section", { class: "rounded-2xl border border-line bg-white p-5" },
           h("h2", { class: "text-base font-semibold text-ink mb-2" }, "Ürün açıklaması"),
           h("p", { class: "text-base text-ink/90 leading-relaxed whitespace-pre-line break-words m-0" }, p.description)) : null,
+        reviewsSection(p.id),
         sellerCard)),
     h("div", { class: "similar" })));
 
@@ -137,6 +138,27 @@ function buyerActions(p) {
       } }, icon("message", 16), "Satıcıya yaz"),
       favButton(p.id, { cls: `${OUTLINE} border-line text-ink hover:bg-surface hover:border-wine/40`, withText: true, bare: true }),
       h("button", { type: "button", class: `${OUTLINE} border-line text-ink hover:bg-surface`, onclick: () => shareProduct(p) }, icon("share", 16), "Paylaş")));
+}
+
+// Bu ürünü teslim alanların yorumları
+function reviewsSection(productId) {
+  const sec = h("section", { class: "rounded-2xl border border-line bg-white p-5 space-y-4", hidden: true });
+  productReviews(productId).then((rows) => {
+    if (!rows.length) return;
+    const avg = rows.reduce((t, r) => t + r.rating, 0) / rows.length;
+    sec.hidden = false;
+    sec.replaceChildren(
+      h("div", { class: "flex flex-wrap items-center justify-between gap-2" },
+        h("h2", { class: "text-base font-semibold text-ink" }, `Ürün yorumları (${rows.length})`),
+        sellerStars(avg, rows.length)),
+      h("div", { class: "divide-y divide-line" }, rows.map((r) => h("article", { class: "py-3 first:pt-0 last:pb-0 space-y-1" },
+        h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-0.5" },
+          h("span", { class: "text-sm tracking-tight leading-none text-[#E2A100]", "aria-label": `${r.rating} yıldız` }, "★".repeat(r.rating), h("span", { class: "text-[#D9CDD2]" }, "★".repeat(5 - r.rating))),
+          h("strong", { class: "text-sm text-ink" }, r.reviewer_name),
+          h("span", { class: "text-xs text-muted" }, new Date(r.created_at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))),
+        r.comment ? h("p", { class: "text-sm text-ink/90 leading-relaxed whitespace-pre-line break-words m-0" }, r.comment) : null))));
+  }).catch(() => {});
+  return sec;
 }
 
 // Başlığın üstünde küçük puan etiketi (yıldızlar yüklenince dolar)
