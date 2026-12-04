@@ -55,8 +55,8 @@ const MAX_HISTORY = 12;
 
 // ---------- Kimlik + hız sınırı (maliyet kötüye kullanımına karşı) ----------
 // verify_jwt=true olduğundan JWT imzası ağ geçidinde doğrulanmıştır; anonim (anon anahtarı) çağrılar da geçer,
-// bu yüzden kullanıcı varsa kullanıcı, yoksa IP başına sınır uygulanır. Sayaç örnek (instance) belleğindedir:
-// en iyi çaba korumasıdır; kesin günlük sınır yalnız image_edit'te veritabanında tutulur.
+// bu yüzden kullanıcı varsa kullanıcı, yoksa IP başına sınır uygulanır. Sayaç veritabanında (rate_hit) tutulur,
+// işlev örnekleri arasında paylaşılır; veritabanına ulaşılamazsa örnek belleğindeki sayaca düşülür.
 function caller(req: Request): { key: string; anon: boolean } {
   try {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").split(".")[1];
@@ -70,7 +70,19 @@ const LIMITS: Record<string, [number, number]> = { // [dakikada, saatte]
   chat: [10, 120], speak: [20, 300], describe: [6, 40], bio: [6, 40], transcribe: [6, 60], image_edit: [4, 40],
 };
 const hits = new Map<string, number[]>();
-function rateLimited(key: string, mode: string): boolean {
+// deno-lint-ignore no-explicit-any
+let rateDb: any = null;
+async function rateLimited(key: string, mode: string): Promise<boolean> {
+  const lim = LIMITS[mode];
+  if (!lim) return false;
+  try {
+    rateDb ??= createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const { data, error } = await rateDb.rpc("rate_hit", { p_key: key, p_mode: mode, p_per_min: lim[0], p_per_hour: lim[1] });
+    if (!error && typeof data === "boolean") return data;
+  } catch { /* veritabanı yok: belleğe düş */ }
+  return rateLimitedMem(key, mode);
+}
+function rateLimitedMem(key: string, mode: string): boolean {
   const lim = LIMITS[mode];
   if (!lim) return false;
   const now = Date.now(), k = `${mode}|${key}`;
@@ -393,7 +405,7 @@ Deno.serve(withCors(async (req) => {
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Geçersiz JSON" }, 400);
   const mode = String(body.mode ?? "");
-  if (rateLimited(caller(req).key, mode)) return json({ error: "Çok sık istek gönderdiniz. Biraz bekleyip tekrar deneyin.", fallback: true }, 429);
+  if (await rateLimited(caller(req).key, mode)) return json({ error: "Çok sık istek gönderdiniz. Biraz bekleyip tekrar deneyin.", fallback: true }, 429);
 
   try {
     switch (body.mode) {
