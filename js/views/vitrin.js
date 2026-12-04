@@ -54,8 +54,8 @@ const SLIDES = [
     text: "Zeytinyağlı sabunlar, kolonyalar ve sevdiklerinize özel hazırlanmış hediye setleri.", cta: ["Keşfet", "#/urunler?kategori=bakim"] },
 ];
 const ORBIT = ["top-[10%] left-[10%]", "top-[14%] right-[10%]", "bottom-[12%] left-[16%]", "bottom-[10%] right-[14%]"];
-const glyphDisc = (slug, cls, size) => h("span", { class: `absolute flex items-center justify-center rounded-full bg-white shadow-lg ${cls}`, style: { width: size, height: size },
-  html: categoryGlyphSvg(slug).replace("<svg ", '<svg style="width:62%;height:62%" ') });
+const glyphDisc = (slug, cls, size) => h("span", { class: `absolute flex items-center justify-center rounded-full bg-white shadow-lg [&_svg]:w-[62%] [&_svg]:h-[62%] ${cls}`, style: { width: size, height: size },
+  html: categoryGlyphSvg(slug) });
 
 function slideVisual(sl) {
   if (sl.photo) return h("img", { src: sl.photo, alt: sl.alt || "", class: "w-full h-full object-cover absolute inset-0", loading: "lazy", decoding: "async" });

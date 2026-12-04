@@ -1,4 +1,6 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
+// Supabase istemcisi js/vendor/supabase.js dosyasından (sürüm 2.45.4) yüklenir; dış sunucudan kod çekilmez.
+// index.html bu dosyayı modüllerden önce yükler ve window.supabase tanımlar.
+const { createClient } = window.supabase;
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
 export const isConfigured =
