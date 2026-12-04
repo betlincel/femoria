@@ -79,14 +79,24 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
   return { ok: true };
 }
 
+/** Siparişi ödeme hareketi için atomik sahiplenir (onay + iade çakışmasına karşı). Alamazsa hata verir. */
+async function claimPayout(db: Db, id: string) {
+  const { data, error } = await db.rpc("claim_order_payout", { p_order_id: id });
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Bu sipariş şu anda başka bir işlemle işleniyor ya da zaten tamamlandı.");
+}
+const releasePayout = (db: Db, id: string) => db.rpc("release_order_payout", { p_order_id: id }).then(() => {}, () => {});
+
 /** Teslim onayı: iyzico'da satıcının payını serbest bırakır. */
 export async function approveOrder(db: Db, o: Order, { auto = false } = {}) {
-  await iyzico("POST", "/payment/iyzipos/item/approve", { conversationId: o.id, paymentTransactionId: o.iyzico_tx_id });
+  await claimPayout(db, o.id);
+  try { await iyzico("POST", "/payment/iyzipos/item/approve", { conversationId: o.id, paymentTransactionId: o.iyzico_tx_id }); }
+  catch (e) { await releasePayout(db, o.id); throw e; }
   const now = new Date().toISOString();
   await db.from("orders").update({
     status: "teslim_edildi", shipping_status: "teslim_edildi", payout_status: "onaylandi", delivered_at: now, confirmed_at: now,
     auto_confirmed: auto, dispute_status: o.dispute_status === "acik" ? "kapandi" : o.dispute_status,
-  }).eq("id", o.id).eq("payout_status", "bekliyor");
+  }).eq("id", o.id).eq("payout_status", "isleniyor");
   await note(db, o.conversation_id, auto
     ? "Teslim süresi dolduğu için sipariş kendiliğinden onaylandı. Ödeme satıcıya aktarılıyor."
     : "Alıcı ürünü teslim aldığını onayladı. Ödeme satıcıya aktarılıyor.");
@@ -95,13 +105,16 @@ export async function approveOrder(db: Db, o: Order, { auto = false } = {}) {
 
 /** İptal + iade (alıcı, satıcı ya da süre dolduğu için otomatik). Stok geri eklenir. */
 export async function refundOrder(db: Db, o: Order, { by, ip = "85.34.78.112" }: { by: "buyer" | "seller" | "auto"; ip?: string }) {
-  await iyzico("POST", "/payment/refund", {
-    conversationId: o.id, paymentTransactionId: o.iyzico_tx_id, price: price(Number(o.unit_price) * o.quantity), ip, currency: "TRY",
-  });
+  await claimPayout(db, o.id);
+  try {
+    await iyzico("POST", "/payment/refund", {
+      conversationId: o.id, paymentTransactionId: o.iyzico_tx_id, price: price(Number(o.unit_price) * o.quantity), ip, currency: "TRY",
+    });
+  } catch (e) { await releasePayout(db, o.id); throw e; }
   await db.from("orders").update({
     status: "iptal", payment_status: "iade", payout_status: "iade", auto_cancelled: by === "auto",
     dispute_status: o.dispute_status === "acik" ? "kapandi" : o.dispute_status,
-  }).eq("id", o.id);
+  }).eq("id", o.id).eq("payout_status", "isleniyor");
   if (o.checkout_id) await releaseCheckoutStock(db, o.checkout_id, [o.id]);
   await note(db, o.conversation_id, {
     buyer: "Alıcı siparişi iptal etti. Ödeme iade edildi.",

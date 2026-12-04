@@ -6,6 +6,7 @@ Kod tarafındaki düzeltmeler depoda. Canlı sistemde SİZİN yapmanız gerekenl
 1. Supabase → SQL Editor (Database modu, yeni sekme) → `supabase/migrations/20261121000022_security_hardening.sql` dosyasını yapıştırıp Run.
 2. Sonra siteyi deneyin: giriş, ürün ekleme/düzenleme, favori, sohbet, teklif, sepet ve ödeme, siparişlerim, yönetim paneli.
 3. Supabase → Advisors → Security'yi çalıştırıp uyarıları gözden geçirin.
+4. Ardından `supabase/migrations/20261122000023_race_and_rate_guards.sql` dosyasını aynı şekilde çalıştırın (ödeme onay/iade çakışma kilidi, tek kullanımlık teklif dizini, kalıcı hız sınırı). "Aynı teklife bağlı birden fazla açık sipariş var" notu çıkarsa dizin kurulmaz; test siparişlerini temizleyip yeniden çalıştırın.
 - Not: Varsayılan tablo yetkileri kaldırıldı. Yeni tablo/işlev eklerken artık açıkça `grant` yazılmalı.
 
 ## 2. Edge Function'ları yeniden yayınlayın
@@ -16,6 +17,7 @@ npx supabase functions deploy purge-removed-photos --no-verify-jwt --remote=<pro
 npx supabase functions deploy zamanlayici --no-verify-jwt --remote=<proje-kodu>
 npx supabase functions deploy odeme-sonuc --no-verify-jwt --remote=<proje-kodu>
 ```
+(2. migration'dan sonra `odeme`, `zamanlayici` ve `ayse-abla` mutlaka yeniden yayınlanmalı; yeni kilit ve hız sınırı işlevlerini kullanıyorlar.)
 `SITE_URL` gizli değeri canlı site adresi olmalı (CORS ve dönüş adresi izin listesi buna bakar). Ek adresler için `ALLOWED_ORIGINS=https://a.com,https://b.com`.
 
 ## 3. Supabase paneli
@@ -33,11 +35,11 @@ npx supabase functions deploy odeme-sonuc --no-verify-jwt --remote=<proje-kodu>
 Başlıklar (`_headers`, `vercel.json`, `serve.json`) CSP, HSTS, nosniff, iframe engeli içerir. Canlıda gelip gelmediğini tarayıcıda Ağ (Network) sekmesinden doğrulayın. Supabase proje adresi değişirse CSP'deki adresi güncelleyin.
 
 ## Bilinen açık riskler
-- Ayşe Abla anonim hız sınırı işlev belleğinde (yeniden başlayınca sıfırlanır). Tam koruma: veritabanı sayacı ya da WAF.
+- Ayşe Abla hız sınırı artık veritabanında (`rate_hit`); IP adresi başlıktan okunduğundan çok yüksek hacimli saldırıda WAF/Cloudflare önerilir.
 - "Yapay zeka ile düzenlendi" notu istemcide eklenir; doğrudan API isteğiyle atlatılabilir.
-- Aynı kabul edilmiş teklifle eşzamanlı iki ödeme ve onay/iade çakışması için veritabanı kilidi gerekir (uygulama düzeyinde önlem var).
+- Onay/iade çakışması ve aynı teklifle çift sipariş veritabanında engellendi (`claim_order_payout`, `orders_offer_active_uniq`). Kalan nadir durum: iyzico işlemi başarılı olup veritabanı güncellemesi başarısız olursa sipariş 10 dakika sonra tekrar "bekliyor" olur ve yeniden denenir; iyzico "zaten işlendi" derse elle kapatılmalıdır.
 - Nakit sipariş kartıyla komisyon atlatılabilir (elden/kargo seçimi).
 - Sahte hesaplarla sipariş/favori/yorum şişirme veritabanı düzeyinde engellenemiyor.
-- Supabase kütüphanesi CDN'den yükleniyor (sürüm sabit, SRI yok); `js/vendor/` altında barındırmak daha güvenli.
+- Supabase istemci kütüphanesi `js/vendor/` altında barındırılıyor (2.45.4); sürüm yükseltirken dosyayı elle güncelleyin.
 - Hesap silmede sipariş kayıtları: yasal saklama süresi için avukata danışın.
 - `SECURITY.md` ve KVKK metnindeki iletişim e-postası yer tutucu.

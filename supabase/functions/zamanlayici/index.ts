@@ -133,6 +133,11 @@ Deno.serve(async (req) => {
   const step = async (name: string, fn: (l: string[]) => Promise<void>) => {
     try { await fn(log); } catch (e) { log.push(`${name}: HATA ${(e as Error).message}`); }
   };
+  await step("bakım", async (l) => {
+    const { data: freed } = await db.rpc("release_stale_payout_claims");
+    if (Number(freed) > 0) l.push(`takılı ödeme kilidi serbest bırakıldı: ${freed}`);
+    await db.rpc("purge_rate_hits");
+  });
   if (iyzicoConfigured()) {
     await step("ödemeler", staleCheckouts);
     await step("kargo", shipDeadline);

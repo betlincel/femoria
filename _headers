@@ -1,6 +1,6 @@
 # Netlify / Cloudflare Pages: güvenlik başlıkları (tüm yollar) + önbellek
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://hxikkkdimeykmwzhrvjt.supabase.co; connect-src 'self' https://hxikkkdimeykmwzhrvjt.supabase.co wss://hxikkkdimeykmwzhrvjt.supabase.co https://nominatim.openstreetmap.org data: blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://hxikkkdimeykmwzhrvjt.supabase.co; connect-src 'self' https://hxikkkdimeykmwzhrvjt.supabase.co wss://hxikkkdimeykmwzhrvjt.supabase.co https://nominatim.openstreetmap.org data: blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), bluetooth=(), serial=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()
