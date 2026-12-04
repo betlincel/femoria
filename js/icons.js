@@ -99,8 +99,8 @@ export const categoryIconName = (slug) => { const g = `cat-${groupSlugOf(slug)}`
 // ---------- Ayşe Abla avatarı (düz illüstrasyon, sabit görünüm: başı açık) ----------
 export function ayseAvatarSVG(size = 44) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-    <circle cx="24" cy="24" r="24" fill="#F4E6DC"/>
-    <path d="M9.5 48c.8-8.6 6.8-13.6 14.5-13.6S37.7 39.4 38.5 48z" fill="#B4441F"/>
+    <circle cx="24" cy="24" r="24" fill="#F3E0E7"/>
+    <path d="M9.5 48c.8-8.6 6.8-13.6 14.5-13.6S37.7 39.4 38.5 48z" fill="#6E1E39"/>
     <path d="M15.2 27.5C14 17 18.6 12.5 24 12.5s10 4.5 8.8 15c-.6-4.6-3.4-8.4-8.8-8.8-5.4.4-8.2 4.2-8.8 8.8z" fill="#4A2E22"/>
     <circle cx="24" cy="11.6" r="3.6" fill="#4A2E22"/>
     <ellipse cx="24" cy="25.5" rx="7.4" ry="8.4" fill="#E9BC9C"/>
