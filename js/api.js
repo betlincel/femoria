@@ -616,6 +616,15 @@ export async function sellerReviews(sellerId) {
   return rows.map((r) => ({ ...r, reviewer_name: names[r.reviewer_id] || "Komşu" }));
 }
 
+/** Bir ürünün yorumları (o ürünü teslim alan alıcılardan) */
+export async function productReviews(productId) {
+  need();
+  const rows = await supabase.from("reviews").select("id,rating,comment,created_at,reviewer_id")
+    .eq("product_id", productId).order("created_at", { ascending: false }).limit(30).then(ok);
+  const names = await sellerNames([...new Set(rows.map((r) => r.reviewer_id))]).catch(() => ({}));
+  return rows.map((r) => ({ ...r, reviewer_name: names[r.reviewer_id] || "Komşu" }));
+}
+
 export async function setFollow(sellerId, on) {
   need();
   const q = on
