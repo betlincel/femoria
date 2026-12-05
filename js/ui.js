@@ -19,6 +19,7 @@ for (const proto of [Element.prototype, DocumentFragment.prototype]) {
 /** h("button", { class: "btn", onclick }, "Metin") */
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
+  if (tag === "img") { el.decoding = "async"; if (!props || props.loading == null) el.loading = "lazy"; } // görseller görününce yüklensin
   for (const [k, v] of Object.entries(props || {})) {
     if (v == null || v === false) continue;
     if (k === "class") el.className = v;
@@ -70,9 +71,9 @@ export function safePaymentUrl(u) {
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 /** Seçilen dosya makul bir görsel mi? (Asıl doğrulama sunucuda; bu yalnız erken geri bildirim ve kötüye kullanım caydırıcısıdır.) */
 export function imageFileProblem(file) {
-  if (!file) return "Dosya seçilmedi.";
-  if (!/^image\//i.test(file.type || "") || /svg/i.test(file.type)) return "Lütfen bir fotoğraf (JPEG, PNG, WebP) seçin.";
-  if (file.size > MAX_IMAGE_BYTES) return "Fotoğraf çok büyük (en çok 25 MB).";
+  if (!file) return "Bir fotoğraf seçmediniz.";
+  if (!/^image\//i.test(file.type || "") || /svg/i.test(file.type)) return "Lütfen JPEG, PNG ya da WebP türünde bir fotoğraf seçin.";
+  if (file.size > MAX_IMAGE_BYTES) return "Bu fotoğraf biraz büyük; en çok 25 MB olabilir.";
   return null;
 }
 
@@ -123,55 +124,261 @@ export function greeting(name, gender) {
   return who ? `${g} ${who}` : g;
 }
 
-// ---------- Bildirim ve alt sayfa ----------
-let toastTimer;
-export function toast(msg, ms = 3200) {
-  const el = $("#toast");
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), ms);
+// ---------- Klavye ve görünür alan ----------
+// iOS/Android'de ekran klavyesi açılınca alt sayfa, asistan paneli ve bildirim klavyenin üstünde kalsın:
+// --kb (klavyenin yüksekliği) ve --vvh (görünür alanın yüksekliği) CSS değişkenlerini güncel tutar.
+const rootEl = document.documentElement;
+const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+{
+  let raf = 0, lastKb = -1, lastH = -1;
+  const sync = () => {
+    raf = 0;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    const vh = Math.round(vv.height);
+    if (kb !== lastKb) { lastKb = kb; rootEl.style.setProperty("--kb", `${kb}px`); rootEl.classList.toggle("kb-open", kb > 80); }
+    if (vh !== lastH) { lastH = vh; rootEl.style.setProperty("--vvh", `${vh}px`); }
+  };
+  const queue = () => { if (!raf) raf = requestAnimationFrame(sync); };
+  window.visualViewport?.addEventListener("resize", queue);
+  window.visualViewport?.addEventListener("scroll", queue);
+  window.addEventListener("orientationchange", queue);
+  sync();
 }
 
-/** Alt sayfa açar. content: Node | (close) => Node. Döndürür: close() */
-export function sheet(title, content, { dismissible = true } = {}) {
+// ---------- Bildirim (kuyruklu) ----------
+const toastQueue = [];
+let toastTimer, toastBusy = false, toastCurrent = "";
+
+function hideToast(el) {
+  clearTimeout(toastTimer);
+  el.classList.add("out");
+  const finish = () => { el.hidden = true; el.classList.remove("in", "out"); toastBusy = false; toastCurrent = ""; showNextToast(); };
+  if (reducedMotion()) finish(); else toastTimer = setTimeout(finish, 180);
+}
+
+function showNextToast() {
+  const el = $("#toast");
+  const next = toastQueue.shift();
+  if (!el || !next) { toastBusy = false; return; }
+  toastBusy = true;
+  toastCurrent = next.msg;
+  el.textContent = next.msg;
+  el.hidden = false;
+  el.classList.remove("out");
+  el.classList.add("in");
+  // Kısa mesaj kısa kalır; sırada bekleyen varsa daha çabuk geçer. Özellikle uzun istenmişse (ms > 3200) istenen süre korunur.
+  const natural = Math.max(2200, 1500 + next.msg.length * 40);
+  const dur = next.ms > 3200 ? next.ms : Math.min(next.ms, toastQueue.length ? Math.min(natural, 1800) : natural);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => hideToast(el), dur);
+}
+
+/** Kısa, sıcak bir bildirim gösterir; art arda gelenler sıraya girer, aynı mesaj tekrarlanmaz. */
+export function toast(msg, ms = 3200) {
+  const el = $("#toast");
+  msg = String(msg ?? "").trim();
+  if (!el || !msg) return;
+  if (!el.dataset.ready) {
+    el.dataset.ready = "1";
+    el.setAttribute("aria-live", "polite");
+    el.addEventListener("click", () => toastBusy && hideToast(el));
+  }
+  if (toastBusy && msg === toastCurrent) return;
+  if (toastQueue.some((q) => q.msg === msg)) return;
+  toastQueue.push({ msg, ms });
+  if (toastQueue.length > 3) toastQueue.shift();
+  if (!toastBusy) showNextToast();
+}
+
+// ---------- Alt sayfa ----------
+const sheetMeta = new WeakMap(); // arka plan öğesi → { close, dismissible }
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const topSheet = () => {
+  const list = document.querySelectorAll("#sheet-root > .sheet-backdrop:not(.closing)");
+  return list[list.length - 1] || null;
+};
+
+// Alt sayfa açıkken arkadaki sayfa dokunmaya ve klavyeye kapanır, kaydırma kilitlenir.
+let sheetWatcher = null;
+function watchSheets() {
+  if (sheetWatcher) return;
   const root = $("#sheet-root");
-  const close = () => {
-    backdrop.remove();
-    document.removeEventListener("keydown", onKey);
+  const apply = () => {
+    const open = !!topSheet();
+    rootEl.classList.toggle("sheet-open", open);
+    for (const el of document.body.children) {
+      if (el.id === "sheet-root" || el.id === "toast" || el.id === "net-strip" || el.id === "route-bar" || el.tagName === "SCRIPT") continue;
+      if (open) { if (!el.inert) { el.inert = true; el.dataset.sheetInert = "1"; } }
+      else if (el.dataset.sheetInert) { el.inert = false; delete el.dataset.sheetInert; }
+    }
   };
-  // dismissible: false → arka plana dokunmak, Esc ve sayfa değiştirmek kapatmaz (zorunlu onaylar için)
-  const onKey = (e) => dismissible && e.key === "Escape" && close();
+  sheetWatcher = new MutationObserver(apply);
+  sheetWatcher.observe(root, { childList: true, attributes: true, subtree: false, attributeFilter: ["class"] });
+  document.addEventListener("keydown", (e) => {
+    const top = topSheet();
+    if (!top) return;
+    const meta = sheetMeta.get(top);
+    if (e.key === "Escape") { if (meta?.dismissible) { e.preventDefault(); e.stopPropagation(); meta.close(); } return; }
+    if (e.key !== "Tab") return;
+    const box = top.querySelector(".sheet");
+    const items = [...box.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null || n === document.activeElement);
+    if (!items.length) { e.preventDefault(); box.focus(); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (!box.contains(document.activeElement) || document.activeElement === box) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }, true);
+}
+
+/** Parmakla aşağı çekerek kapatma (tutamaçtan, başlıktan ya da en üstteyken içerikten). */
+function enableSheetDrag(box, backdrop, close) {
+  let y0 = 0, t0 = 0, dy = 0, tracking = false, dragging = false, fromGrip = false;
+  const scrolledInside = (t) => {
+    for (let n = t; n && n !== box; n = n.parentElement) if (n.scrollTop > 0) return true;
+    return box.scrollTop > 0;
+  };
+  box.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { tracking = false; return; }
+    const t = e.target;
+    fromGrip = !!t.closest?.(".sheet-grip, .sheet-title");
+    tracking = !t.closest?.("input, textarea, select, [contenteditable]") && (fromGrip || !scrolledInside(t));
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; dragging = false;
+  }, { passive: true });
+  box.addEventListener("touchmove", (e) => {
+    if (!tracking) return;
+    dy = e.touches[0].clientY - y0;
+    if (!dragging) {
+      if (dy > 10 && (fromGrip || box.scrollTop <= 0)) { dragging = true; box.classList.add("dragging"); }
+      else { if (dy < -6) tracking = false; return; }
+    }
+    if (e.cancelable) e.preventDefault();
+    const d = Math.max(0, dy);
+    box.style.transform = `translateY(${d}px)`;
+    backdrop.style.setProperty("--dim", String(Math.max(0.15, 1 - d / 420)));
+  }, { passive: false });
+  const end = () => {
+    if (!dragging) { tracking = false; return; }
+    dragging = false; tracking = false;
+    box.classList.remove("dragging");
+    const speed = dy / Math.max(1, Date.now() - t0);
+    if (dy > 110 || (dy > 40 && speed > 0.6)) { box.dataset.dragged = "1"; close(); }
+    else { box.style.transform = ""; backdrop.style.removeProperty("--dim"); }
+  };
+  box.addEventListener("touchend", end);
+  box.addEventListener("touchcancel", end);
+}
+
+/**
+ * Alt sayfa açar. content: Node | (close) => Node. Döndürür: close()
+ * Telefonda alttan açılır (tutamaçlı, aşağı çekince kapanır); büyük ekranda ortada durur.
+ * dismissible: false → arka plana dokunmak, Esc, aşağı çekmek ve sayfa değiştirmek kapatmaz (zorunlu onaylar için).
+ * className: alt sayfaya ek sınıf (isteğe bağlı).
+ */
+export function sheet(title, content, { dismissible = true, className = "" } = {}) {
+  const root = $("#sheet-root");
+  watchSheets();
+  const opener = document.activeElement;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    backdrop.classList.add("closing");
+    box.setAttribute("aria-hidden", "true");
+    const done = () => {
+      const had = backdrop.contains(document.activeElement);
+      backdrop.remove();
+      // odak, sayfayı açan düğmeye dönsün (başka bir alt sayfa açılmadıysa)
+      if ((had || document.activeElement === document.body) && !topSheet() && opener?.isConnected && opener.focus) opener.focus({ preventScroll: true });
+    };
+    if (reducedMotion() || !backdrop.isConnected) { done(); return; }
+    if (box.dataset.dragged) box.style.transform = "translateY(105%)";
+    setTimeout(done, 210);
+  };
   const body = typeof content === "function" ? content(close) : content;
-  const backdrop = h("div", { class: "sheet-backdrop", "data-persistent": dismissible ? null : "1", onclick: (e) => dismissible && e.target === backdrop && close() },
-    h("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": title },
-      title ? h("h2", {}, title) : null,
-      body,
-    ),
+  const titleId = `sheet-t-${Math.random().toString(36).slice(2, 8)}`;
+  const box = h("div", { class: `sheet ${className}`.trim(), role: "dialog", "aria-modal": "true", tabindex: "-1",
+    "aria-labelledby": title ? titleId : null, "aria-label": title ? null : "Pencere" },
+    h("div", { class: "sheet-grip", "aria-hidden": "true" }, h("span", {})),
+    title ? h("h2", { id: titleId, class: "sheet-title" }, title) : null,
+    body,
   );
+  const backdrop = h("div", { class: "sheet-backdrop", "data-persistent": dismissible ? null : "1",
+    onclick: (e) => dismissible && e.target === backdrop && close() }, box);
+  sheetMeta.set(backdrop, { close, dismissible });
+  if (dismissible) enableSheetDrag(box, backdrop, close);
+  else box.classList.add("locked");
+  // Klavye açılınca yazılan alan görünür kalsın
+  box.addEventListener("focusin", (e) => {
+    if (e.target.matches?.("input, textarea, select")) setTimeout(() => e.target.scrollIntoView?.({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" }), 280);
+  });
   root.append(backdrop);
-  document.addEventListener("keydown", onKey);
-  // Metnin başından başlasın: odak kaydırma yapmasın
-  backdrop.querySelector("button, input, textarea, select")?.focus({ preventScroll: true });
-  backdrop.querySelector(".sheet").scrollTop = 0;
+  // Odak pencerenin kendisine gelir: klavye kendiliğinden açılmaz, ekran okuyucu başlığı okur
+  box.focus({ preventScroll: true });
+  box.scrollTop = 0;
   return close;
+}
+
+/** Açık olan en üstteki alt sayfayı kapatır (Android geri tuşu için). Bir sayfa açıksa true döner. */
+export function closeTopSheet() {
+  const top = topSheet();
+  const meta = top && sheetMeta.get(top);
+  if (meta?.dismissible) { meta.close(); return true; }
+  return !!top; // kapatılamayan (zorunlu) sayfa açıkken geri tuşu da bir şey yapmaz
 }
 
 /** Evet/Hayır sorusu — Promise<boolean> */
 export function ask(title, text, yes = "Evet", no = "Vazgeç") {
   return new Promise((resolve) => {
+    let answered = false;
+    const answer = (v, close) => { answered = true; close?.(); resolve(v); };
     sheet(title, (close) => h("div", { class: "stack" },
-      text ? h("p", {}, text) : null,
-      h("button", { class: "btn btn-primary", onclick: () => { close(); resolve(true); } }, yes),
-      h("button", { class: "btn btn-secondary", onclick: () => { close(); resolve(false); } }, no),
+      text ? h("p", { class: "sheet-text" }, text) : null,
+      h("button", { class: "btn btn-primary", type: "button", onclick: () => answer(true, close) }, yes),
+      h("button", { class: "btn btn-secondary", type: "button", onclick: () => answer(false, close) }, no),
     ));
+    // Arka plana dokunup ya da Esc ile kapatırsa "vazgeç" sayılır (söz asılı kalmasın)
+    const bd = $("#sheet-root").lastElementChild;
+    const obs = new MutationObserver(() => { if (!bd.isConnected) { obs.disconnect(); if (!answered) resolve(false); } });
+    obs.observe($("#sheet-root"), { childList: true });
   });
 }
 
-export function loading(text = "Yükleniyor…") {
-  return h("div", { class: "stack", "aria-busy": "true" },
+/** Düğmeyi "çalışıyor" durumuna alır/çıkarır (çift dokunmayı önler, dönen halka gösterir). */
+export function setBusy(btn, on = true, label) {
+  if (!btn) return;
+  if (on) {
+    if (btn.dataset.busy) return;
+    btn.dataset.busy = "1";
+    btn.setAttribute("aria-busy", "true");
+    btn.disabled = true;
+    btn.classList.add("is-loading");
+    if (label != null) { btn.dataset.label = btn.textContent; btn.textContent = label; }
+  } else {
+    if (!btn.dataset.busy) return;
+    delete btn.dataset.busy;
+    btn.removeAttribute("aria-busy");
+    btn.disabled = false;
+    btn.classList.remove("is-loading");
+    if (btn.dataset.label != null) { btn.textContent = btn.dataset.label; delete btn.dataset.label; }
+  }
+}
+
+/** Yüklenirken gösterilen yumuşak iskelet. */
+export function loading(text = "Bir saniye, hazırlıyorum…") {
+  return h("div", { class: "stack", "aria-busy": "true", role: "status" },
     h("span", { class: "sr-only" }, text),
     h("div", { class: "skeleton" }), h("div", { class: "skeleton" }),
+  );
+}
+
+/** Ürün ızgarası için iskelet kartlar. */
+export function skeletonCards(n = 4) {
+  return h("div", { class: "skeleton-grid", "aria-busy": "true", role: "status" },
+    h("span", { class: "sr-only" }, "Bir saniye, hazırlıyorum…"),
+    Array.from({ length: n }, () => h("div", { class: "skeleton-card" },
+      h("div", { class: "skeleton sk-img" }), h("div", { class: "skeleton sk-line" }), h("div", { class: "skeleton sk-line short" }))),
   );
 }
 
@@ -185,7 +392,7 @@ export function iconCircle(name, cls = "") {
 export function statusScreen(name, text, { spin = false } = {}) {
   const c = iconCircle(name);
   if (spin) c.firstChild.classList.add("spin");
-  return h("div", { class: "status-screen" }, c, h("p", {}, text));
+  return h("div", { class: "status-screen", role: "status" }, c, h("p", {}, text));
 }
 
 export function emptyState(iconName, title, text, action) {
@@ -195,6 +402,59 @@ export function emptyState(iconName, title, text, action) {
     text ? h("p", {}, text) : null,
     action || null,
   );
+}
+
+/**
+ * Yükleme başarısız olduğunda "Tekrar dene" düğmeli, sıcak bir ekran.
+ * retry: () => void | Promise — çalışırken düğme dönen halka gösterir. İnternet geri gelince bir kez kendiliğinden denenir.
+ */
+export function errorState(msg, retry, { title = "Bir aksilik oldu", icon: iconName = "alert", label = "Tekrar dene" } = {}) {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const btn = retry ? h("button", { class: "btn btn-primary", type: "button" }, withIcon("refresh", label)) : null;
+  const el = h("div", { class: "empty error-state", role: "alert" },
+    iconCircle(iconName),
+    h("h3", {}, offline ? "İnternet yok gibi görünüyor" : title),
+    h("p", {}, msg || (offline ? "Bağlanınca kaldığınız yerden devam edebilirsiniz." : "Bir şeyler yolunda gitmedi. Birazdan tekrar deneyebilirsiniz.")),
+    btn,
+  );
+  if (btn) {
+    let running = false;
+    const run = async () => {
+      if (running) return;
+      running = true;
+      setBusy(btn, true);
+      try { await retry(); } finally { running = false; if (btn.isConnected) setBusy(btn, false); }
+    };
+    btn.addEventListener("click", run);
+    window.addEventListener("online", () => { if (el.isConnected) run(); }, { once: true });
+  }
+  return el;
+}
+
+// ---------- İnternet durumu şeridi ----------
+{
+  let strip, text, hideTimer;
+  const ensure = () => {
+    if (strip || !document.body) return;
+    text = h("span", {});
+    strip = h("div", { id: "net-strip", class: "net-strip", role: "status", "aria-live": "polite" }, icon("alert", 18), text);
+    document.body.prepend(strip);
+  };
+  const show = (msg, cls) => {
+    ensure();
+    clearTimeout(hideTimer);
+    text.textContent = msg;
+    strip.className = `net-strip show ${cls}`;
+  };
+  const offline = () => show("İnternet yok, bağlanınca devam eder", "off");
+  const online = () => {
+    if (!strip?.classList.contains("show")) return;
+    show("Yeniden bağlandınız", "on");
+    hideTimer = setTimeout(() => strip.classList.remove("show"), 2200);
+  };
+  window.addEventListener("offline", offline);
+  window.addEventListener("online", online);
+  if (navigator.onLine === false) offline();
 }
 
 // ---------- Ses: sesli okuma (TTS) — Ayşe Abla'nın kadın sesi ----------
