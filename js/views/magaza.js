@@ -26,11 +26,11 @@ export default async function render(root, { params: [id] }) {
   let following = !!s.following;
   let followers = Number(s.followers) || 0;
 
-  const followBtn = h("button", { type: "button", class: "btn btn-primary follow-btn" });
-  const followersEl = h("strong");
+  const followBtn = h("button", { type: "button" });
+  const followersEl = h("span");
   const paintFollow = () => {
     followBtn.replaceChildren(...withIcon(following ? "check" : "plus", following ? "Takip ediliyor" : "Takip et"));
-    followBtn.classList.toggle("is-on", following);
+    followBtn.className = `inline-flex w-full items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors ${following ? "bg-wine-soft text-wine" : "bg-wine text-white"}`;
     followBtn.setAttribute("aria-pressed", String(following));
     followersEl.textContent = followers;
   };
@@ -48,12 +48,16 @@ export default async function render(root, { params: [id] }) {
   };
   paintFollow();
 
-  const stat = (value, label) => h("div", { class: "store-stat" }, value, h("span", {}, label));
-  const tabs = h("div", { class: "tabs", role: "tablist" });
-  const body = h("div");
+  const stat = (value, label) => h("div", { class: "flex-1 min-w-0 py-2.5 text-center" }, h("div", { class: "text-lg font-bold text-ink tabular-nums leading-tight" }, value), h("div", { class: "text-xs text-muted" }, label));
+  const tabs = h("div", { class: "grid grid-cols-2 border-b border-line", role: "tablist" });
+  const body = h("div", { class: "pt-4" });
   let tab = "urunler";
   const drawTabs = () => tabs.replaceChildren(...[["urunler", `Ürünler (${store.products.length})`], ["yorumlar", `Yorumlar (${s.review_count || 0})`]].map(([k, l]) =>
-    h("button", { role: "tab", "aria-selected": String(tab === k), onclick: () => { tab = k; drawTabs(); drawBody(); } }, l)));
+    h("button", {
+      type: "button", role: "tab", "aria-selected": String(tab === k),
+      class: `min-h-[48px] text-sm font-semibold border-b-2 transition-colors ${tab === k ? "border-wine text-wine" : "border-transparent text-muted"}`,
+      onclick: () => { tab = k; drawTabs(); drawBody(); },
+    }, l)));
 
   async function drawBody() {
     if (tab === "urunler") {
@@ -64,34 +68,36 @@ export default async function render(root, { params: [id] }) {
     }
     body.replaceChildren(loading());
     const reviews = await sellerReviews(id).catch(() => []);
-    body.replaceChildren(reviews.length ? h("div", { class: "stack" }, reviews.map((r) => h("article", { class: "card review" },
-      h("div", { class: "review-head" }, starsText(r.rating), h("strong", {}, r.reviewer_name),
-        h("span", { class: "small muted" }, new Date(r.created_at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))),
-      r.product_title ? h("div", { class: "small muted" }, r.product_title) : null,
-      r.comment ? h("p", { style: { margin: 0 } }, r.comment) : null)))
+    body.replaceChildren(reviews.length ? h("div", { class: "rounded-2xl border border-line bg-white divide-y divide-line" }, reviews.map((r) => h("article", { class: "p-4 space-y-1" },
+      h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-0.5" }, starsText(r.rating), h("strong", { class: "text-sm text-ink" }, r.reviewer_name),
+        h("span", { class: "text-xs text-muted" }, new Date(r.created_at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))),
+      r.product_title ? h("div", { class: "text-xs text-muted" }, r.product_title) : null,
+      r.comment ? h("p", { class: "text-sm text-ink/90 leading-relaxed m-0 break-words" }, r.comment) : null)))
       : h("div", { class: "card" }, emptyState("award", "Henüz yorum yok", "Teslim alınan siparişlerden sonra alıcılar puan verebilir.")));
   }
 
-  root.append(
-    breadcrumb(["Ana sayfa", "#/"], ["Mağazalar", "#/urunler"], [name]),
-    h("section", { class: "card store-head" },
-      h("span", { class: "avatar avatar-lg" }, safeImageUrl(p.avatar_url) ? h("img", { src: safeImageUrl(p.avatar_url), alt: "" }) : name[0].toLocaleUpperCase("tr-TR")),
-      h("div", { class: "store-info" },
-        h("h1", {}, name),
-        h("div", { class: "small muted store-meta" },
-          s.rating ? h("span", {}, starsText(s.rating), ` ${String(s.rating).replace(".", ",")} (${s.review_count} yorum)`) : h("span", {}, "Henüz puan yok"),
+  const initial = name[0].toLocaleUpperCase("tr-TR");
+  root.append(h("div", { class: "tw-scope max-w-5xl mx-auto w-full pb-6" },
+    h("div", { class: "hidden md:block px-6 pt-6" }, breadcrumb(["Ana sayfa", "#/"], ["Mağazalar", "#/urunler"], [name])),
+    h("section", { class: "md:mt-4 md:mx-6 md:rounded-2xl overflow-hidden border-b md:border border-line bg-white" },
+      h("div", { class: "h-20 md:h-28 bg-gradient-to-br from-wine to-[#A34B67]" }),
+      h("div", { class: "px-4 pb-4" },
+        h("div", { class: "flex items-end justify-between gap-3 -mt-10" },
+          h("span", { class: "w-20 h-20 rounded-full border-4 border-white bg-wine-soft text-wine text-2xl font-bold flex items-center justify-center overflow-hidden shrink-0 shadow-sm [&_img]:w-full [&_img]:h-full [&_img]:object-cover" },
+            safeImageUrl(p.avatar_url) ? h("img", { src: safeImageUrl(p.avatar_url), alt: "" }) : initial),
+          h("div", { class: "pb-1 w-40" }, mine ? h("a", { class: "inline-flex w-full items-center justify-center min-h-[44px] rounded-full border border-wine text-wine text-sm font-semibold", href: "#/profil" }, "Profilime git") : followBtn)),
+        h("h1", { class: "mt-2 font-display text-2xl font-semibold text-ink break-words" }, name),
+        h("div", { class: "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted" },
+          s.rating ? h("span", { class: "inline-flex items-center gap-1" }, starsText(s.rating), ` ${String(s.rating).replace(".", ",")} (${s.review_count} yorum)`) : h("span", {}, "Henüz puan yok"),
           h("span", {}, months > 0 ? `${months} aydır Femoria'da` : "Femoria'ya yeni katıldı"),
-          p.email_verified || p.phone_verified ? h("span", { class: "chip chip-ok" }, icon("shield-check"), "Doğrulanmış") : null,
-          p.payout_ready ? h("span", { class: "chip" }, icon("lock"), "Güvenli ödeme") : null),
-        p.bio ? h("p", { class: "store-bio" }, p.bio)
-          : mine ? h("a", { class: "link-btn", href: "#/ayarlar?bolum=magaza" }, ...withIcon("pencil", "Mağaza tanıtımı ekleyin (Ayşe Abla yardım eder)")) : null),
-      h("div", { class: "store-side" },
-        h("div", { class: "store-stats" },
-          stat(followersEl, "takipçi"), stat(h("strong", {}, s.sold || 0), "satış"), stat(h("strong", {}, s.active || 0), "ürün")),
-        mine ? h("a", { class: "btn btn-secondary", href: "#/profil" }, "Profilime git") : followBtn,
-        mine ? null : reportLink({ reportedId: id, label: "Mağazayı şikâyet et", next: `/magaza/${id}` }))),
-    tabs, body,
-  );
+          p.email_verified || p.phone_verified ? h("span", { class: "inline-flex items-center gap-1 text-[#275633] font-medium" }, icon("shield-check", 14), "Doğrulanmış") : null,
+          p.payout_ready ? h("span", { class: "inline-flex items-center gap-1 text-wine font-medium" }, icon("lock", 14), "Güvenli ödeme") : null),
+        p.bio ? h("p", { class: "mt-3 text-[15px] text-ink/90 leading-relaxed break-words m-0" }, p.bio)
+          : mine ? h("a", { class: "mt-3 inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-wine", href: "#/ayarlar?bolum=magaza" }, ...withIcon("pencil", "Mağaza tanıtımı ekleyin (Ayşe Abla yardım eder)")) : null,
+        h("div", { class: "mt-3 flex divide-x divide-line rounded-xl bg-surface border border-line" },
+          stat(followersEl, "takipçi"), stat(h("span", {}, s.sold || 0), "satış"), stat(h("span", {}, s.active || 0), "ürün")),
+        mine ? null : h("div", { class: "mt-2 flex justify-center" }, reportLink({ reportedId: id, label: "Mağazayı şikâyet et", next: `/magaza/${id}` })))),
+    h("div", { class: "px-4 md:px-6 mt-1" }, tabs, body)));
   drawTabs();
   drawBody();
 }

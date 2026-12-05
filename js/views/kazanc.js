@@ -8,14 +8,15 @@ import { requireAuth } from "../router.js";
 
 const net = (gross) => Math.round(gross * (1 - COMMISSION_RATE) * 100) / 100;
 const pct = Math.round(COMMISSION_RATE * 100);
+const TONE = { warn: "bg-[#FFF4DC] text-[#8A5A00]", ok: "bg-[#EFF5F0] text-[#275633]", off: "bg-surface text-muted border border-line" };
 
 function state_(o) {
-  if (o.dispute_status === "acik") return ["Sorun bildirildi", "chip-warn"];
-  if (o.payout_status === "iade" || o.payment_status === "iade") return ["İade edildi", ""];
-  if (o.payout_status === "onaylandi") return ["Hesabınıza aktarıldı", "chip-ok"];
-  if (o.payment_status === "odendi") return [o.shipping_status === "kargoda" ? "Kargoda · alıcı onayı bekleniyor" : "Ödendi · kargoya verin", "chip-warn"];
-  if (o.status === "teslim_edildi") return ["Elden teslim", "chip-ok"];
-  return ["Anlaşıldı", ""];
+  if (o.dispute_status === "acik") return ["Sorun bildirildi", "warn"];
+  if (o.payout_status === "iade" || o.payment_status === "iade") return ["İade edildi", "off"];
+  if (o.payout_status === "onaylandi") return ["Hesabınıza aktarıldı", "ok"];
+  if (o.payment_status === "odendi") return [o.shipping_status === "kargoda" ? "Kargoda · alıcı onayı bekleniyor" : "Ödendi · kargoya verin", "warn"];
+  if (o.status === "teslim_edildi") return ["Elden teslim", "ok"];
+  return ["Anlaşıldı", "off"];
 }
 
 export default async function render(root) {
@@ -24,36 +25,47 @@ export default async function render(root) {
   const d = await myEarningsDetail().catch(() => null);
   root.replaceChildren(pageTitle("Kazancım", { back: true }));
   if (!d) {
-    root.append(h("div", { class: "card" }, emptyState("wallet", "Kazanç bilgisi yüklenemedi", "Veritabanı güncellemesi (20261118000019_admin_earnings.sql) henüz yapılmamış olabilir.")));
+    root.append(h("div", { class: "tw-scope rounded-2xl bg-surface border border-line p-6" }, emptyState("wallet", "Kazanç bilgisi yüklenemedi", "Bir süre sonra tekrar deneyin.")));
     return;
   }
-  const stat = (num, lbl, sub, cls = "") => h("div", { class: `stat ${cls}` }, h("div", { class: "num" }, formatPrice(num)), h("div", { class: "lbl" }, lbl), sub ? h("div", { class: "small muted" }, sub) : null);
-  root.append(
-    h("div", { class: "stats earn-stats" },
-      stat(net(d.pending), "Emanette bekleyen", `${d.pending_n} sipariş · alıcı onaylayınca hesabınıza geçer`),
-      stat(net(d.released), "Hesabınıza aktarılan", `${d.released_n} sipariş`, "stat-ok"),
-      d.cash > 0 ? stat(d.cash, "Elden satışlar", "Ödeme sizinle alıcı arasında") : null,
-      d.refunded > 0 ? stat(d.refunded, "İade edilen", "Hesabınıza geçmez") : null,
-    ),
-    h("p", { class: "small muted" }, `Tutarlar, Femoria'nın online satıştan aldığı %${pct} pay düşüldükten sonraki tahmini net tutardır. Kesin tutar ödeme sağlayıcısının kaydındadır. Para, alıcı teslimi onayladığında ya da onay süresi dolduğunda aktarılır.`),
-    d.disputes ? h("p", { class: "notice" }, icon("alert", 20), `${d.disputes} siparişte açık sorun bildirimi var; çözülene kadar ödeme aktarılmaz.`) : null,
+  const card = (num, lbl, sub, tone = "") => h("div", { class: `rounded-2xl border p-4 flex flex-col gap-1 min-w-0 ${tone === "ok" ? "bg-[#EFF5F0] border-transparent" : "bg-white border-line"}` },
+    h("div", { class: "text-sm text-muted" }, lbl),
+    h("div", { class: `text-2xl font-bold tabular-nums ${tone === "ok" ? "text-[#275633]" : "text-wine"}` }, formatPrice(num)),
+    sub ? h("div", { class: "text-xs text-muted leading-snug" }, sub) : null);
+  const extra = [
+    d.cash > 0 ? card(d.cash, "Elden satışlar", "Ödeme sizinle alıcı arasında") : null,
+    d.refunded > 0 ? card(d.refunded, "İade edilen", "Hesabınıza geçmez") : null,
+  ].filter(Boolean);
+
+  root.append(h("div", { class: "tw-scope flex flex-col gap-4 pb-6" },
+    h("div", { class: "grid grid-cols-2 gap-3" },
+      card(net(d.pending), "Emanette bekleyen", `${d.pending_n} sipariş · alıcı onaylayınca geçer`),
+      card(net(d.released), "Hesabınıza aktarılan", `${d.released_n} sipariş`, "ok"),
+      ...extra),
+    h("p", { class: "text-sm text-muted leading-relaxed m-0 px-1" }, `Tutarlar, Femoria'nın online satıştan aldığı %${pct} pay düşüldükten sonraki tahmini net tutardır. Kesin tutar ödeme sağlayıcısının kaydındadır. Para, alıcı teslimi onayladığında ya da onay süresi dolduğunda aktarılır.`),
+    d.disputes ? h("p", { class: "notice m-0" }, icon("alert", 20), `${d.disputes} siparişte açık sorun bildirimi var; çözülene kadar ödeme aktarılmaz.`) : null,
     state.profile && !state.profile.payout_ready
-      ? h("a", { class: "card card-link", href: "#/odeme-hesabi" }, h("strong", {}, "Online ödeme almak için ödeme hesabınızı açın"), h("p", { class: "small muted", style: { margin: 0 } }, "IBAN bilgilerinizi bir kez girin; kartla yapılan satışlar hesabınıza geçsin."))
+      ? h("a", { class: "flex items-center gap-3 rounded-2xl border border-wine bg-wine-soft p-4 min-h-[64px]", href: "#/odeme-hesabi" },
+          h("span", { class: "text-wine shrink-0" }, icon("wallet", 24)),
+          h("span", { class: "flex-1 min-w-0" }, h("strong", { class: "block text-ink" }, "Online ödeme almak için ödeme hesabını aç"), h("span", { class: "text-sm text-muted" }, "IBAN bilgini bir kez gir; kartla yapılan satışlar hesabına geçsin.")),
+          h("span", { class: "text-wine shrink-0" }, icon("chevron-right", 20)))
       : null,
-    h("section", { class: "section" },
-      h("div", { class: "section-title" }, h("h2", {}, "Siparişlerim (satış)")),
+    h("section", { class: "flex flex-col gap-3" },
+      h("h2", { class: "font-display text-xl font-semibold text-ink m-0" }, "Satış siparişlerim"),
       d.orders?.length
-        ? h("div", { class: "list" }, d.orders.map((o) => {
-            const [label, cls] = state_(o);
+        ? d.orders.map((o) => {
+            const [label, tone] = state_(o);
             const online = o.payment_status !== "yok";
-            return h("a", { class: "list-item", href: `#/sohbet/${o.conversation_id}` },
-              h("div", { class: "body" },
-                h("strong", {}, o.product_title),
-                h("div", { class: "small muted" }, `${o.quantity} adet · ${new Date(o.created_at).toLocaleDateString("tr-TR")}`),
-                h("span", { class: `chip ${cls}` }, label)),
-              h("div", { class: "earn-amt" }, h("strong", {}, formatPrice(online ? net(o.amount) : o.amount)), online ? h("div", { class: "small muted" }, `brüt ${formatPrice(o.amount)}`) : null));
-          }))
-        : emptyState("package", "Henüz satış yok", "Siparişleriniz burada görünür."),
-    ),
-  );
+            return h("a", { class: "block rounded-2xl border border-line bg-white p-4 hover:border-wine transition-colors", href: `#/sohbet/${o.conversation_id}` },
+              h("div", { class: "flex items-start justify-between gap-3" },
+                h("div", { class: "min-w-0" },
+                  h("strong", { class: "block text-[15px] leading-snug text-ink break-words" }, o.product_title),
+                  h("div", { class: "text-sm text-muted mt-0.5" }, `${o.quantity} adet · ${new Date(o.created_at).toLocaleDateString("tr-TR")}`)),
+                h("div", { class: "text-right shrink-0" },
+                  h("strong", { class: "block text-lg tabular-nums text-ink" }, formatPrice(online ? net(o.amount) : o.amount)),
+                  online ? h("div", { class: "text-xs text-muted tabular-nums" }, `brüt ${formatPrice(o.amount)}`) : null)),
+              h("span", { class: `inline-flex mt-2.5 px-3 py-1 rounded-full text-sm font-medium ${TONE[tone]}` }, label));
+          })
+        : h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("package", "Henüz satış yok", "Siparişlerin burada görünür.")),
+    )));
 }

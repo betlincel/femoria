@@ -148,8 +148,48 @@ function paintShell() {
 document.getElementById("header-search").addEventListener("submit", (e) => {
   e.preventDefault();
   const q = document.getElementById("q").value.trim();
+  if (q) rememberSearch(q);
+  hideSuggest();
+  document.getElementById("q").blur();
   navigate(q ? `/urunler?q=${encodeURIComponent(q)}` : "/urunler");
 });
+
+// Arama kutusuna odaklanınca: son aramalar + öneriler (telefonda dokunması kolay çipler)
+const POPULAR = ["Reçel", "Örgü", "Doğal sabun", "Turşu", "Amigurumi", "Bileklik", "Mum", "Baklava"];
+function recentSearches() { const r = LS.get("recent_q", []); return Array.isArray(r) ? r.filter((x) => typeof x === "string").slice(0, 6) : []; }
+function rememberSearch(q) { LS.set("recent_q", [q, ...recentSearches().filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"))].slice(0, 6)); }
+const suggestBox = document.getElementById("search-suggest");
+const searchInput = document.getElementById("q");
+const clearBtn = document.getElementById("search-clear");
+function hideSuggest() { suggestBox.hidden = true; }
+function paintSuggest() {
+  const typed = searchInput.value.trim();
+  const go = (q) => { searchInput.value = q; document.getElementById("header-search").requestSubmit(); };
+  const chip = (txt, ico) => h("button", { type: "button", class: "inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-surface border border-line text-sm text-ink active:bg-wine-soft hover:border-wine/50 transition-colors", onclick: () => go(txt) }, ico ? icon(ico, 14) : null, txt);
+  const parts = [];
+  const rec = recentSearches();
+  if (rec.length && !typed) {
+    parts.push(h("div", { class: "flex items-center justify-between mb-2" },
+      h("h3", { class: "text-sm font-semibold text-ink" }, "Son aramalar"),
+      h("button", { type: "button", class: "text-sm text-wine font-semibold min-h-[36px] px-1", onclick: () => { LS.set("recent_q", null); paintSuggest(); } }, "Temizle")));
+    parts.push(h("div", { class: "flex flex-wrap gap-2 mb-5" }, rec.map((q) => chip(q))));
+  }
+  const pool = typed ? POPULAR.filter((x) => x.toLocaleLowerCase("tr-TR").includes(typed.toLocaleLowerCase("tr-TR")) && x.toLocaleLowerCase("tr-TR") !== typed.toLocaleLowerCase("tr-TR")) : POPULAR;
+  if (typed) parts.push(h("button", { type: "button", class: "w-full flex items-center gap-3 min-h-[48px] text-left text-ink", onclick: () => go(typed) }, h("span", { class: "text-wine" }, icon("search", 18)), h("span", { class: "truncate" }, `“${typed}” için ara`)));
+  if (pool.length) {
+    parts.push(h("h3", { class: "text-sm font-semibold text-ink mb-2" }, typed ? "Öneriler" : "Çok aranan"));
+    parts.push(h("div", { class: "flex flex-wrap gap-2" }, pool.map((q) => chip(q, "search"))));
+  }
+  suggestBox.replaceChildren(h("div", { class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4" }, ...parts));
+}
+function showSuggest() { paintSuggest(); suggestBox.hidden = false; }
+searchInput.addEventListener("focus", showSuggest);
+searchInput.addEventListener("input", () => { clearBtn.classList.toggle("hidden", !searchInput.value); clearBtn.classList.toggle("flex", !!searchInput.value); paintSuggest(); suggestBox.hidden = false; });
+clearBtn.addEventListener("click", () => { searchInput.value = ""; clearBtn.classList.add("hidden"); clearBtn.classList.remove("flex"); searchInput.focus(); });
+suggestBox.addEventListener("pointerdown", (e) => e.preventDefault()); // odak kutuda kalsın, çipe dokunma kaybolmasın
+searchInput.addEventListener("blur", () => setTimeout(hideSuggest, 120));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !suggestBox.hidden) { hideSuggest(); searchInput.blur(); } });
+onRoute(() => hideSuggest());
 
 // Başlıktaki konum düğmesi: il / ilçe seç → o yerin ürünleri
 function paintPlace(place = getBrowsePlace()) {
@@ -164,8 +204,11 @@ function paintPlace(place = getBrowsePlace()) {
     label.title = "";
   }
   document.getElementById("place-pill").title = placeLabel(place);
+  // Telefondaki konum çipi: kısa ve net ("Trabzon", "Tüm Türkiye")
+  const chip = document.getElementById("place-label-m");
+  if (chip) chip.textContent = place?.district || place?.city || "Türkiye";
 }
-document.getElementById("place-pill").addEventListener("click", async () => {
+async function openPlacePicker() {
   const place = await pickBrowsePlace();
   if (!place) return;
   const qs = new URLSearchParams();
@@ -173,7 +216,9 @@ document.getElementById("place-pill").addEventListener("click", async () => {
   if (place.district) qs.set("ilce", place.district);
   if (place.current) qs.set("konum", "mevcut");
   navigate(`/urunler${qs.toString() ? "?" + qs : ""}`);
-});
+}
+document.getElementById("place-pill").addEventListener("click", openPlacePicker);
+document.getElementById("place-chip")?.addEventListener("click", openPlacePicker);
 window.addEventListener("femoria:place", (e) => paintPlace(e.detail));
 
 // Üst kategori çubuğu: "Tüm Kategoriler" paneli (alt kategoriler sütunlar halinde) + ana kategoriler
@@ -228,6 +273,8 @@ function paintCartCount() {
   const el = document.getElementById("cart-count");
   el.hidden = !n;
   el.textContent = n > 99 ? "99+" : String(n);
+  const nav = document.getElementById("cart-count-nav"); // alt gezinme çubuğundaki rozet
+  if (nav) { nav.hidden = !n; nav.textContent = n > 99 ? "99+" : String(n); }
 }
 window.addEventListener("femoria:cart", paintCartCount);
 window.addEventListener("storage", (e) => e.key === "femoria:cart" && paintCartCount()); // başka sekmede değişirse
