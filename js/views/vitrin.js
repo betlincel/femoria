@@ -96,16 +96,16 @@ function heroCarousel(stops) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let cur = 0, timer = null, paused = false;
   const panes = SLIDES.map((sl, i) => h("div", { class: `col-start-1 row-start-1 grid grid-cols-[minmax(0,1fr)_116px] sm:grid-cols-1 lg:grid-cols-12 items-stretch transition-opacity duration-500 ${i ? "opacity-0 pointer-events-none" : ""}`, "aria-hidden": String(!!i), role: "group", "aria-label": `Slayt ${i + 1} / ${SLIDES.length}` },
-    h("div", { class: "lg:col-span-6 p-4 pr-2 sm:p-10 lg:p-12 pb-11 sm:pb-16 flex flex-col justify-center order-1 sm:order-2 lg:order-1 min-w-0" },
+    h("div", { class: "lg:col-span-7 xl:col-span-6 p-4 pr-2 sm:p-10 lg:py-12 lg:pl-[76px] lg:pr-8 pb-11 sm:pb-16 flex flex-col justify-center order-1 sm:order-2 lg:order-1 min-w-0" },
       h("p", { class: "hidden sm:block text-sm font-medium text-wine mb-2.5" }, sl.kicker),
-      h(i === 0 ? "h1" : "h2", { class: "font-display text-xl min-[380px]:text-[22px] sm:text-4xl lg:text-[42px] font-semibold text-ink leading-[1.15] tracking-tight" },
+      h(i === 0 ? "h1" : "h2", { class: "font-display text-xl min-[380px]:text-[22px] sm:text-4xl xl:text-[42px] font-semibold text-ink leading-[1.15] tracking-tight" },
         h("span", { class: "sm:hidden" }, sl.short), h("span", { class: "hidden sm:inline" }, sl.title)),
       h("p", { class: "hidden sm:block mt-4 text-base sm:text-lg text-muted leading-relaxed max-w-xl" }, sl.text),
       h("div", { class: "mt-3.5 sm:mt-7 flex flex-wrap items-center gap-3.5" },
         h("a", { href: sl.cta[1], ...(i === 0 ? { "data-highlight": "bir-sey-sat" } : {}), class: "group inline-flex items-center gap-2 px-4 sm:px-7 min-h-[44px] sm:min-h-[48px] whitespace-nowrap rounded-full bg-wine text-white text-sm sm:text-base font-semibold hover:bg-wine-hover transition-all duration-200" },
           h("span", {}, sl.cta[0]), h("span", { class: "hidden sm:inline group-hover:translate-x-0.5 transition-transform duration-200" }, icon("arrow-right", 20))),
         h("a", { href: "#/rehber", class: "hidden sm:inline-flex items-center gap-2 px-5 min-h-[48px] rounded-full border border-line bg-white text-base font-medium text-ink hover:border-wine hover:text-wine transition-colors" }, "Nasıl çalışır?"))),
-    h("div", { class: "lg:col-span-6 min-h-[176px] sm:min-h-[300px] lg:min-h-[420px] relative order-2 sm:order-1 lg:order-2" }, slideVisual(sl))));
+    h("div", { class: "lg:col-span-5 xl:col-span-6 min-h-[176px] sm:min-h-[300px] lg:min-h-[420px] relative order-2 sm:order-1 lg:order-2" }, slideVisual(sl))));
   const dots = SLIDES.map((_, i) => h("button", { type: "button", "aria-label": `${i + 1}. slayta git`, class: "w-2.5 h-2.5 rounded-full bg-line transition-all", onclick: () => { go(i); restart(); } }));
   function go(n) {
     cur = (n + SLIDES.length) % SLIDES.length;
@@ -121,7 +121,7 @@ function heroCarousel(stops) {
   const box = h("div", { class: "relative bg-surface rounded-2xl border border-line overflow-hidden grid touch-pan-y", "aria-roledescription": "carousel", "aria-label": "Öne çıkanlar",
       onmouseenter: () => (paused = true), onmouseleave: () => (paused = false), onfocusin: () => (paused = true), onfocusout: () => (paused = false) },
     ...panes,
-    h("div", { class: "absolute bottom-3.5 left-4 sm:bottom-4 sm:left-10 lg:left-12 flex items-center gap-2 z-10" }, ...dots),
+    h("div", { class: "absolute bottom-3.5 left-4 sm:bottom-4 sm:left-10 lg:left-[76px] flex items-center gap-2 z-10" }, ...dots),
     arrow(-1, "left-3", "chevron-left"), arrow(1, "right-3", "chevron-right"));
   // Dokunmayla kaydırma
   let tx = 0, ty = 0;

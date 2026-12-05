@@ -206,7 +206,7 @@ export function productCard(p) {
 // Yatay kaydırılan ürün bandı (telefonda parmakla, masaüstünde oklarla)
 export function productRow(items, label = "Ürünler") {
   const rail = h("div", { class: "tw-scope flex gap-3 sm:gap-5 overflow-x-auto pb-3 snap-x snap-mandatory no-scrollbar", role: "list", "aria-label": label, tabindex: "0" },
-    items.map((p) => h("div", { class: "w-[172px] sm:w-[260px] shrink-0 snap-start", role: "listitem" }, productCard(p))));
+    items.map((p) => h("div", { class: "w-[172px] sm:w-[260px] lg:w-[calc((100%_-_60px)/4)] xl:w-[calc((100%_-_80px)/5)] shrink-0 snap-start", role: "listitem" }, productCard(p))));
   const step = (dir) => rail.scrollBy({ left: dir * rail.clientWidth * 0.9, behavior: "smooth" });
   const btnCls = "tw-scope w-10 h-10 rounded-full border border-line bg-white text-ink flex items-center justify-center hover:border-wine hover:text-wine disabled:opacity-35 disabled:hover:border-line disabled:hover:text-ink transition-colors cursor-pointer";
   const prev = h("button", { type: "button", class: btnCls, "aria-label": "Önceki ürünler", onclick: () => step(-1) }, icon("chevron-left", 20));
@@ -226,7 +226,7 @@ export function productRow(items, label = "Ürünler") {
 
 /** Ürün ızgarası: telefonda 1-2, tablette 3, masaüstünde 4 sütun */
 export const productGrid = (items, { cols4 = true } = {}) =>
-  h("div", { class: `tw-scope grid grid-cols-2 ${cols4 ? "md:grid-cols-3 lg:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-3"} gap-2.5 sm:gap-5` }, items.map(productCard));
+  h("div", { class: `tw-scope grid grid-cols-2 ${cols4 ? "md:grid-cols-3 lg:grid-cols-4" : "md:grid-cols-3 xl:grid-cols-4"} gap-2.5 sm:gap-5` }, items.map(productCard));
 
 export function breadcrumb(...parts) {
   const out = [];

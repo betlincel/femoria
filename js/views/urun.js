@@ -117,12 +117,14 @@ export default async function render(root, { params: [id] }) {
 
   root.append(h("div", { class: "tw-scope max-w-7xl mx-auto md:px-6 lg:px-8 md:py-8 w-full pb-28 md:pb-8" },
     h("div", { class: "hidden md:block mb-6" }, breadcrumb(["Ana sayfa", "#/"], ...categoryPath(p.category).map((c) => [c.name, `#/urunler?kategori=${c.slug}`]), [p.title])),
-    h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-start" },
-      h("div", { class: "lg:col-span-6 min-w-0" }, gallery),
-      h("div", { class: "lg:col-span-6 space-y-5 min-w-0" },
+    h("div", { class: "grid grid-cols-1 md:grid-cols-12 md:grid-rows-[auto_1fr] gap-5 md:gap-x-8 lg:gap-x-12 md:gap-y-6 items-start" },
+      h("div", { class: "md:col-span-5 lg:col-span-6 md:col-start-1 md:row-start-1 min-w-0" }, gallery),
+      h("div", { class: "md:col-span-7 lg:col-span-6 md:col-start-6 lg:col-start-7 md:row-start-1 md:row-span-2 md:sticky md:top-48 xl:top-36 space-y-5 min-w-0" },
         header,
         h("div", { class: "px-4 md:px-0" }, mine ? ownerActions(p) : buyerActions(p)),
-        trust, sellerCard(p, seller), sections,
+        trust, sellerCard(p, seller)),
+      h("div", { class: "md:col-span-5 lg:col-span-6 md:col-start-1 md:row-start-2 space-y-5 min-w-0" },
+        sections,
         h("div", { class: "px-4 md:px-0 flex justify-center" }, reportLink({ reportedId: p.seller_id, productId: p.id, label: "Bu ilanı şikâyet et", next: `/urun/${p.id}` })))),
     h("div", { class: "similar mt-8 px-4 md:px-0" }),
     mine ? ownerBar(p) : buyBar(p, sold)));

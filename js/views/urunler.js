@@ -320,9 +320,9 @@ export default async function render(root, { query }) {
 
   // ---------- Ürünler ----------
   let busy = false;
-  const skeletonGrid = () => h("div", { class: "grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-5", "aria-busy": "true" },
+  const skeletonGrid = () => h("div", { class: "grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5", "aria-busy": "true" },
     h("span", { class: "sr-only" }, "Yükleniyor…"),
-    Array.from({ length: 6 }, () => h("div", { class: "rounded-xl border border-line bg-white overflow-hidden animate-pulse motion-reduce:animate-none" },
+    Array.from({ length: 8 }, () => h("div", { class: "rounded-xl border border-line bg-white overflow-hidden animate-pulse motion-reduce:animate-none" },
       h("div", { class: "aspect-[4/5] bg-surface" }),
       h("div", { class: "p-2.5 space-y-2" }, h("div", { class: "h-3 w-1/3 rounded bg-surface" }), h("div", { class: "h-4 rounded bg-surface" }), h("div", { class: "h-4 w-2/3 rounded bg-surface" }), h("div", { class: "h-6 w-1/2 rounded bg-surface mt-3" })))));
 
