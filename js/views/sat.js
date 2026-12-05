@@ -125,7 +125,7 @@ export default async function render(root, { query = {} } = {}) {
     const uploader = h("div", { class: "photo-upload" + (full ? " is-full" : "") },
       h("button", { type: "button", class: "btn btn-primary btn-inline", disabled: full, "data-highlight": "fotograf-yukle", onclick: () => fileInput.click() },
         ...withIcon("camera", "Fotoğraf yükle")),
-      h("p", { class: "small muted" }, full ? "Fotoğraf sınırına ulaştınız." : h("span", {}, h("b", {}, "İpucu: "), "Gün ışığında, pencere kenarında çekin.")),
+      h("p", { class: "small muted" }, full ? "Fotoğraf sınırına ulaştınız." : h("span", {}, h("b", {}, "İpucu: "), "Gün ışığında, pencere kenarında çekin. Fotoğraf eklerken tarayıcı kamera ya da galeri izni isteyebilir; yalnızca seçtiğiniz fotoğraflar yüklenir.")),
     );
     const slots = Array.from({ length: MAX_PHOTOS }, (_, i) => {
       const src = draft.photos[i];

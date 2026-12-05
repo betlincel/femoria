@@ -192,6 +192,14 @@ export default async function render(root, { params: [id] }) {
   let recorder = null;
   async function toggleRecord() {
     if (recorder) { recorder.stop(); return; }
+    // İzin penceresi çıkmadan önce neden istendiğini söyle (bir kez)
+    try {
+      if (!localStorage.getItem("femoria:mic-info")) {
+        const ok = await ask("Mikrofon izni", "Sesli mesaj kaydetmek için mikrofonunuza erişmemiz gerekiyor. Ses yalnızca siz kayda bastığınızda alınır ve yalnızca bu sohbete gönderilir. Tarayıcı bir sonraki adımda izin isteyecek.", "Devam et", "Vazgeç");
+        if (!ok) return;
+        localStorage.setItem("femoria:mic-info", "1");
+      }
+    } catch { /* yoksay */ }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const chunks = [];

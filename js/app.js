@@ -39,6 +39,7 @@ route(/^\/sifre-yenile$/, "giris", () => import("./views/sifre.js"), "narrow");
 route(/^\/kazanc$/, "profil", () => import("./views/kazanc.js"), "narrow");
 route(/^\/yonetim$/, "urunler", () => import("./views/yonetim.js"), "medium");
 route(/^\/yasal\/([\w-]+)$/, "aydinlatma", () => import("./views/yasal.js"), "medium");
+route(/^\/destek$/, "aydinlatma", () => import("./views/destek.js"), "medium");
 route(/^\/aydinlatma$/, "aydinlatma", () => import("./views/aydinlatma.js"), "medium");
 
 // Rehber bağlantısı: rehbere hiç bakmamış kullanıcıda küçük bir dikkat noktası durur
@@ -248,6 +249,11 @@ async function main() {
   const lastVisit = LS.get("last_visit");
   track("app_open", { returning: !!lastVisit, days_since: lastVisit ? Math.floor((Date.now() - lastVisit) / 864e5) : null });
   LS.set("last_visit", Date.now());
+}
+
+// Ana ekrana eklenebilirlik ve çevrimdışı yedek için servis çalışanı
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
 main();

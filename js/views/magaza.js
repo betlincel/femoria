@@ -4,6 +4,7 @@ import { state } from "../store.js";
 import { sellerStore, sellerReviews, setFollow } from "../api.js";
 import { productGrid, breadcrumb } from "../components.js";
 import { requireAuth } from "../router.js";
+import { reportLink } from "../report.js";
 
 export const starsText = (rating) => {
   const r = Math.min(5, Math.floor((Number(rating) || 0) + 0.25)); // 4,5 → 4 yıldız (abartma), 4,8 → 5
@@ -87,7 +88,8 @@ export default async function render(root, { params: [id] }) {
       h("div", { class: "store-side" },
         h("div", { class: "store-stats" },
           stat(followersEl, "takipçi"), stat(h("strong", {}, s.sold || 0), "satış"), stat(h("strong", {}, s.active || 0), "ürün")),
-        mine ? h("a", { class: "btn btn-secondary", href: "#/profil" }, "Profilime git") : followBtn)),
+        mine ? h("a", { class: "btn btn-secondary", href: "#/profil" }, "Profilime git") : followBtn,
+        mine ? null : reportLink({ reportedId: id, label: "Mağazayı şikâyet et", next: `/magaza/${id}` }))),
     tabs, body,
   );
   drawTabs();

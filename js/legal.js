@@ -7,6 +7,18 @@ const v = (k, d) => C[k] || `[${d}]`;
 
 export const LEGAL_UPDATED = "2026-11-18";
 export const LEGAL_PAGES = {
+  "gizlilik": {
+    title: "Gizlilik politikası",
+    sections: () => [
+      ["Kısaca", ["Femoria, size hizmet vermek için gereken en az bilgiyi toplar; bu bilgileri satmaz ve reklam amacıyla üçüncü kişilerle paylaşmaz. Ayrıntılı ve yasal olarak bağlayıcı metin, KVKK Aydınlatma Metni'dir (Aydınlatma metni sayfası)."]],
+      ["Hangi bilgileri topluyoruz?", ["Hesap bilgileri: ad, e-posta adresi, isteğe bağlı profil fotoğrafı ve mağaza tanıtımı.", "Kullanım bilgileri: ilanlarınız, mesajlarınız, siparişleriniz, favorileriniz, verdiğiniz puan ve yorumlar.", "Konum: yalnızca siz izin verirseniz; ilan konumu yaklaşık 500 metre kaydırılarak saklanır. Cihazınızdaki kesin konum profilinize kaydedilmez.", "Fotoğraf ve ses: yalnızca sizin seçtiğiniz ürün fotoğrafları ve gönderdiğiniz sesli mesajlar."]],
+      ["Bilgilerinizi neden kullanıyoruz?", ["Hesabınızı yönetmek, alıcı ile satıcıyı buluşturmak, siparişi ve ödemeyi yürütmek, sahtekârlığı önlemek ve size destek olmak için."]],
+      ["Kimlerle paylaşılır?", ["Ödeme: kart bilgileriniz Femoria'ya ulaşmaz; ödeme iyzico güvenli ödeme sayfasında alınır.", "Altyapı: verileriniz Supabase altyapısında saklanır.", "Yapay zeka yardımcısı (Ayşe Abla): yazdıklarınız yanıt üretmek için bir yapay zeka servisine gönderilir; kişisel kimlik bilgileriniz gönderilmez.", "Mahalle adı: yaklaşık konumunuz adres bulmak için OpenStreetMap'e gönderilir.", "Yasal talep olursa yetkili makamlarla."]],
+      ["Ne kadar süre saklanır?", ["Hesabınız açık kaldığı sürece. Hesabınızı Ayarlar'dan silerseniz kişisel verileriniz silinir; yasal saklama yükümlülüğü olan sipariş kayıtları yalnızca bu süre boyunca tutulur."]],
+      ["Haklarınız", ["Verilerinize erişme, düzeltme, silme ve işlemeye itiraz etme haklarına sahipsiniz. Hesabınızı ve verilerinizi uygulama içinden Ayarlar > \"Hesabımı ve verilerimi sil\" ile silebilirsiniz.", `Sorularınız için: ${v("email", "iletişim e-posta adresi")}`]],
+      ["Çocuklar", ["Femoria 18 yaşından küçüklere yönelik değildir."]],
+    ],
+  },
   "kullanim-kosullari": {
     title: "Kullanım koşulları",
     sections: () => [
