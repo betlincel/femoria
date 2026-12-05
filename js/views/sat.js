@@ -47,6 +47,8 @@ const PILL = "inline-flex items-center justify-center gap-1.5 rounded-full font-
 const HEAD = "font-display text-[26px] leading-tight text-wine";
 
 export default async function render(root, { query = {} } = {}) {
+  // #app'in açılış animasyonu (opacity, fill both) kalıcı bir yığın bağlamı açar: tam ekran form üst çubuk ve alt menünün ALTINDA kalırdı.
+  root.style.animation = "none";
   // ---------- Düzenleme modu ----------
   const editId = query.duzenle || null;
   let original = null;
@@ -152,7 +154,7 @@ export default async function render(root, { query = {} } = {}) {
     save(); drawPhotos();
   };
   let dragFrom = -1;
-  const tilePill = "absolute inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-bold shadow";
+  const tilePill = "absolute inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-xs font-bold shadow";
 
   function drawPhotos() {
     photoCount.textContent = `${draft.photos.length}/${MAX_PHOTOS}`;
@@ -162,12 +164,12 @@ export default async function render(root, { query = {} } = {}) {
       ondragstart: () => { dragFrom = i; }, ondragover: (e) => e.preventDefault(), ondrop: (e) => { e.preventDefault(); movePhoto(dragFrom, i); dragFrom = -1; } },
       h("img", { src: String(src).startsWith("data:") ? src : photoUrl(src), alt: `Fotoğraf ${i + 1}`, class: "h-full w-full object-cover" }),
       i === 0
-        ? h("span", { class: `${tilePill} left-2 top-2 bg-wine text-white` }, icon("star", 13), "Kapak")
-        : h("button", { type: "button", class: `${tilePill} left-2 top-2 bg-white/95 text-wine`, "aria-label": `${i + 1}. fotoğrafı kapak yap`, onclick: () => movePhoto(i, 0) }, icon("star", 13), "Kapak yap"),
-      h("button", { type: "button", class: "absolute right-1 top-1 grid h-10 w-10 place-items-center", "aria-label": `${i + 1}. fotoğrafı kaldır`, onclick: () => {
+        ? h("span", { class: `${tilePill} left-1.5 top-1.5 bg-wine text-white` }, icon("star", 13), "Kapak")
+        : h("button", { type: "button", class: `${tilePill} left-1.5 top-1.5 bg-white/95 !px-2.5 text-wine`, "aria-label": `${i + 1}. fotoğrafı kapak yap`, onclick: () => movePhoto(i, 0) }, "Kapak yap"), // dar ekranda (360) kaldır düğmesiyle çakışmasın diye yıldızsız
+      h("button", { type: "button", class: "absolute right-0.5 top-0.5 grid h-11 w-11 place-items-center", "aria-label": `${i + 1}. fotoğrafı kaldır`, onclick: () => {
         draft.photos = draft.photos.filter((_, j) => j !== i); draft.ai = draft.ai.filter((_, j) => j !== i); save(); drawPhotos();
       } }, h("span", { class: "grid h-8 w-8 place-items-center rounded-full bg-white/95 text-ink shadow" }, icon("x", 16))),
-      h("button", { type: "button", class: `${tilePill} bottom-2 left-2 bg-wine text-white`, "aria-label": `${i + 1}. fotoğrafı yapay zeka ile düzenle`, onclick: () => aiSheet(i) },
+      h("button", { type: "button", class: `${tilePill} bottom-1.5 left-1.5 bg-wine text-white`, "aria-label": `${i + 1}. fotoğrafı yapay zeka ile düzenle`, onclick: () => aiSheet(i) },
         icon("sparkles", 13), draft.ai[i] ? "Tekrar düzenle" : "Arka plan"),
     ));
     const add = !draft.photos.length
@@ -283,7 +285,8 @@ export default async function render(root, { query = {} } = {}) {
       oninput: (e) => {
         const v = e.target.value.replace(/[^\d,.]/g, "");
         if (v !== e.target.value) e.target.value = v;
-        draft.price = v === "" ? null : Math.round(Number(v.replace(",", ".")) || 0);
+        const n = Number(v.replace(",", "."));
+        draft.price = v === "" || Number.isNaN(n) ? null : Math.min(9999999, Math.round(n * 100) / 100); // "1.2.3" gibi geçersiz yazı ücretsiz sayılmaz; kuruş korunur
         save(); setError("f-price", null); paintEarn();
       } });
 

@@ -26,6 +26,7 @@ const dayLabel = (d) => {
 
 export default async function render(root, { params: [id] }) {
   if (!requireAuth(`/sohbet/${id}`)) return;
+  root.style.animation = "none"; // #app açılış animasyonu yığın bağlamı açar; tam ekran sohbet alt menünün altında kalırdı
   root.append(loading());
   const conv = await getConversation(id).catch(() => null);
   root.replaceChildren();
@@ -93,7 +94,7 @@ export default async function render(root, { params: [id] }) {
 
   const chip = "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-wine/30 bg-white px-3.5 text-sm font-semibold text-wine active:bg-wine-soft";
   const quick = h("div", { class: "no-scrollbar flex shrink-0 gap-2 overflow-x-auto bg-white px-3 pb-1 pt-2", role: "group", "aria-label": "Hazır mesajlar" },
-    product.deleted ? null : h("button", { type: "button", class: `${chip} border-wine bg-wine text-white active:bg-wine-hover`, onclick: orderSheet }, icon("receipt", 16), "Sipariş kartı"),
+    product.deleted ? null : h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: orderSheet }, icon("receipt", 16), "Sipariş kartı"),
     QUICK[role].map((q) => h("button", { type: "button", class: chip, onclick: () => send(q, "hazir") }, q)));
 
   const composer = h("div", { class: "shrink-0 border-t border-line bg-white" },
@@ -105,7 +106,9 @@ export default async function render(root, { params: [id] }) {
   paintSend();
   // iOS'ta klavye açılınca görünür alan küçülür; sayfa yüksekliği onu izler
   const vv = window.visualViewport;
-  const fitView = () => { if (vv) { page.style.height = `${vv.height}px`; page.style.top = `${vv.offsetTop}px`; scroller.scrollTop = scroller.scrollHeight; } };
+  const fitView = () => { if (vv) {
+    quick.hidden = vv.height < 520; // klavye açıkken hazır cümle şeridi yazma alanına yer bıraksın
+    page.style.height = `${vv.height}px`; page.style.top = `${vv.offsetTop}px`; scroller.scrollTop = scroller.scrollHeight; } };
   vv?.addEventListener("resize", fitView);
   vv?.addEventListener("scroll", fitView);
 
