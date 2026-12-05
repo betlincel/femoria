@@ -8,9 +8,10 @@ import { requireAuth } from "../router.js";
 
 export default async function render(root) {
   if (!requireAuth("/odeme-hesabi")) return;
+  root.className = "app app-wide";
   root.append(h("div", { class: "tw-scope hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Profilim", "#/profil"], ["Ödeme hesabım"])),
     h("h1", { class: "tw-scope font-display text-2xl sm:text-3xl font-semibold text-ink mb-3" }, "Ödeme hesabım"));
-  const body = h("div", { class: "tw-scope pb-6" }, loading());
+  const body = h("div", { class: "tw-scope pb-6 md:mx-auto md:max-w-2xl lg:mx-0 lg:max-w-none" }, loading());
   root.append(body);
   const account = await myPayoutAccount().catch(() => null);
 
@@ -54,14 +55,14 @@ export default async function render(root) {
   );
 
   function draw(acc) {
-    body.replaceChildren(h("div", { class: "flex flex-col gap-4" },
-      acc ? h("div", { class: "notice ok m-0" }, icon("check", 20), h("span", {}, h("strong", {}, "Online ödeme alabiliyorsunuz. "),
+    body.replaceChildren(h("div", { class: "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,680px)_minmax(0,380px)] lg:items-start lg:gap-10" },
+      h("div", { class: "lg:order-2 lg:sticky lg:top-36" }, acc ? h("div", { class: "notice ok m-0" }, icon("check", 20), h("span", {}, h("strong", {}, "Online ödeme alabiliyorsunuz. "),
         `${acc.contact_name || ""} · IBAN ••••${acc.iban_last4 || ""}. Bilgileriniz değiştiyse aşağıdan güncelleyin.`))
         : h("div", { class: "rounded-2xl bg-wine-soft border border-line p-4 sm:p-6 flex flex-col gap-2" },
           h("h2", { class: "font-display text-xl font-semibold text-ink m-0 flex items-center gap-2" }, h("span", { class: "text-wine" }, icon("wallet", 22)), "Online ödeme almak için hesabını bağla"),
           h("p", { class: "text-sm text-ink/80 leading-relaxed m-0" },
-            "Alıcılar ürününüzü kartla öder. Para iyzico güvencesinde bekler; alıcı ürünü teslim aldığını onaylayınca hizmet bedeli düşülerek IBAN'ınıza geçer.")),
-      form));
+            "Alıcılar ürününüzü kartla öder. Para iyzico güvencesinde bekler; alıcı ürünü teslim aldığını onaylayınca hizmet bedeli düşülerek IBAN'ınıza geçer."))),
+      h("div", { class: "lg:order-1 min-w-0" }, form)));
   }
   draw(account);
 }

@@ -17,19 +17,24 @@ export default async function render(root, { query }) {
     return;
   }
   let tab = TABS.some(([k]) => k === query.sekme) ? query.sekme : (LS.get("admin_tab") || "ozet");
-  const body = h("div", { class: "stack" });
-  const tabs = h("div", { class: "tw-scope no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1", role: "tablist" });
-  root.append(pageTitle("Yönetim", { back: true }), tabs, body);
+  root.className = "app app-wide"; // masaüstünde sol sekme menüsü + geniş içerik
+  const body = h("div", { class: "stack min-w-0 xl:grid xl:grid-cols-2 xl:items-start" });
+  const tabs = h("div", { class: "tw-scope no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 lg:sticky lg:top-36 lg:flex-col lg:gap-1 lg:self-start lg:overflow-visible lg:pb-0", role: "tablist" });
+  root.append(pageTitle("Yönetim", { back: true }), h("div", { class: "lg:grid lg:grid-cols-[210px_minmax(0,1fr)] lg:items-start lg:gap-8" }, tabs, body));
 
   const drawTabs = () => tabs.replaceChildren(...TABS.map(([k, l]) => h("button", {
     type: "button", role: "tab", "aria-selected": String(tab === k),
-    class: `min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[15px] font-bold ${tab === k ? "border-wine bg-wine text-white" : "border-line bg-white text-ink"}`,
+    class: `min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[15px] font-bold lg:rounded-xl lg:text-left ${tab === k ? "border-wine bg-wine text-white" : "border-line bg-white text-ink"}`,
     onclick: () => { tab = k; LS.set("admin_tab", k); drawTabs(); load(); },
   }, l)));
 
   async function load() {
     body.replaceChildren(loading());
-    try { body.replaceChildren(...(await VIEWS[tab](load))); }
+    try {
+      body.replaceChildren(...(await VIEWS[tab](load)));
+      // masaüstünde kartlar iki kolon; başlık, istatistik ve liste gibi geniş öğeler tam satır
+      [...body.children].forEach((el) => { if (!el.classList.contains("card") || el.classList.contains("admin-product")) el.classList.add("xl:col-span-full"); });
+    }
     catch (e) { body.replaceChildren(h("div", { class: "card" }, emptyState("alert", "Yüklenemedi", errMsg(e)))); }
   }
   drawTabs(); load();
@@ -39,7 +44,7 @@ const VIEWS = {
   async ozet() {
     const o = await adminOverview();
     const s = (n, l) => h("div", { class: "stat" }, h("div", { class: "num" }, n), h("div", { class: "lbl" }, l));
-    return [h("div", { class: "stats admin-stats" },
+    return [h("div", { class: "stats admin-stats md:grid-cols-2 lg:grid-cols-4" },
       s(o.users, `üye (son 7 günde +${o.users_week})`), s(o.products_live, "satışta ürün"), s(o.orders_paid, "online ödenen sipariş"),
       s(formatPrice(o.gmv), "toplam satış hacmi"), s(formatPrice(o.pending_payout), "emanette bekleyen"),
       s(o.open_disputes, "açık sorun bildirimi"), s(o.reports_week, "şikayet (7 gün)"), s(o.reports_total, "toplam şikayet")),
@@ -86,7 +91,7 @@ const VIEWS = {
   },
 
   async urunler(reload) {
-    const list = h("div", { class: "stack" });
+    const list = h("div", { class: "stack xl:grid xl:grid-cols-2 xl:items-stretch" });
     const input = h("input", { class: "input", type: "search", placeholder: "Ürün adı ara…", "aria-label": "Ürün ara" });
     const draw = async () => {
       list.replaceChildren(loading());
