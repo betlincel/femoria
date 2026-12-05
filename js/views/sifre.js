@@ -9,7 +9,8 @@ const BTN_MAIN = "inline-flex min-h-14 w-full items-center justify-center rounde
 const badge = (name) => h("span", { class: "mx-auto grid h-16 w-16 place-items-center rounded-full bg-wine-soft text-wine", "aria-hidden": "true" }, icon(name, 30));
 
 export default async function render(root) {
-  const card = h("div", { class: "tw-scope mx-auto grid w-full max-w-md gap-5 px-1 pb-8 pt-6" });
+  root.className = "app app-wide";
+  const card = h("div", { class: "tw-scope mx-auto grid w-full max-w-md gap-5 px-1 pb-8 pt-6 md:my-6 md:max-w-lg md:rounded-3xl md:border md:border-line md:bg-white md:p-10 md:shadow-sm" });
   root.append(card);
 
   if (!isConfigured || !state.user) {

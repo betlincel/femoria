@@ -21,6 +21,7 @@ function state_(o) {
 
 export default async function render(root) {
   if (!requireAuth("/kazanc")) return;
+  root.className = "app app-wide";
   root.append(pageTitle("Kazancım", { back: "/profil" }), loading());
   const d = await myEarningsDetail().catch(() => null);
   root.replaceChildren(pageTitle("Kazancım", { back: true }));
@@ -37,11 +38,7 @@ export default async function render(root) {
     d.refunded > 0 ? card(d.refunded, "İade edilen", "Hesabınıza geçmez") : null,
   ].filter(Boolean);
 
-  root.append(h("div", { class: "tw-scope flex flex-col gap-4 pb-6" },
-    h("div", { class: "grid grid-cols-2 gap-3" },
-      card(net(d.pending), "Emanette bekleyen", `${d.pending_n ?? 0} sipariş · alıcı onaylayınca geçer`),
-      card(net(d.released), "Hesabınıza aktarılan", `${d.released_n ?? 0} sipariş`, "ok"),
-      ...extra),
+  const aside = h("div", { class: "flex flex-col gap-4 lg:order-2 lg:sticky lg:top-36" },
     h("p", { class: "text-sm text-muted leading-relaxed m-0 px-1" }, `Tutarlar, Femoria'nın online satıştan aldığı %${pct} pay düşüldükten sonraki tahmini net tutardır. Kesin tutar ödeme sağlayıcısının kaydındadır. Para, alıcı teslimi onayladığında ya da onay süresi dolduğunda aktarılır.`),
     d.disputes ? h("p", { class: "notice m-0" }, icon("alert", 20), `${d.disputes} siparişte açık sorun bildirimi var; çözülene kadar ödeme aktarılmaz.`) : null,
     state.profile && !state.profile.payout_ready
@@ -49,8 +46,17 @@ export default async function render(root) {
           h("span", { class: "text-wine shrink-0" }, icon("wallet", 24)),
           h("span", { class: "flex-1 min-w-0" }, h("strong", { class: "block text-ink" }, "Kartla ödeme almak için hesabınızı tanımlayın"), h("span", { class: "text-sm text-muted" }, "IBAN’ınızı bir kez girin; kartla yapılan satışlar hesabınıza geçsin.")),
           h("span", { class: "text-wine shrink-0" }, icon("chevron-right", 20)))
-      : null,
-    h("section", { class: "flex flex-col gap-3" },
+      : null
+  );
+  const statsEl = h("div", { class: "grid grid-cols-2 gap-3 md:grid-cols-2 xl:grid-cols-4" },
+      card(net(d.pending), "Emanette bekleyen", `${d.pending_n ?? 0} sipariş · alıcı onaylayınca geçer`),
+      card(net(d.released), "Hesabınıza aktarılan", `${d.released_n ?? 0} sipariş`, "ok"),
+      ...extra);
+  root.append(h("div", { class: "tw-scope mx-auto flex max-w-5xl flex-col gap-4 pb-6 lg:max-w-none" },
+    statsEl,
+    h("div", { class: "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8" },
+    aside,
+    h("section", { class: "flex flex-col gap-3 lg:order-1 min-w-0" },
       h("h2", { class: "font-display text-xl font-semibold text-ink m-0" }, "Satış siparişlerim"),
       d.orders?.length
         ? d.orders.map((o) => {
@@ -66,6 +72,6 @@ export default async function render(root) {
                   online ? h("div", { class: "text-xs text-muted tabular-nums" }, `brüt ${formatPrice(o.amount)}`) : null)),
               h("span", { class: `inline-flex mt-2.5 px-3 py-1 rounded-full text-sm font-medium ${TONE[tone]}` }, label));
           })
-        : h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("package", "Henüz satış yok", "Siparişlerin burada görünür.")),
-    )));
+        : h("div", { class: "rounded-2xl bg-surface border border-line p-6 text-center [&_p]:mx-auto [&_p]:text-center" }, emptyState("package", "Henüz satış yok", "Siparişlerin burada görünür.")),
+    ))));
 }

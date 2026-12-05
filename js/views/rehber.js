@@ -4,6 +4,7 @@
 import { h, speak, withIcon, canSpeak, stopSpeaking } from "../ui.js";
 import { iconSVG } from "../icons.js";
 import { pageTitle } from "../components.js";
+import { docLayout } from "./aydinlatma.js";
 import { track } from "../api.js";
 import { assistantEvent } from "../assistant.js";
 import { COMMISSION_RATE } from "../config.js";
@@ -202,23 +203,24 @@ const NAV = [
 ];
 
 // Okunur tipografi: ~60 karakterlik satır, 16px yazı, rahat satır aralığı (eski .guide biçimlerinin üstüne)
-const ARTICLE = "guide mx-auto text-base leading-7 text-ink [&_h2]:leading-tight [&_h3]:mb-1.5 [&_h3]:mt-7 [&_h3]:text-[1.1rem] [&_h3]:font-bold [&_h3]:leading-snug [&_h3]:text-wine [&_li]:leading-7 [&_p]:my-3 [&_a:not(.btn)]:font-semibold [&_a:not(.btn)]:text-wine [&_a:not(.btn)]:underline [&_details]:rounded-xl [&_details]:overflow-hidden [&_section]:mt-8 [&_section]:border-t [&_section]:border-line [&_section]:pt-2 [&_.tip]:rounded-2xl";
+const ARTICLE = "guide mx-auto lg:mx-0 lg:max-w-[68ch] text-base leading-7 text-ink [&_h2]:leading-tight [&_h3]:mb-1.5 [&_h3]:mt-7 [&_h3]:text-[1.1rem] [&_h3]:font-bold [&_h3]:leading-snug [&_h3]:text-wine [&_li]:leading-7 [&_p]:my-3 [&_a:not(.btn)]:font-semibold [&_a:not(.btn)]:text-wine [&_a:not(.btn)]:underline [&_details]:rounded-xl [&_details]:overflow-hidden [&_section]:mt-8 [&_section]:border-t [&_section]:border-line [&_section]:pt-2 [&_.tip]:rounded-2xl";
 
 export default async function render(root) {
   track("guide_opened");
   const article = h("article", { class: ARTICLE, html: GUIDE });
   const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  root.append(
-    pageTitle("Femoria'yı Nasıl Kullanırım?", { back: true }),
-    h("p", { class: "lead mx-auto max-w-[60ch]" }, "Katılmayı, alışveriş yapmayı, satmayı ve kendinizi korumayı anlatıyoruz. Size uyan bölüme dokunun."),
-    h("nav", { class: "guide-nav no-scrollbar mx-auto flex max-w-[60ch] flex-nowrap gap-2 overflow-x-auto pb-1", "aria-label": "Rehber bölümleri" },
-      NAV.map(([id, ico, label]) => h("button", { type: "button", class: "guide-chip shrink-0 whitespace-nowrap", onclick: () => jump(id) }, ...withIcon(ico, label)))),
-    canSpeak ? h("button", { class: "btn btn-secondary my-3", onclick: () => speak(article.innerText, { force: true }) }, withIcon("volume", "Sesli dinle")) : null,
-    article,
-    h("div", { class: "mx-auto mt-8 grid max-w-[60ch] gap-3" },
+  root.append(docLayout(root, article, {
+    head: [
+      pageTitle("Femoria'yı Nasıl Kullanırım?", { back: true }),
+      h("p", { class: "lead" }, "Katılmayı, alışveriş yapmayı, satmayı ve kendinizi korumayı anlatıyoruz. Size uyan bölüme dokunun."),
+      h("nav", { class: "guide-nav no-scrollbar mx-auto flex max-w-[60ch] flex-nowrap gap-2 overflow-x-auto pb-1 lg:hidden", "aria-label": "Rehber bölümleri" },
+        NAV.map(([id, ico, label]) => h("button", { type: "button", class: "guide-chip shrink-0 whitespace-nowrap", onclick: () => jump(id) }, ...withIcon(ico, label)))),
+      canSpeak ? h("button", { class: "btn btn-secondary my-3", onclick: () => speak(article.innerText, { force: true }) }, withIcon("volume", "Sesli dinle")) : null,
+    ],
+    tail: [h("div", { class: "mt-8 grid max-w-[60ch] gap-3 md:grid-cols-2" },
       h("a", { class: "btn btn-primary btn-xl", href: "#/sat" }, withIcon("camera", "İlk ürünümü koyayım")),
-      h("a", { class: "btn btn-secondary btn-xl", href: "#/urunler" }, withIcon("bag", "Ürünlere göz atayım"))),
-  );
+      h("a", { class: "btn btn-secondary btn-xl", href: "#/urunler" }, withIcon("bag", "Ürünlere göz atayım")))],
+  }));
 
   const anchor = location.hash.split("#")[2];
   if (anchor) setTimeout(() => jump(anchor), 100);

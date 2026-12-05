@@ -109,11 +109,27 @@ export default async function render(root, { query }) {
   const heading = h("h1", { class: "font-display text-3xl leading-tight text-wine" });
   const lead = h("p", { class: "mt-2 text-[15px] leading-snug text-muted" });
 
+  root.className = "app app-wide"; // masaüstünde yan slogan alanlı ortalanmış kart
+  const perk = (ico, title, text) => h("li", { class: "flex items-start gap-3.5" },
+    h("span", { class: "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15" }, icon(ico, 20)),
+    h("span", {}, h("strong", { class: "block text-base" }, title), h("span", { class: "text-[15px] leading-snug text-white/80" }, text)));
+  const aside = h("aside", { class: "hidden flex-col justify-between gap-10 bg-wine p-12 text-white lg:flex" },
+    h("div", {},
+      h("p", { class: "text-sm font-bold uppercase tracking-widest text-white/70" }, "Femoria"),
+      h("p", { class: "mt-4 font-display text-4xl leading-tight" }, "Ellerinizin emeği, mahallenizin sofrasında."),
+      h("p", { class: "mt-4 max-w-sm text-base leading-relaxed text-white/80" }, "Evde üreten kadınların reçelini, örgüsünü ve el işini komşularıyla buluşturan güvenli pazar yeri.")),
+    h("ul", { class: "grid gap-5" },
+      perk("shield-check", "Ödemeniz emanette", "Ürün size ulaşana kadar para satıcıya geçmez."),
+      perk("heart", "Birebir mesajlaşma", "Üreticiyle doğrudan konuşun, sorunuzu sorun."),
+      perk("users", "Komşuluk güveni", "Yakınınızdaki üreticileri keşfedin, elden teslim alın.")));
   root.append(
-    h("div", { class: "tw-scope mx-auto w-full max-w-md px-1 pb-24 pt-3" },
-      h("div", { class: "mb-6" }, heading, lead),
-      h("div", { class: "mb-6" }, tabs),
-      body,
+    h("div", { class: "tw-scope mx-auto w-full max-w-md px-1 pb-24 pt-3 md:max-w-lg md:px-0 md:pb-8 md:pt-6 lg:max-w-5xl" },
+      h("div", { class: "md:rounded-3xl md:border md:border-line md:bg-white md:shadow-sm lg:grid lg:grid-cols-2 lg:overflow-hidden" },
+        aside,
+        h("div", { class: "md:p-8 lg:flex lg:flex-col lg:justify-center lg:p-14" },
+          h("div", { class: "mb-6" }, heading, lead),
+          h("div", { class: "mb-6" }, tabs),
+          body)),
     ),
   );
   const setHead = (t, p) => { heading.textContent = t; lead.textContent = p; };
