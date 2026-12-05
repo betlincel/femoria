@@ -1,0 +1,41 @@
+// Sat formu adım adım gezinti: node scripts/mobil-test/sat-test.cjs [genişlik]   (önce /tmp/t.jpg gerekir)
+const { open } = require("./harness.cjs");
+(async () => {
+  const w = +process.argv[2] || 390;
+  const t = await open({ width: w, loggedIn: true });
+  const { page } = t;
+  const next = async () => { await page.click("footer button[type=submit]"); await page.waitForTimeout(500); };
+  await t.go("/sat");
+  await t.shot("s0-bos", { full: false });
+  await next();
+  await t.shot("s0-hata", { full: false });
+  await page.setInputFiles("input[type=file]", ["/tmp/t.jpg", "/tmp/t.jpg"]); await page.waitForTimeout(1200);
+  await t.shot("s0-foto", { full: false });
+  await next();
+  await t.shot("s1-bos", { full: false });
+  await next();
+  await t.shot("s1-hata", { full: false });
+  await page.fill("#f-title", "ev yapımı vişne reçeli 400 g"); await page.fill("#f-desc", "Taze vişneden, katkısız.");
+  await page.click("button[aria-pressed]:has-text('Yemek')"); await page.waitForTimeout(300);
+  await t.shot("s1-dolu", { full: false });
+  await page.fill("input[type=search]", "sabun"); await page.waitForTimeout(300);
+  await t.shot("s1-ara", { full: false });
+  await page.fill("input[type=search]", "");
+  await next();
+  await t.shot("s2", { full: false });
+  await page.fill("#f-price", "120"); await page.waitForTimeout(200);
+  await t.shot("s2-fiyat", { full: false });
+  await next();
+  await next();
+  await t.shot("s3-hata", { full: false });
+  await page.click("[role=radio]:has-text('Kargo')");
+  await t.shot("s3", { full: false });
+  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem("femoria:draft")); d.location = { lat: 41, lng: 39.7, city: "Trabzon", district: "Ortahisar", neighborhood: "Merkez" }; localStorage.setItem("femoria:draft", JSON.stringify(d)); });
+  await page.reload(); await page.waitForTimeout(1200);
+  try { await page.click('button[aria-label="Kapat"]', { timeout: 300 }); } catch {}
+  await t.shot("s3-konum", { full: false });
+  await next();
+  await t.shot("s4-ozet", { full: false });
+  console.log("taşma", await t.overflow(), "hatalar", t.errors.slice(0, 4));
+  await t.close();
+})();

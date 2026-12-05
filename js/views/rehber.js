@@ -85,15 +85,16 @@ ${go("#/siparislerim", "Siparişlerime git")}
 
 <section id="satmak">
 ${head("camera", "Satış yapıyorum")}
-<p>Ürününüzü dört kısa adımda vitrine çıkarırsınız. Ortalama 3 dakika sürer. Her adım saklanır; yarım kalırsa kaldığınız yerden devam edersiniz.</p>
+<p>Ürününüzü beş kısa adımda vitrine çıkarırsınız. Ortalama 3 dakika sürer. Her adım saklanır; yarım kalırsa kaldığınız yerden devam edersiniz.</p>
 
 <h3>Ürünümü nasıl satışa çıkarırım?</h3>
 <p>Üstteki ya da alttaki <strong>"Sat"</strong> düğmesine dokunun.</p>
 <ol>
   <li><strong>Fotoğraf.</strong> En az 1, en çok 4 fotoğraf ekleyin; ilk fotoğraf vitrinde görünür. Ürünü pencere kenarına, gün ışığına koyun. Femoria fotoğrafınızı kendiliğinden güzelleştirir. Arka planı dağınıksa fotoğrafın üzerindeki <strong>"Arka plan"</strong> düğmesiyle <strong>yapay zeka</strong> arka planı kaldırır ya da değiştirir (beyaz zemin, ahşap masa, mermer…). Ürününüzün kendisi değişmemeli; sonucu beğenmezseniz kullanmayın ya da orijinale dönün. Düzenlenen fotoğrafların olduğu ilanda açıklamanın sonuna <strong>"Bu ürünün görselleri yapay zeka ile düzenlenmiştir"</strong> notu <strong>kendiliğinden</strong> eklenir; alıcılar bunu görür.</li>
   <li><strong>Ürün bilgisi.</strong> Yazmakla uğraşmayın, mikrofon düğmesine basıp ürününüzü bir komşunuza anlatır gibi anlatın: <em>"Bu ev yapımı vişne reçeli. Bahçemizin vişnesinden, şekeri az. Kavanozu 400 gram."</em> Ayşe Abla ürüne bir ad koyar, açıklama yazar ve türünü seçer. Doğruysa devam edin, değilse düzeltin. Adı ve açıklamayı elle de yazabilirsiniz; baş harfleri sizin için düzeltiriz. Sonra <strong>"Ne satıyorsunuz?"</strong> altından ana türü, ardından tam olarak ne olduğunu seçin (örneğin Yemek → Reçel & Marmelat).</li>
-  <li><strong>Fiyat ve adet.</strong> Ayşe Abla benzer ürünlerin kaça satıldığını söyler; fiyatı siz belirlersiniz. <strong>"Kaç adet var?"</strong> bölümüne stoğunuzu yazın. Stok bitince ürün kendiliğinden <strong>"Satıldı"</strong> olur.</li>
-  <li><strong>Teslimat.</strong> <strong>Elden teslim</strong> (mahallede buluşursunuz), <strong>kargo</strong> ya da <strong>ikisi de</strong>. Sonra <strong>"Ürün nerede?"</strong> bölümünde il, ilçe ve mahalleyi seçin. Alıcılar yalnızca mahallenin adını görür; ev adresiniz paylaşılmaz.</li>
+  <li><strong>Fiyat ve stok.</strong> Ayşe Abla benzer ürünlerin kaça satıldığını söyler; fiyatı siz belirlersiniz. <strong>"Kaç adet var?"</strong> bölümüne stoğunuzu yazın. Stok bitince ürün kendiliğinden <strong>"Satıldı"</strong> olur.</li>
+  <li><strong>Teslimat ve konum.</strong> <strong>Elden teslim</strong> (mahallede buluşursunuz), <strong>kargo</strong> ya da <strong>ikisi de</strong>. Sonra <strong>"Ürün nerede?"</strong> bölümünde il, ilçe ve mahalleyi seçin. Alıcılar yalnızca mahallenin adını görür; ev adresiniz paylaşılmaz.</li>
+  <li><strong>Özet.</strong> Her şeyi bir bakışta görürsünüz; yanlış bir yer varsa yanındaki <strong>"Düzenle"</strong>ye dokunun.</li>
 </ol>
 <p>Son olarak <strong>"Satışa çıkar"</strong>a dokunun. Tebrikler, ürününüz vitrinde!</p>
 ${go("#/sat", "Ürün ekle")}
@@ -157,7 +158,7 @@ ${head("shield-check", "Güvenlik ve mesajlaşma")}
 <h3>Alıcıysanız</h3>
 <ol>
   <li>Ürünün sayfasında <strong>"Satıcıya yaz"</strong>a dokunun.</li>
-  <li>Ekranın altında hazır cümleler çıkar: <strong>"Hâlâ satışta mı?"</strong>, <strong>"Kargo ücreti ne kadar?"</strong>, <strong>"Elden alabilir miyim?"</strong> Birine dokunmanız yeterli.</li>
+  <li>Ekranın altında hazır cümleler çıkar: <strong>"Hâlâ var mı?"</strong>, <strong>"Elden teslim olur mu?"</strong>, <strong>"Fiyatta pazarlık var mı?"</strong> Birine dokunmanız yeterli.</li>
   <li>Yazmak yerine mikrofona dokunup sesinizi de gönderebilirsiniz.</li>
 </ol>
 <h3>Satıcıysanız</h3>
@@ -200,17 +201,21 @@ const NAV = [
   ["sss", "book", "Sık sorulanlar"],
 ];
 
+// Okunur tipografi: ~60 karakterlik satır, 16px yazı, rahat satır aralığı (eski .guide biçimlerinin üstüne)
+const ARTICLE = "guide mx-auto text-base leading-7 text-ink [&_h2]:leading-tight [&_h3]:mb-1.5 [&_h3]:mt-7 [&_h3]:text-[1.1rem] [&_h3]:font-bold [&_h3]:leading-snug [&_h3]:text-wine [&_li]:leading-7 [&_p]:my-3 [&_a:not(.btn)]:font-semibold [&_a:not(.btn)]:text-wine [&_a:not(.btn)]:underline [&_details]:rounded-xl [&_details]:overflow-hidden [&_section]:mt-8 [&_section]:border-t [&_section]:border-line [&_section]:pt-2 [&_.tip]:rounded-2xl";
+
 export default async function render(root) {
   track("guide_opened");
-  const article = h("article", { class: "guide", html: GUIDE });
+  const article = h("article", { class: ARTICLE, html: GUIDE });
   const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   root.append(
     pageTitle("Femoria'yı Nasıl Kullanırım?", { back: true }),
-    h("p", { class: "lead" }, "Katılmayı, alışveriş yapmayı, satmayı ve kendinizi korumayı anlatıyoruz. Size uyan bölüme dokunun."),
-    h("nav", { class: "guide-nav", "aria-label": "Rehber bölümleri" }, NAV.map(([id, ico, label]) => h("button", { type: "button", class: "guide-chip", onclick: () => jump(id) }, ...withIcon(ico, label)))),
-    canSpeak ? h("button", { class: "btn btn-secondary", onclick: () => speak(article.innerText, { force: true }) }, withIcon("volume", "Sesli dinle")) : null,
+    h("p", { class: "lead mx-auto max-w-[60ch]" }, "Katılmayı, alışveriş yapmayı, satmayı ve kendinizi korumayı anlatıyoruz. Size uyan bölüme dokunun."),
+    h("nav", { class: "guide-nav no-scrollbar mx-auto flex max-w-[60ch] flex-nowrap gap-2 overflow-x-auto pb-1", "aria-label": "Rehber bölümleri" },
+      NAV.map(([id, ico, label]) => h("button", { type: "button", class: "guide-chip shrink-0 whitespace-nowrap", onclick: () => jump(id) }, ...withIcon(ico, label)))),
+    canSpeak ? h("button", { class: "btn btn-secondary my-3", onclick: () => speak(article.innerText, { force: true }) }, withIcon("volume", "Sesli dinle")) : null,
     article,
-    h("div", { class: "btn-row section" },
+    h("div", { class: "mx-auto mt-8 grid max-w-[60ch] gap-3" },
       h("a", { class: "btn btn-primary btn-xl", href: "#/sat" }, withIcon("camera", "İlk ürünümü koyayım")),
       h("a", { class: "btn btn-secondary btn-xl", href: "#/urunler" }, withIcon("bag", "Ürünlere göz atayım"))),
   );

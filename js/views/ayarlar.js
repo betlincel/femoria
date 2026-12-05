@@ -12,21 +12,31 @@ async function logout() {
   navigate("/");
 }
 
-/** Liste satırı: ikon + başlık/açıklama + sağda anahtar ya da düğme */
-function item(ico, title, help, trailing, { danger = false } = {}) {
-  return h("div", { class: `list-item ${danger ? "danger" : ""}` },
-    icon(ico),
-    h("div", { class: "body" }, h("strong", {}, title), help ? h("div", { class: "small" }, help) : null),
-    trailing,
-  );
+const GROUP = "mb-2 mt-6 px-1 text-[13px] font-bold uppercase tracking-wide text-muted";
+const CARD = "overflow-hidden rounded-2xl border border-line bg-white";
+const ROW = "flex min-h-[60px] w-full items-center gap-3.5 border-t border-line px-4 py-2.5 text-left first:border-t-0 active:bg-wine-soft";
+
+/** Liste satırı: ikonlu daire + başlık/açıklama + sağda anahtar, değer ya da ok. tag: a | button | label */
+function row({ ico, title, help, trailing, tag = "div", danger = false, ...props }) {
+  return h(tag, { class: `${ROW} ${danger ? "text-red-700" : ""}`, ...props },
+    h("span", { class: `grid h-9 w-9 shrink-0 place-items-center rounded-full ${danger ? "bg-red-50 text-red-700" : "bg-wine-soft text-wine"}` }, icon(ico, 20)),
+    h("span", { class: "min-w-0 flex-1" },
+      h("span", { class: `block text-[15px] font-semibold leading-snug ${danger ? "text-red-700" : "text-ink"}` }, title),
+      help ? h("span", { class: "mt-0.5 block text-[13px] leading-snug text-muted" }, help) : null),
+    trailing || null);
 }
+const chev = () => h("span", { class: "shrink-0 text-muted/70" }, icon("chevron-right", 20));
+const valueEl = (text) => h("span", { class: "shrink-0 text-sm font-medium text-muted" }, text);
 
 function toggle(label, checked, onChange) {
-  return h("label", { class: "switch" },
-    h("input", { type: "checkbox", checked, role: "switch", "aria-label": label, onchange: (e) => onChange(e.target.checked) }),
-    h("span"),
-  );
+  return h("span", { class: "relative inline-block h-8 w-14 shrink-0" },
+    h("input", { type: "checkbox", checked, role: "switch", "aria-label": label, class: "peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0", onchange: (e) => onChange(e.target.checked) }),
+    h("span", { class: "absolute inset-0 rounded-full bg-line transition-colors peer-checked:bg-wine peer-focus-visible:ring-2 peer-focus-visible:ring-wine/40" }),
+    h("span", { class: "absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform peer-checked:translate-x-6" }));
 }
+const switchRow = (ico, title, help, label, checked, onChange) => row({ ico, title, help, tag: "label", trailing: toggle(label, checked, onChange) });
+
+const FONT_LABEL = (v) => ({ 1: "Normal", 1.15: "Büyük", 1.3: "Çok büyük" }[Number(v)] || "Normal");
 
 export default async function render(root, { query }) {
   const s = state.settings;
@@ -35,117 +45,130 @@ export default async function render(root, { query }) {
   const needLogin = () => { toast("Bu ayar için giriş yapmanız gerekiyor."); navigate("/giris"); };
   const guarded = (fn) => (v) => (loggedIn ? fn(v) : needLogin());
 
-  const fontButtons = h("div", { class: "btn-group", role: "group", "aria-label": "Yazı büyüklüğü" });
-  const drawFont = () => fontButtons.replaceChildren(...[[1, "Normal"], [1.15, "Büyük"], [1.3, "Çok büyük"]].map(([v, l]) =>
-    h("button", { class: "btn btn-secondary btn-choice", "aria-pressed": String(Number(state.settings.font_scale) === v), style: { fontSize: `${Math.min(v, 1.15)}rem` },
-      onclick: async () => { await saveSettings({ font_scale: v }); drawFont(); } }, l)));
-  drawFont();
+  // Yazı büyüklüğü: alt sayfada üç büyük seçenek
+  const fontRow = () => {
+    const v = valueEl(FONT_LABEL(state.settings.font_scale));
+    return row({ ico: "type", title: "Yazı büyüklüğü", help: "Okumak zor geliyorsa yazıları büyütün.", tag: "button", type: "button", trailing: h("span", { class: "flex items-center gap-1" }, v, chev()),
+      onclick: () => fontSheet(v) });
+  };
+  function fontSheet(valueEl) {
+    sheet("Yazı büyüklüğü", (close) => {
+      const list = h("div", { class: "stack" });
+      const draw = () => list.replaceChildren(...[[1, "Normal"], [1.15, "Büyük"], [1.3, "Çok büyük"]].map(([v, l]) =>
+        h("button", { class: "btn btn-secondary btn-choice", type: "button", "aria-pressed": String(Number(state.settings.font_scale) === v), style: { fontSize: `${Math.min(v, 1.15) * 1.1}rem`, minHeight: "56px" },
+          onclick: async () => { await saveSettings({ font_scale: v }); valueEl.textContent = l; draw(); } }, l)));
+      draw();
+      return list;
+    });
+  }
 
-  root.append(
-    pageTitle("Ayarlar", { back: true }),
-
-    h("div", { class: "group-title" }, "Genel"),
-    h("div", { class: "list" },
-      loggedIn ? hitapBlock() : null,
-      h("div", { class: "list-block stack" }, h("div", { class: "row", style: { gap: "14px" } }, icon("type"), h("strong", { style: { flex: 1 } }, "Yazı büyüklüğü")), fontButtons),
-      canSpeak ? item("volume", "Ayşe Abla sesli okusun",
-        "Kapalıyken de her mesajın yanındaki hoparlöre dokunarak dinleyebilirsiniz.",
-        toggle("Sesli okuma", s.tts_enabled === true, (v) => { saveSettings({ tts_enabled: v }); if (v) speak("Sesli okuma açık.", { force: true }); else stopSpeaking(); })) : null,
-      item("bell", "E-posta bildirimleri", "Yeni sipariş, kargo, teklif ve mesajlarda e-posta göndeririz. Kapatırsanız yalnızca sitede görürsünüz.",
-        toggle("Bildirimler", s.notifications_enabled !== false, (v) => saveSettings({ notifications_enabled: v }))),
-      loggedIn ? null : h("a", { class: "list-item", href: "#/giris" },
-        icon("user"), h("div", { class: "body" }, h("strong", {}, "Giriş yap / Üye ol")), icon("chevron-right")),
+  const wrap = h("div", { class: "tw-scope pb-6" });
+  root.append(pageTitle("Ayarlar", { back: true }), wrap);
+  wrap.append(
+    h("div", { class: GROUP }, "Genel"),
+    h("div", { class: CARD },
+      loggedIn ? hitapRow() : null,
+      fontRow(),
+      canSpeak ? switchRow("volume", "Ayşe Abla sesli okusun",
+        "Kapalıyken de her mesajın yanındaki hoparlöre dokunarak dinleyebilirsiniz.", "Sesli okuma", s.tts_enabled === true,
+        (v) => { saveSettings({ tts_enabled: v }); if (v) speak("Sesli okuma açık.", { force: true }); else stopSpeaking(); }) : null,
+      switchRow("bell", "E-posta bildirimleri", "Sipariş, kargo, teklif ve mesajlarda e-posta göndeririz. Kapatırsanız yalnızca sitede görürsünüz.", "Bildirimler", s.notifications_enabled !== false,
+        (v) => saveSettings({ notifications_enabled: v })),
+      loggedIn ? null : row({ ico: "user", title: "Giriş yap / Üye ol", tag: "a", href: "#/giris", trailing: chev() }),
     ),
 
-    loggedIn ? h("div", { class: "group-title", id: "magaza" }, "Mağazam") : null,
+    loggedIn ? h("div", { class: GROUP, id: "magaza" }, "Mağazam") : null,
     loggedIn ? storeBlock() : null,
 
-    h("div", { class: "group-title", id: "guvenlik" }, "Güvenlik ve gizlilik"),
-    h("div", { class: "list" },
-      item("moon", "Gece sessizliği", "22:00–08:00 arası mesajlar sessize alınır; karşı tarafa \"sabah dönecek\" notu gider.",
-        toggle("Gece sessizliği", !!p.quiet_hours_enabled, guarded((v) => updateProfile({ quiet_hours_enabled: v })))),
-      item("user-check", "Yalnız güvenilir alıcılar", "Sadece e-postası doğrulanmış ve daha önce alışveriş yapmış kişiler size yazabilir.",
-        toggle("Yalnız güvenilir alıcılar", !!p.only_trusted_messages, guarded((v) => updateProfile({ only_trusted_messages: v })))),
-      h("a", { class: "list-item", href: "#/aydinlatma" }, icon("file"), h("div", { class: "body" }, h("strong", {}, "Aydınlatma metni (KVKK)"),
-        state.profile?.kvkk_accepted_at ? h("div", { class: "small" }, `${new Date(state.profile.kvkk_accepted_at).toLocaleDateString("tr-TR")} tarihinde onayladınız`) : null), icon("chevron-right")),
+    h("div", { class: GROUP, id: "guvenlik" }, "Güvenlik ve gizlilik"),
+    h("div", { class: CARD },
+      switchRow("moon", "Gece sessizliği", "22:00–08:00 arası mesajlar sessize alınır; karşı tarafa “sabah dönecek” notu gider.", "Gece sessizliği", !!p.quiet_hours_enabled,
+        guarded((v) => updateProfile({ quiet_hours_enabled: v }))),
+      switchRow("user-check", "Yalnız güvenilir alıcılar", "Sadece e-postası doğrulanmış ve daha önce alışveriş yapmış kişiler size yazabilir.", "Yalnız güvenilir alıcılar", !!p.only_trusted_messages,
+        guarded((v) => updateProfile({ only_trusted_messages: v }))),
+      row({ ico: "file", title: "Aydınlatma metni (KVKK)", tag: "a", href: "#/aydinlatma", trailing: chev(),
+        help: state.profile?.kvkk_accepted_at ? `${new Date(state.profile.kvkk_accepted_at).toLocaleDateString("tr-TR")} tarihinde onayladınız` : null }),
     ),
 
-    loggedIn ? h("div", { class: "group-title", id: "hesap" }, "Hesap") : null,
-    loggedIn ? h("div", { class: "list" },
-      h("button", { class: "list-item", onclick: logout },
-        icon("logout"), h("div", { class: "body" }, h("strong", {}, "Çıkış yap"), h("div", { class: "small" }, "Bu cihazdaki oturumunuz kapanır; bilgileriniz silinmez."))),
-      h("button", { class: "list-item danger", onclick: async () => {
+    h("div", { class: GROUP }, "Yardım"),
+    h("div", { class: CARD },
+      row({ ico: "book", title: "Kullanım rehberi", tag: "a", href: "#/rehber", trailing: chev() }),
+      row({ ico: "message", title: "Destek ve iletişim", tag: "a", href: "#/destek", trailing: chev() }),
+    ),
+
+    loggedIn ? h("div", { class: GROUP, id: "hesap" }, "Hesap") : null,
+    loggedIn ? h("div", { class: CARD },
+      row({ ico: "logout", title: "Çıkış yap", help: "Bu cihazdaki oturumunuz kapanır; bilgileriniz silinmez.", tag: "button", type: "button", onclick: logout, trailing: chev() }),
+      row({ ico: "trash", title: "Hesabımı ve verilerimi sil", danger: true, tag: "button", type: "button", onclick: async () => {
         if (!(await ask("Hesabınızı silelim mi?", "Ürünleriniz, mesajlarınız ve tüm bilgileriniz kalıcı olarak silinir. Bu geri alınamaz.", "Evet, her şeyi sil", "Vazgeç"))) return;
         try { await deleteMyAccount(); toast("Hesabınız ve bilgileriniz silindi."); navigate("/"); }
         catch { toast("Silinemedi. Lütfen tekrar deneyin."); }
-      } }, icon("trash"), h("div", { class: "body" }, h("strong", {}, "Hesabımı ve verilerimi sil"))),
+      } }),
     ) : null,
   );
 
   if (query.guvenlik) document.getElementById("guvenlik")?.scrollIntoView({ behavior: "smooth" });
-  if (query.hitap) document.getElementById("hitap")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  if (query.bolum === "magaza") setTimeout(() => { document.getElementById("magaza")?.scrollIntoView({ behavior: "smooth" }); document.getElementById("bio")?.focus({ preventScroll: true }); }, 100);
+  if (query.hitap) document.getElementById("hitap")?.click();
+  if (query.bolum === "magaza") setTimeout(() => { document.getElementById("magaza")?.scrollIntoView({ behavior: "smooth" }); document.getElementById("bio-row")?.click(); }, 100);
   if (query.kvkk) navigate("/aydinlatma", { replace: true });
 }
 
-// Hitap: "Hanım" / "Bey" / yalnız ad. Cinsiyet başkalarına gösterilmez.
 // Mağaza tanıtımı (Hakkımda) + online ödeme hesabı. Ayşe Abla kısa notlardan tanıtım yazar.
 function storeBlock() {
   const p = state.profile || {};
-  const ta = h("textarea", { class: "input", id: "bio", rows: 4, maxlength: 600, placeholder: "Örn. Trabzon'da 20 yıldır reçel ve tarhana yapıyorum, katkısız." }, p.bio || "");
-  const count = h("span", { class: "counter" }, `${ta.value.length}/600`);
-  ta.addEventListener("input", () => (count.textContent = `${ta.value.length}/600`));
-  const aiBtn = h("button", { type: "button", class: "btn btn-secondary", onclick: async () => {
-    const notes = ta.value.trim();
-    if (notes.length < 3) { toast("Önce birkaç kelimeyle ne yaptığınızı yazın; Ayşe Abla güzelleştirsin."); ta.focus(); return; }
-    aiBtn.disabled = true; aiBtn.replaceChildren("Ayşe Abla yazıyor…");
-    const ai = await askAssistant({ mode: "bio", notes });
-    aiBtn.disabled = false; aiBtn.replaceChildren(...withIcon("sparkles", "Ayşe Abla güzelleştirsin"));
-    if (ai?.bio) { ta.value = ai.bio; ta.dispatchEvent(new Event("input")); toast("Yazdım. Beğenmezseniz düzeltebilirsiniz, sonra Kaydet'e basın."); }
-    else toast("Ayşe Abla şu an yazamadı; kendiniz yazıp kaydedebilirsiniz.");
-  } }, ...withIcon("sparkles", "Ayşe Abla güzelleştirsin"));
-  const save = h("button", { type: "button", class: "btn btn-primary", onclick: async () => {
-    save.disabled = true;
-    try { await updateBio(ta.value.trim()); state.profile && (state.profile.bio = ta.value.trim()); toast("Mağaza tanıtımınız kaydedildi."); }
-    catch (e) { toast(e.message || "Kaydedilemedi."); }
-    save.disabled = false;
-  } }, "Kaydet");
-  return h("div", { class: "list" },
-    h("div", { class: "list-block stack" },
-      h("div", { class: "row", style: { gap: "14px" } }, icon("bag"), h("strong", { style: { flex: 1 } }, "Mağaza tanıtımı")),
+  const openEditor = () => sheet("Mağaza tanıtımı", () => {
+    const ta = h("textarea", { class: "input", id: "bio", rows: 5, maxlength: 600, placeholder: "Örn. Trabzon'da 20 yıldır reçel ve tarhana yapıyorum, katkısız." }, state.profile?.bio || "");
+    const count = h("span", { class: "counter" }, `${ta.value.length}/600`);
+    ta.addEventListener("input", () => (count.textContent = `${ta.value.length}/600`));
+    const aiBtn = h("button", { type: "button", class: "btn btn-secondary", onclick: async () => {
+      const notes = ta.value.trim();
+      if (notes.length < 3) { toast("Önce birkaç kelimeyle ne yaptığınızı yazın; Ayşe Abla güzelleştirsin."); ta.focus(); return; }
+      aiBtn.disabled = true; aiBtn.replaceChildren("Ayşe Abla yazıyor…");
+      const ai = await askAssistant({ mode: "bio", notes });
+      aiBtn.disabled = false; aiBtn.replaceChildren(...withIcon("sparkles", "Ayşe Abla güzelleştirsin"));
+      if (ai?.bio) { ta.value = ai.bio; ta.dispatchEvent(new Event("input")); toast("Yazdım. Beğenmezseniz düzeltebilirsiniz, sonra Kaydet'e basın."); }
+      else toast("Ayşe Abla şu an yazamadı; kendiniz yazıp kaydedebilirsiniz.");
+    } }, ...withIcon("sparkles", "Ayşe Abla güzelleştirsin"));
+    const save = h("button", { type: "button", class: "btn btn-primary", onclick: async () => {
+      save.disabled = true;
+      try { await updateBio(ta.value.trim()); state.profile && (state.profile.bio = ta.value.trim()); toast("Mağaza tanıtımınız kaydedildi."); }
+      catch (e) { toast(e.message || "Kaydedilemedi."); }
+      save.disabled = false;
+    } }, "Kaydet");
+    return h("div", { class: "stack" },
       h("p", { class: "small muted", style: { margin: 0 } }, "Mağaza sayfanızda görünür. Kendinizi birkaç kelimeyle anlatın; Ayşe Abla güzel bir yazıya çevirsin."),
       ta, h("div", { class: "field-help" }, h("span", {}, "İletişim bilgisi (telefon, adres) yazmayın."), count),
       h("div", { class: "btn-row" }, aiBtn, save),
-      h("a", { class: "link-btn", href: `#/magaza/${state.user.id}` }, ...withIcon("arrow-right", "Mağazamı gör"))),
-    h("a", { class: "list-item", href: "#/odeme-hesabi" }, icon("wallet"),
-      h("div", { class: "body" }, h("strong", {}, "Ödeme hesabım"), h("div", { class: "small" }, p.payout_ready ? "Online ödeme alabiliyorsunuz." : "Online ödeme almak için iyzico'ya bağlanın.")),
-      icon("chevron-right")),
+      h("a", { class: "link-btn", href: `#/magaza/${state.user.id}` }, ...withIcon("arrow-right", "Mağazamı gör")));
+  });
+  return h("div", { class: CARD },
+    row({ ico: "bag", title: "Mağaza tanıtımı", help: p.bio ? "Mağaza sayfanızda görünür." : "Kendinizi birkaç kelimeyle anlatın.", tag: "button", type: "button", id: "bio-row", trailing: chev(), onclick: openEditor }),
+    row({ ico: "wallet", title: "Ödeme hesabım", help: p.payout_ready ? "Online ödeme alabiliyorsunuz." : "Online ödeme almak için iyzico'ya bağlanın.", tag: "a", href: "#/odeme-hesabi", trailing: chev() }),
   );
 }
 
-function hitapBlock() {
+// Hitap: "Hanım" / "Bey" / yalnız ad. Cinsiyet başkalarına gösterilmez.
+function hitapRow() {
   const p = state.profile || {};
-  const preview = h("div", { class: "small muted" });
-  const group = h("div", { class: "btn-group gender-group", role: "radiogroup", "aria-label": "Cinsiyet" });
-  const draw = (v) => {
-    preview.textContent = `Size böyle hitap ediyoruz: "${hitap(p.full_name, v) || "—"}"`;
-    group.replaceChildren(...GENDERS.map(([k, l]) => h("button", {
-      type: "button", class: "btn btn-secondary btn-choice", role: "radio",
-      "aria-checked": String(v === k), "aria-pressed": String(v === k),
-      onclick: async () => {
-        try { await updateProfile({ gender: k }); p.gender = k; draw(k); toast("Kaydettim."); }
-        catch { toast("Kaydedilemedi, tekrar deneyin."); }
-      },
-    }, l)));
-  };
-  draw(p.gender || null);
-  return h("div", { class: "list-block stack", id: "hitap" },
-    h("div", { class: "row", style: { gap: "14px" } }, icon("user"), h("strong", { style: { flex: 1 } }, "Cinsiyet ve hitap")),
-    group,
-    preview,
-  );
+  const label = (v) => GENDERS.find(([k]) => k === v)?.[1] || "Seçilmedi";
+  const val = valueEl(label(p.gender));
+  return row({ ico: "user", title: "Cinsiyet ve hitap", help: "Size nasıl hitap edeceğimizi belirler.", tag: "button", type: "button", id: "hitap",
+    trailing: h("span", { class: "flex items-center gap-1" }, val, chev()),
+    onclick: () => sheet("Cinsiyet ve hitap", () => {
+      const preview = h("div", { class: "small muted" });
+      const group = h("div", { class: "stack", role: "radiogroup", "aria-label": "Cinsiyet" });
+      const draw = (v) => {
+        preview.textContent = `Size böyle hitap ediyoruz: "${hitap(p.full_name, v) || "—"}"`;
+        group.replaceChildren(...GENDERS.map(([k, l]) => h("button", {
+          type: "button", class: "btn btn-secondary btn-choice", role: "radio", style: { minHeight: "56px" },
+          "aria-checked": String(v === k), "aria-pressed": String(v === k),
+          onclick: async () => {
+            try { await updateProfile({ gender: k }); p.gender = k; val.textContent = label(k); draw(k); toast("Kaydettim."); }
+            catch { toast("Kaydedilemedi, tekrar deneyin."); }
+          },
+        }, l)));
+      };
+      draw(p.gender || null);
+      return h("div", { class: "stack" }, group, preview);
+    }) });
 }
-
-
-
-

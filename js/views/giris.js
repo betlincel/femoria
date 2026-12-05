@@ -1,6 +1,6 @@
 // Giriş / Üye ol — e-posta + şifre.
 // Üyelik ürün yüklemenin önüne konmaz; yalnızca satmak, yazmak ya da almak istenince sorulur.
-import { h, toast, icon, withIcon, iconCircle, GENDERS } from "../ui.js";
+import { h, toast, icon, GENDERS } from "../ui.js";
 import { supabase, isConfigured, NOT_CONFIGURED, authRedirectUrl } from "../supabase.js";
 import { state, syncSession, updateProfile } from "../store.js";
 import { navigate } from "../router.js";
@@ -32,36 +32,44 @@ export function authError(error) {
   return "Bir sorun oldu. Lütfen biraz sonra tekrar deneyin.";
 }
 
+// Ortak biçimler: 16px+ yazı (iOS yakınlaştırmasın), 52px yükseklik, belirgin odak
+export const AUTH_INPUT = "w-full min-h-[52px] rounded-xl border border-line bg-white px-4 text-base text-ink outline-none focus:border-wine focus:ring-2 focus:ring-wine/20";
+export const AUTH_LABEL = "mb-1.5 block text-[15px] font-semibold text-ink";
+const BTN_MAIN = "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-wine px-6 text-base font-bold text-white active:bg-wine-hover disabled:opacity-60";
+const BTN_SOFT = "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-wine px-6 text-base font-bold text-wine active:bg-wine-soft";
+const BTN_LINK = "inline-flex min-h-11 w-full items-center justify-center gap-1.5 text-[15px] font-semibold text-wine active:opacity-70";
+const bigIcon = (name, ok) => h("span", { class: `mx-auto grid h-16 w-16 place-items-center rounded-full ${ok ? "bg-emerald-100 text-emerald-800" : "bg-wine-soft text-wine"}`, "aria-hidden": "true" }, icon(name, 30));
+
 /** Formun altında Türkçe açıklama + teknik ayrıntı gösterir (sorunu bulmayı kolaylaştırır). */
 function errorBox(error) {
   console.error("Supabase Auth hatası:", error);
   // Yanlış e-posta/şifrede teknik ayrıntı gösterilmez; yalnızca sade uyarı çıkar
   const wrongLogin = String(error?.code) === "invalid_credentials" || /invalid login credentials/i.test(String(error?.message));
   const detail = wrongLogin ? "" : [error?.code, error?.status, error?.message].filter(Boolean).join(" · ");
-  return h("div", { class: "notice", role: "alert" },
-    icon("alert", 20),
-    h("div", {},
-      h("div", {}, authError(error)),
-      detail ? h("div", { class: "small", style: { marginTop: "4px", opacity: ".8", wordBreak: "break-word" } }, `Teknik ayrıntı: ${detail}`) : null,
+  return h("div", { class: "flex gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900", role: "alert" },
+    h("span", { class: "mt-0.5 shrink-0" }, icon("alert", 20)),
+    h("div", { class: "min-w-0" },
+      h("div", { class: "font-semibold" }, authError(error)),
+      detail ? h("div", { class: "mt-1 break-words text-xs opacity-80" }, `Teknik ayrıntı: ${detail}`) : null,
     ),
   );
 }
 
-/** Göster/gizle düğmeli şifre alanı */
+/** Göster/gizle düğmeli şifre alanı (düğme kutunun içinde, sağda) */
 export function passwordField(id, label, { autocomplete = "current-password", hint } = {}) {
-  const input = h("input", { class: "input", id, type: "password", autocomplete, minlength: MIN_PASSWORD, required: true });
-  const toggle = h("button", { type: "button", class: "btn btn-ghost btn-inline", "aria-controls": id, onclick: () => {
+  const input = h("input", { class: `${AUTH_INPUT} pr-24`, id, type: "password", autocomplete, minlength: MIN_PASSWORD, required: true, autocapitalize: "none", autocorrect: "off", spellcheck: "false", enterkeyhint: "go" });
+  const toggle = h("button", { type: "button", class: "absolute right-1 top-1/2 inline-flex h-11 -translate-y-1/2 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-wine active:bg-wine-soft", "aria-controls": id, "aria-pressed": "false", onclick: () => {
     const show = input.type === "password";
     input.type = show ? "text" : "password";
-    toggle.textContent = show ? "Gizle" : "Göster";
+    toggle.setAttribute("aria-pressed", String(show));
+    toggle.replaceChildren(show ? "Gizle" : "Göster");
   } }, "Göster");
   return {
     input,
-    el: h("div", {},
-      h("div", { class: "row", style: { justifyContent: "space-between", marginBottom: "6px" } },
-        h("label", { for: id, style: { margin: 0, flex: "1" } }, label), toggle),
-      input,
-      hint ? h("div", { class: "small muted", style: { marginTop: "6px" } }, hint) : null,
+    el: h("div", { class: "tw-scope" },
+      h("label", { for: id, class: AUTH_LABEL }, label),
+      h("div", { class: "relative" }, input, toggle),
+      hint ? h("p", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, hint) : null,
     ),
   };
 }
@@ -69,19 +77,19 @@ export function passwordField(id, label, { autocomplete = "current-password", hi
 /** Cinsiyet seçimi (yalnız hitap için). value() → "kadin" | "erkek" | "belirtilmedi" | null */
 export function genderField(initial = null) {
   let value = initial;
-  const group = h("div", { class: "btn-group gender-group", role: "radiogroup", "aria-labelledby": "gender-label" });
+  const group = h("div", { class: "grid grid-cols-3 gap-2", role: "radiogroup", "aria-labelledby": "gender-label" });
   const draw = () => group.replaceChildren(...GENDERS.map(([k, l]) => h("button", {
-    type: "button", class: "btn btn-secondary btn-choice", role: "radio",
-    "aria-checked": String(value === k), "aria-pressed": String(value === k),
+    type: "button", role: "radio", "aria-checked": String(value === k),
+    class: `min-h-12 rounded-xl border px-2 text-center text-sm font-semibold leading-tight ${value === k ? "border-wine bg-wine-soft text-wine ring-1 ring-wine" : "border-line bg-white text-ink"}`,
     onclick: () => { value = k; draw(); },
   }, l)));
   draw();
   return {
     value: () => value,
-    el: h("div", {},
-      h("label", { id: "gender-label" }, "Cinsiyetiniz"),
+    el: h("div", { class: "tw-scope" },
+      h("div", { id: "gender-label", class: AUTH_LABEL }, "Cinsiyetiniz"),
       group,
-      h("div", { class: "small muted", style: { marginTop: "6px" } }, "Size nasıl hitap edeceğimizi bilmek için soruyoruz (Hanım / Bey). Başkalarına gösterilmez."),
+      h("p", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, "Size nasıl hitap edeceğimizi bilmek için soruyoruz (Hanım / Bey). Başkalarına gösterilmez."),
     ),
   };
 }
@@ -96,41 +104,50 @@ export const afterLogin = (next) => (RESUME.some((re) => re.test(next || "")) ? 
 export default async function render(root, { query }) {
   const next = query.next || "/";
   let mode = query.mod === "kayit" ? "signup" : "signin";
-  const body = h("div", { class: "stack" });
-  const tabs = h("div", { class: "tabs", role: "tablist", style: { marginTop: "0" } });
+  const body = h("div", { class: "grid gap-5" });
+  const tabs = h("div", { class: "grid grid-cols-2 gap-1 rounded-full bg-wine-soft p-1", role: "tablist" });
+  const heading = h("h1", { class: "font-display text-3xl leading-tight text-wine" });
+  const lead = h("p", { class: "mt-2 text-[15px] leading-snug text-muted" });
 
   root.append(
-    h("div", { class: "auth-card card" },
-      h("h1", { class: "center", style: { marginBottom: "4px" } }, "Femoria'ya hoş geldiniz"),
-      h("p", { class: "center muted" }, "Satmak, mesajlaşmak ve alışveriş yapmak için hesabınıza girin."),
-      tabs,
+    h("div", { class: "tw-scope mx-auto w-full max-w-md px-1 pb-24 pt-3" },
+      h("div", { class: "mb-6" }, heading, lead),
+      h("div", { class: "mb-6" }, tabs),
       body,
     ),
   );
+  const setHead = (t, p) => { heading.textContent = t; lead.textContent = p; };
 
   if (!isConfigured) {
     tabs.hidden = true;
-    body.append(h("p", { class: "notice" }, icon("alert", 20), NOT_CONFIGURED));
+    setHead("Giriş yap", "");
+    body.append(h("p", { class: "flex gap-2 rounded-xl bg-wine-soft p-4 text-sm" }, icon("alert", 20), NOT_CONFIGURED));
     return;
   }
   if (state.user) return finish();
 
   const drawTabs = () => tabs.replaceChildren(...[["signin", "Giriş yap"], ["signup", "Üye ol"]].map(([k, l]) =>
-    h("button", { role: "tab", "aria-selected": String(mode === k), onclick: () => { mode = k; drawTabs(); draw(); } }, l)));
+    h("button", { type: "button", role: "tab", "aria-selected": String(mode === k),
+      class: `min-h-11 rounded-full text-center text-[15px] font-bold ${mode === k ? "bg-white text-wine shadow-sm" : "text-muted"}`,
+      onclick: () => { mode = k; drawTabs(); draw(); } }, l)));
 
   function draw() {
+    tabs.hidden = false;
     if (mode === "signup") signUpForm();
     else signInForm();
   }
+  const fieldWrap = (id, label, input, hint) => h("div", {}, h("label", { for: id, class: AUTH_LABEL }, label), input, hint ? h("p", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, hint) : null);
+  const emailInput = (value = "") => h("input", { class: AUTH_INPUT, id: "email", type: "email", inputmode: "email", autocomplete: "email", autocapitalize: "none", autocorrect: "off", spellcheck: "false", enterkeyhint: "next", required: true, value, placeholder: "ornek@eposta.com" });
 
   // ---------- Giriş ----------
   function signInForm(prefillEmail = "") {
-    const email = h("input", { class: "input", id: "email", type: "email", inputmode: "email", autocomplete: "email", required: true, value: prefillEmail, placeholder: "ornek@eposta.com" });
+    setHead("Tekrar hoş geldiniz", "Satmak, mesajlaşmak ve alışveriş yapmak için hesabınıza girin.");
+    const email = emailInput(prefillEmail);
     const pw = passwordField("password", "Şifre");
-    const btn = h("button", { class: "btn btn-primary btn-xl", type: "submit" }, "Giriş yap");
+    const btn = h("button", { class: BTN_MAIN, type: "submit" }, "Giriş yap");
     const errSlot = h("div");
     body.replaceChildren(
-      h("form", { class: "stack", onsubmit: async (e) => {
+      h("form", { class: "grid gap-4", novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
         if (!EMAIL_RE.test(email.value.trim())) return toast("E-posta adresini kontrol edin.");
         btn.disabled = true;
@@ -146,29 +163,30 @@ export default async function render(root, { query }) {
         await syncSession(data.session);
         finish();
       } },
-        h("div", {}, h("label", { for: "email" }, "E-posta adresiniz"), email),
+        fieldWrap("email", "E-posta adresiniz", email),
         pw.el,
         errSlot,
         btn,
       ),
-      h("button", { class: "btn btn-ghost", onclick: () => forgotForm(email.value.trim()) }, "Şifremi unuttum"),
-      h("p", { class: "small muted center" }, "Hesabınız yok mu? ",
-        h("a", { href: "#", onclick: (e) => { e.preventDefault(); mode = "signup"; drawTabs(); draw(); } }, "Hemen üye olun"), "."),
+      h("button", { type: "button", class: BTN_LINK, onclick: () => forgotForm(email.value.trim()) }, "Şifremi unuttum"),
+      h("p", { class: "text-center text-sm text-muted" }, "Hesabınız yok mu? ",
+        h("a", { href: "#", class: "inline-block min-h-11 py-3 font-bold text-wine", onclick: (e) => { e.preventDefault(); mode = "signup"; drawTabs(); draw(); } }, "Hemen üye olun")),
     );
-    (prefillEmail ? pw.input : email).focus();
+    if (prefillEmail) pw.input.focus();
   }
 
   // ---------- Üye ol ----------
   function signUpForm() {
-    const name = h("input", { class: "input", id: "name", autocomplete: "given-name", required: true, placeholder: "Adınız", value: "" });
-    const email = h("input", { class: "input", id: "email", type: "email", inputmode: "email", autocomplete: "email", required: true, placeholder: "ornek@eposta.com" });
-    const pw = passwordField("password", "Şifre", { autocomplete: "new-password", hint: `En az ${MIN_PASSWORD} karakter. Kolay hatırlayacağınız ama tahmin edilemeyecek bir şey seçin.` });
+    setHead("Aramıza katılın", "Birkaç bilgiyle hesabınız hazır; ürün koymak ve almak ücretsiz.");
+    const name = h("input", { class: AUTH_INPUT, id: "name", autocomplete: "given-name", autocapitalize: "words", enterkeyhint: "next", required: true, placeholder: "Adınız", value: "" });
+    const email = emailInput();
+    const pw = passwordField("password", "Şifre", { autocomplete: "new-password", hint: `En az ${MIN_PASSWORD} karakter. Hatırlaması kolay, tahmini zor bir şey seçin.` });
     const gender = genderField();
-    const kvkk = h("input", { type: "checkbox", id: "kvkk", required: true, style: { width: "22px", height: "22px", flex: "0 0 auto", marginTop: "2px" } });
-    const btn = h("button", { class: "btn btn-primary btn-xl", type: "submit" }, "Üye ol");
+    const kvkk = h("input", { type: "checkbox", id: "kvkk", required: true, class: "mt-0.5 h-6 w-6 shrink-0 accent-[#6e1e39]" });
+    const btn = h("button", { class: BTN_MAIN, type: "submit" }, "Üye ol");
     const errSlot = h("div");
     body.replaceChildren(
-      h("form", { class: "stack", onsubmit: async (e) => {
+      h("form", { class: "grid gap-4", novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
         if (name.value.trim().length < 2) return toast("Adınızı yazın.");
         if (!gender.value()) return toast("Cinsiyetinizi seçin. İsterseniz \"Belirtmek istemiyorum\"u seçebilirsiniz.");
@@ -194,84 +212,87 @@ export default async function render(root, { query }) {
         await syncSession(data.session);
         finish();
       } },
-        h("div", {}, h("label", { for: "name" }, "Adınız"), name),
+        fieldWrap("name", "Adınız", name),
         gender.el,
-        h("div", {}, h("label", { for: "email" }, "E-posta adresiniz"), email),
+        fieldWrap("email", "E-posta adresiniz", email),
         pw.el,
-        h("label", { for: "kvkk", class: "row", style: { alignItems: "flex-start", gap: "10px", fontWeight: "400", cursor: "pointer" } },
+        h("label", { for: "kvkk", class: "flex cursor-pointer items-start gap-3 rounded-xl bg-wine-soft/60 p-3.5 text-sm leading-snug text-ink" },
           kvkk,
-          h("span", { style: { flex: "1" } }, h("a", { href: "#/aydinlatma", target: "_blank", rel: "noopener" }, "Aydınlatma metnini"), " okudum ve anladım."),
+          h("span", { class: "flex-1" }, h("a", { href: "#/aydinlatma", target: "_blank", rel: "noopener", class: "font-bold text-wine underline" }, "Aydınlatma metnini"), " okudum ve anladım."),
         ),
         errSlot,
         btn,
       ),
-      h("div", { class: "tip" }, icon("lock"), h("p", {}, "Konumunuz profilinizde tutulmaz. Ürün satarken yalnızca o ürünün mahallesi görünür; ev adresinizi kimse görmez.")),
+      h("div", { class: "flex gap-2.5 rounded-xl border border-line bg-white p-3.5 text-[13px] leading-snug text-muted" },
+        h("span", { class: "mt-0.5 shrink-0 text-wine" }, icon("lock", 18)),
+        h("p", {}, "Konumunuz profilinizde tutulmaz. Ürün satarken yalnızca o ürünün mahallesi görünür; ev adresinizi kimse görmez.")),
     );
-    name.focus();
   }
 
   // ---------- E-posta onayı bekleniyor ----------
   function checkInbox(email) {
     let cooldown = false;
+    tabs.hidden = true;
+    setHead("E-postanızı kontrol edin", "");
     body.replaceChildren(
-      iconCircle("message"),
-      h("h2", { class: "center" }, "E-postanızı kontrol edin"),
-      h("p", { class: "center" }, h("strong", {}, email), " adresine bir onay bağlantısı gönderdik. Bağlantıya tıklayınca hesabınız açılır."),
-      h("p", { class: "center small muted" }, "Birkaç dakika içinde gelmezse \"Gereksiz\" (spam) klasörüne de bakın."),
-      h("button", { class: "btn btn-secondary", onclick: async () => {
+      bigIcon("mail"),
+      h("p", { class: "text-center text-[15px] leading-relaxed" }, h("strong", { class: "break-all" }, email), " adresine bir onay bağlantısı gönderdik. Bağlantıya dokununca hesabınız açılır."),
+      h("p", { class: "text-center text-sm text-muted" }, "Birkaç dakika içinde gelmezse “Gereksiz” (spam) klasörüne de bakın."),
+      h("button", { type: "button", class: BTN_SOFT, onclick: async () => {
         if (cooldown) return toast("Lütfen bir dakika bekleyin.");
         const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: authRedirectUrl() } });
         if (error) { console.error("Supabase Auth hatası:", error); return toast(authError(error)); }
         cooldown = true; setTimeout(() => (cooldown = false), 60000);
         toast("Onay e-postasını yeniden gönderdik.");
-      } }, withIcon("refresh", "Tekrar gönder")),
-      h("button", { class: "btn btn-ghost", onclick: () => { mode = "signin"; drawTabs(); signInForm(email); } }, "Onayladım, giriş yap"),
+      } }, icon("refresh", 20), "Tekrar gönder"),
+      h("button", { type: "button", class: BTN_MAIN, onclick: () => { mode = "signin"; drawTabs(); tabs.hidden = false; signInForm(email); } }, "Onayladım, giriş yap"),
     );
   }
 
   // ---------- Şifremi unuttum ----------
   function forgotForm(prefill = "") {
-    const email = h("input", { class: "input", id: "email", type: "email", inputmode: "email", autocomplete: "email", required: true, value: prefill, placeholder: "ornek@eposta.com" });
+    tabs.hidden = true;
+    setHead("Şifrenizi mi unuttunuz?", "E-posta adresinizi yazın; şifrenizi yenilemeniz için bir bağlantı gönderelim.");
+    const email = emailInput(prefill);
+    const back = () => { tabs.hidden = false; signInForm(email.value.trim()); };
     body.replaceChildren(
-      h("h2", {}, "Şifrenizi mi unuttunuz?"),
-      h("p", { class: "muted" }, "E-posta adresinizi yazın; şifrenizi yenilemeniz için bir bağlantı gönderelim."),
-      h("form", { class: "stack", onsubmit: async (e) => {
+      h("form", { class: "grid gap-4", novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
         if (!EMAIL_RE.test(email.value.trim())) return toast("E-posta adresini kontrol edin.");
         const { error } = await supabase.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: authRedirectUrl() });
         if (error) { console.error("Supabase Auth hatası:", error); return toast(authError(error)); }
+        setHead("Bağlantı gönderildi", "");
         body.replaceChildren(
-          iconCircle("check", "ok"),
-          h("h2", { class: "center" }, "Bağlantı gönderildi"),
-          h("p", { class: "center" }, "Bu adrese kayıtlı bir hesap varsa, şifre yenileme bağlantısı birkaç dakika içinde gelecek."),
-          h("button", { class: "btn btn-secondary", onclick: () => signInForm(email.value.trim()) }, withIcon("chevron-left", "Girişe dön")),
+          bigIcon("check", true),
+          h("p", { class: "text-center text-[15px] leading-relaxed" }, "Bu adrese kayıtlı bir hesap varsa, şifre yenileme bağlantısı birkaç dakika içinde gelecek."),
+          h("button", { type: "button", class: BTN_SOFT, onclick: back }, icon("chevron-left", 20), "Girişe dön"),
         );
       } },
-        h("div", {}, h("label", { for: "email" }, "E-posta adresiniz"), email),
-        h("button", { class: "btn btn-primary btn-xl", type: "submit" }, "Bağlantı gönder"),
+        fieldWrap("email", "E-posta adresiniz", email),
+        h("button", { class: BTN_MAIN, type: "submit" }, "Bağlantı gönder"),
       ),
-      h("button", { class: "btn btn-ghost", onclick: () => signInForm(email.value.trim()) }, withIcon("chevron-left", "Girişe dön")),
+      h("button", { type: "button", class: BTN_LINK, onclick: back }, icon("chevron-left", 18), "Girişe dön"),
     );
     email.focus();
   }
 
   // ---------- İlk girişte eksik bilgiler ----------
   async function stepProfile() {
-    const name = h("input", { class: "input", id: "name", autocomplete: "given-name", placeholder: "Adınız", value: state.profile?.full_name || "" });
+    const name = h("input", { class: AUTH_INPUT, id: "name", autocomplete: "given-name", autocapitalize: "words", placeholder: "Adınız", value: state.profile?.full_name || "" });
     const gender = genderField(state.profile?.gender || null);
     tabs.hidden = true;
+    setHead("Son adım", "Size doğru hitap edebilmemiz için iki küçük bilgi.");
     body.replaceChildren(
-      h("h2", {}, "Son adım"),
-      h("form", { class: "stack", onsubmit: async (e) => {
+      h("form", { class: "grid gap-4", novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
         if (name.value.trim().length < 2) return toast("Adınızı yazın.");
         if (!gender.value()) return toast("Cinsiyetinizi seçin. İsterseniz \"Belirtmek istemiyorum\"u seçebilirsiniz.");
         await updateProfile({ full_name: name.value.trim(), gender: gender.value() });
         finish();
       } },
-        h("div", {}, h("label", { for: "name" }, "Adınız"), name),
+        fieldWrap("name", "Adınız", name),
         gender.el,
-        h("button", { class: "btn btn-primary btn-xl", type: "submit" }, "Kaydet ve devam et"),
+        h("button", { class: BTN_MAIN, type: "submit" }, "Kaydet ve devam et"),
       ),
     );
   }

@@ -1,7 +1,7 @@
-// Sohbet — WhatsApp'a benzer; üstte sabit ürün kartı (taslak 1.4).
-// Hazır mesaj baloncukları, sesli mesaj + yazıya çevirme, sipariş kartı ("Anlaştık"),
+// Sohbet — tam ekran, WhatsApp kalitesinde: üstte kişi çubuğu ve ürün özeti, ortada baloncuklar,
+// altta klavyeye uyumlu yazma alanı. Hazır cümle çipleri, sesli mesaj + yazıya çevirme, sipariş kartı ("Anlaştık"),
 // telefon/IBAN kalkanı, güvenli buluşma önerisi, tek dokunuşla şikayet/engelle.
-import { h, toast, sheet, ask, micButton, clockTime, formatPrice, shieldCheck, emptyState, loading, icon, withIcon } from "../ui.js";
+import { h, toast, sheet, ask, micButton, clockTime, formatPrice, shieldCheck, emptyState, loading, icon, withIcon, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
 import {
   getConversation, sendMessage, sendVoiceMessage, voiceUrl, transcribeVoice, markRead, subscribeConversation,
@@ -13,10 +13,16 @@ import { pageTitle } from "../components.js";
 import { categoryIconName } from "../icons.js";
 
 const QUICK = {
-  buyer: ["Hâlâ satışta mı?", "Kargo ücreti ne kadar?", "Elden alabilir miyim?"],
-  seller: ["Evet, hazır", "2 günde hazırlarım", "Kargoya verdim"],
+  buyer: ["Hâlâ var mı?", "Elden teslim olur mu?", "Fiyatta pazarlık var mı?", "Kargo ücreti ne kadar?"],
+  seller: ["Evet, hazır", "2 günde hazırlarım", "Kargoya verdim", "Elden teslim olur"],
 };
 const SAFE_SPOTS = "Kalabalık bir yerde buluşun: muhtarlık, market önü ya da cami avlusu gibi. Ev adresi paylaşmayın.";
+const dayLabel = (d) => {
+  const x = new Date(d), t = new Date(), y = new Date(Date.now() - 864e5);
+  if (x.toDateString() === t.toDateString()) return "Bugün";
+  if (x.toDateString() === y.toDateString()) return "Dün";
+  return x.toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+};
 
 export default async function render(root, { params: [id] }) {
   if (!requireAuth(`/sohbet/${id}`)) return;
@@ -33,113 +39,140 @@ export default async function render(root, { params: [id] }) {
   const role = conv.iAmBuyer ? "buyer" : "seller";
   const messages = conv.messages;
   const orders = new Map(conv.orders.map((o) => [o.id, o]));
-  const listEl = h("div", { class: "chat-list", "aria-live": "polite" });
+  // Karşı tarafın en son okuduğu an (okundu işareti için)
+  const otherRead = new Date((conv.iAmBuyer ? conv.seller_last_read_at : conv.buyer_last_read_at) || 0).getTime();
+  const listEl = h("div", { class: "mx-auto flex w-full max-w-xl flex-col gap-1.5 px-3 py-4", "aria-live": "polite" });
+  const scroller = h("div", { class: "flex-1 overflow-y-auto overscroll-contain bg-wine-soft/40" }, listEl);
   // Ürün satıcı tarafından silindiyse sohbete kaydedilmiş adı ve fiyatı kullanılır
   const product = conv.products || {
     id: null, title: conv.product_title || "Kaldırılan ürün", price: conv.product_price,
     category: conv.product_category, photos: [], deleted: true,
   };
 
-  // ---------- Başlık + kalkan ----------
-  const title = pageTitle(conv.other.full_name || "Komşu", { back: () => navigate("/mesajlar") });
-  title.append(h("button", { class: "icon-btn", "aria-label": "Güvenlik: şikayet, engelle", title: "Güvenlik", onclick: shieldMenu }, icon("shield")));
+  const other = conv.other || {};
+  const name = other.full_name || "Komşu";
+  const av = safeImageUrl(other.avatar_url);
+  const iconBtn = "grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-wine-soft";
 
-  const productCard = product.deleted
-    ? h("div", { class: "card conv-item chat-product" },
-        h("div", { class: "ph", "aria-hidden": "true" }, icon(categoryIconName(product.category))),
-        h("div", {},
-          h("strong", {}, product.title),
-          product.price != null ? h("div", { class: "price" }, formatPrice(product.price)) : null,
-          h("div", { class: "meta small" }, "Bu ürün satıcı tarafından kaldırıldı."),
-        ),
-        h("span"),
-      )
-    : h("a", { class: "card card-link conv-item chat-product", href: `#/urun/${product.id}` },
-        product.photos?.[0] ? h("img", { src: photoUrl(product.photos[0]), alt: "" }) : h("div", { class: "ph" }, icon(categoryIconName(product.category))),
-        h("div", {}, h("strong", {}, product.title), h("div", { class: "price" }, formatPrice(product.price))),
-        h("span", { style: { color: "var(--text-faint)" } }, icon("chevron-right")),
-      );
+  // ---------- Üst çubuk + ürün özeti ----------
+  const header = h("header", { class: "shrink-0 border-b border-line bg-white pt-[env(safe-area-inset-top)]" },
+    h("div", { class: "mx-auto flex h-14 max-w-xl items-center gap-1 px-1" },
+      h("button", { type: "button", class: iconBtn, "aria-label": "Geri", onclick: () => navigate("/mesajlar") }, icon("chevron-left", 26)),
+      h("span", { class: "grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-wine-soft font-bold text-wine" },
+        av ? h("img", { src: av, alt: "", class: "h-full w-full object-cover" }) : name[0].toLocaleUpperCase("tr-TR")),
+      h("div", { class: "ml-2 min-w-0 flex-1" },
+        h("div", { class: "truncate text-base font-bold leading-tight text-ink" }, name),
+        h("div", { class: "text-xs text-muted" }, conv.iAmBuyer ? "Satıcı" : "Alıcı")),
+      h("button", { type: "button", class: iconBtn, "aria-label": "Güvenlik: şikayet, engelle", title: "Güvenlik", onclick: shieldMenu }, icon("shield", 22))));
+
+  const thumb = product.photos?.[0]
+    ? h("img", { src: photoUrl(product.photos[0]), alt: "", class: "h-11 w-11 shrink-0 rounded-lg object-cover" })
+    : h("span", { class: "grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-wine-soft text-wine" }, icon(categoryIconName(product.category), 22));
+  const productBar = product.deleted
+    ? h("div", { class: "shrink-0 border-b border-line bg-white" }, h("div", { class: "mx-auto flex max-w-xl items-center gap-3 px-3 py-2" }, thumb,
+        h("div", { class: "min-w-0 flex-1" }, h("div", { class: "truncate text-sm font-semibold text-ink" }, product.title),
+          h("div", { class: "text-xs text-muted" }, "Bu ürün satıcı tarafından kaldırıldı."))))
+    : h("a", { class: "block shrink-0 border-b border-line bg-white active:bg-wine-soft", href: `#/urun/${product.id}`, "aria-label": `${product.title}, ürüne git` },
+        h("div", { class: "mx-auto flex max-w-xl items-center gap-3 px-3 py-2" }, thumb,
+          h("div", { class: "min-w-0 flex-1" },
+            h("div", { class: "truncate text-sm font-semibold text-ink" }, product.title),
+            h("div", { class: "text-sm font-bold text-wine" }, formatPrice(product.price))),
+          h("span", { class: "flex shrink-0 items-center gap-0.5 text-sm font-bold text-wine" }, "Ürüne git", icon("chevron-right", 18))));
 
   // ---------- Yazma alanı ----------
-  const textarea = h("textarea", { class: "input", rows: 1, placeholder: "Mesaj yazın…", "aria-label": "Mesaj" });
-  const sendBtn = h("button", { class: "send-btn", "aria-label": "Gönder", onclick: () => send(textarea.value) }, icon("send"));
-  const recordBtn = h("button", { class: "mic-sm", "aria-label": "Sesli mesaj kaydet", title: "Sesli mesaj", onclick: toggleRecord }, icon("file-audio"));
+  const textarea = h("textarea", { class: "max-h-28 min-h-[44px] w-full resize-none rounded-3xl border border-line bg-white px-4 py-[11px] text-base leading-snug outline-none focus:border-wine", rows: 1, placeholder: "Mesaj yazın…", "aria-label": "Mesaj", enterkeyhint: "send", autocapitalize: "sentences", lang: "tr" });
+  const fit = () => { textarea.style.height = "auto"; textarea.style.height = `${Math.min(textarea.scrollHeight, 112)}px`; };
+  textarea.addEventListener("input", () => { fit(); paintSend(); });
+  const sendBtn = h("button", { type: "button", class: "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-wine text-white active:bg-wine-hover", "aria-label": "Gönder", onclick: () => send(textarea.value) }, icon("send", 20));
+  const sideBtn = "grid h-11 w-11 shrink-0 place-items-center rounded-full text-wine active:bg-wine-soft";
+  const recordBtn = h("button", { type: "button", class: `${sideBtn} [&.listening]:bg-wine [&.listening]:text-white`, "aria-label": "Sesli mesaj kaydet", title: "Sesli mesaj", onclick: toggleRecord }, icon("file-audio", 22));
+  const dictate = micButton({ size: "sm", label: "Konuşarak yazın", onText: (t) => { textarea.value = t; fit(); paintSend(); } });
+  dictate.className = `${sideBtn} [&.listening]:bg-wine [&.listening]:text-white`;
+  const paintSend = () => { sendBtn.disabled = !textarea.value.trim(); sendBtn.classList.toggle("opacity-40", sendBtn.disabled); };
   textarea.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(textarea.value); } });
 
-  const quick = h("div", { class: "quick-replies", role: "group", "aria-label": "Hazır mesajlar" },
-    QUICK[role].map((q) => h("button", { onclick: () => send(q, "hazir") }, q)),
-    product.deleted ? null : h("button", { class: "accent", onclick: orderSheet }, withIcon("receipt", "Sipariş kartı")),
-  );
+  const chip = "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-wine/30 bg-white px-3.5 text-sm font-semibold text-wine active:bg-wine-soft";
+  const quick = h("div", { class: "no-scrollbar flex shrink-0 gap-2 overflow-x-auto bg-white px-3 pb-1 pt-2", role: "group", "aria-label": "Hazır mesajlar" },
+    product.deleted ? null : h("button", { type: "button", class: `${chip} border-wine bg-wine text-white active:bg-wine-hover`, onclick: orderSheet }, icon("receipt", 16), "Sipariş kartı"),
+    QUICK[role].map((q) => h("button", { type: "button", class: chip, onclick: () => send(q, "hazir") }, q)));
 
-  root.append(
-    title,
-    h("div", { class: "chat" },
-      productCard,
-      listEl,
-      quick,
-      h("div", { class: "composer" },
-        micButton({ size: "sm", label: "Konuşarak yazın", onText: (t) => (textarea.value = t) }),
-        recordBtn, textarea, sendBtn,
-      ),
-    ),
-  );
+  const composer = h("div", { class: "shrink-0 border-t border-line bg-white" },
+    quick,
+    h("div", { class: "mx-auto flex max-w-xl items-end gap-1 px-2 pt-1 pb-[calc(8px+env(safe-area-inset-bottom))]" }, dictate, recordBtn, h("div", { class: "min-w-0 flex-1" }, textarea), sendBtn));
+
+  const page = h("div", { class: "tw-scope fixed inset-x-0 top-0 z-[45] flex h-dvh flex-col bg-surface text-ink" }, header, productBar, scroller, composer);
+  root.append(page);
+  paintSend();
+  // iOS'ta klavye açılınca görünür alan küçülür; sayfa yüksekliği onu izler
+  const vv = window.visualViewport;
+  const fitView = () => { if (vv) { page.style.height = `${vv.height}px`; page.style.top = `${vv.offsetTop}px`; scroller.scrollTop = scroller.scrollHeight; } };
+  vv?.addEventListener("resize", fitView);
+  vv?.addEventListener("scroll", fitView);
 
   // ---------- Mesajları çiz ----------
+  const ticks = (m) => {
+    const read = new Date(m.created_at).getTime() <= otherRead;
+    return h("span", { class: `relative inline-block h-3.5 ${read ? "w-5 text-sky-200" : "w-3.5 text-white/70"}`, "aria-label": read ? "Okundu" : "Gönderildi", title: read ? "Okundu" : "Gönderildi" },
+      h("span", { class: "absolute left-0 top-0" }, icon("check", 14)),
+      read ? h("span", { class: "absolute left-[6px] top-0" }, icon("check", 14)) : null);
+  };
   function bubble(m) {
-    if (m.kind === "sistem") return h("div", { class: "bubble system" }, m.body);
+    if (m.kind === "sistem") return h("div", { class: "mx-auto my-1 max-w-[85%] rounded-full bg-white px-3 py-1.5 text-center text-xs text-muted shadow-sm" }, m.body);
     if (m.kind === "siparis") return orderCard(orders.get(m.order_id), m);
     const mine = m.sender_id === me;
-    const el = h("div", { class: `bubble ${mine ? "me" : "them"} ${mine && m.flags?.length ? "flagged" : ""}` });
-    if (m.kind === "ses") el.append(voiceBlock(m));
-    else el.append(m.body || "");
-    el.append(h("div", { class: "time" }, clockTime(m.created_at)));
+    const el = h("div", { class: `max-w-[82%] rounded-2xl px-3 pb-1.5 pt-2 shadow-sm ${mine ? "ml-auto rounded-br-md bg-wine text-white" : "mr-auto rounded-bl-md border border-line bg-white text-ink"} ${mine && m.flags?.length ? "ring-2 ring-amber-400" : ""}` });
+    if (m.kind === "ses") el.append(voiceBlock(m, mine));
+    else el.append(h("p", { class: "whitespace-pre-wrap break-words text-[15px] leading-snug" }, m.body || ""));
+    el.append(h("div", { class: `mt-0.5 flex items-center justify-end gap-1 text-[11px] ${mine ? "text-white/75" : "text-muted"}` }, clockTime(m.created_at), mine ? ticks(m) : null));
     return el;
   }
 
-  function voiceBlock(m) {
-    const wrap = h("div", { class: "stack", style: { gap: "6px" } });
-    const audio = h("audio", { controls: true, preload: "none", style: { maxWidth: "220px" } });
+  function voiceBlock(m, mine) {
+    const wrap = h("div", { class: "grid gap-1.5" });
+    const audio = h("audio", { controls: true, preload: "none", class: "h-10 w-56 max-w-full" });
     voiceUrl(m.audio_path).then((u) => u && (audio.src = u));
     wrap.append(audio);
-    if (m.transcript) wrap.append(h("em", {}, m.transcript));
-    else wrap.append(h("button", { class: "btn btn-ghost", style: { minHeight: "44px" }, onclick: async (e) => {
-      e.target.disabled = true;
-      try { m.transcript = await transcribeVoice(m); draw(); } catch { toast("Şu an yazıya çeviremedim."); e.target.disabled = false; }
-    } }, withIcon("file", "Yazısını oku")));
+    if (m.transcript) wrap.append(h("p", { class: "text-sm italic leading-snug" }, m.transcript));
+    else wrap.append(h("button", { type: "button", class: `inline-flex min-h-10 items-center gap-1.5 self-start text-sm font-bold ${mine ? "text-white underline" : "text-wine"}`, onclick: async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try { m.transcript = await transcribeVoice(m); draw(); } catch { toast("Şu an yazıya çeviremedim."); b.disabled = false; }
+    } }, icon("file", 16), "Yazısını oku"));
     return wrap;
   }
 
+  const btnMain = "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-wine px-5 text-base font-bold text-white active:bg-wine-hover";
+  const btnGhost = "inline-flex min-h-11 w-full items-center justify-center rounded-full px-5 text-sm font-semibold text-muted active:bg-wine-soft";
   function orderCard(o, m) {
-    if (!o) return h("div", { class: "bubble system" }, "Sipariş kartı");
+    if (!o) return h("div", { class: "mx-auto my-1 rounded-full bg-white px-3 py-1.5 text-xs text-muted shadow-sm" }, "Sipariş kartı");
     const iAgreed = role === "buyer" ? o.buyer_agreed : o.seller_agreed;
     const statusText = { teklif: "Onay bekliyor", anlasildi: "Anlaşıldı", teslim_edildi: "Teslim edildi", iptal: "İptal edildi" }[o.status];
-    const actions = h("div", { class: "stack" });
+    const tone = { teklif: "bg-amber-100 text-amber-900", anlasildi: "bg-emerald-100 text-emerald-900", teslim_edildi: "bg-emerald-100 text-emerald-900", iptal: "bg-line text-muted" }[o.status] || "bg-line text-muted";
+    const actions = h("div", { class: "mt-3 grid gap-2" });
     if (o.payment_status === "odendi" || o.payment_status === "iade") {
       // Online ödenmiş sipariş: kargo, teslim onayı ve iade "Siparişlerim"den yönetilir
       actions.append(
-        h("p", { class: "small", style: { margin: 0 } }, icon("lock", 16), o.payment_status === "iade" ? " Ödeme iade edildi." : " Online ödendi (iyzico güvencesinde)."),
-        h("a", { class: "btn btn-secondary", href: `#/siparislerim${role === "seller" ? "?sekme=satislarim" : ""}` }, "Siparişlerim'de takip et"));
+        h("p", { class: "flex items-center gap-1.5 text-sm text-muted" }, icon("lock", 16), o.payment_status === "iade" ? "Ödeme iade edildi." : "Online ödendi (iyzico güvencesinde)."),
+        h("a", { class: "inline-flex min-h-12 w-full items-center justify-center rounded-full border border-wine px-5 text-base font-bold text-wine active:bg-wine-soft", href: `#/siparislerim${role === "seller" ? "?sekme=satislarim" : ""}` }, "Siparişlerim'de takip et"));
     } else if (o.status === "teklif") {
-      if (!iAgreed) actions.append(h("button", { class: "btn btn-success", onclick: () => act(agreeOrder, o.id, "order_agreed") }, withIcon("check", "Anlaştık")));
-      else actions.append(h("p", { class: "muted small center" }, "Karşı tarafın \"Anlaştık\" demesi bekleniyor."));
-      actions.append(h("button", { class: "btn btn-ghost", onclick: async () => (await ask("Siparişi iptal edelim mi?", null, "Evet, iptal")) && act(cancelOrder, o.id) }, "İptal et"));
+      if (!iAgreed) actions.append(h("button", { type: "button", class: btnMain, onclick: () => act(agreeOrder, o.id, "order_agreed") }, icon("check", 20), "Anlaştık"));
+      else actions.append(h("p", { class: "text-center text-sm text-muted" }, "Karşı tarafın “Anlaştık” demesi bekleniyor."));
+      actions.append(h("button", { type: "button", class: btnGhost, onclick: async () => (await ask("Siparişi iptal edelim mi?", null, "Evet, iptal")) && act(cancelOrder, o.id) }, "İptal et"));
     } else if (o.status === "anlasildi") {
-      if (o.delivery !== "kargo") actions.append(h("div", { class: "tip small" }, icon("shield-check"), h("p", {}, SAFE_SPOTS)));
-      actions.append(h("button", { class: "btn btn-success", onclick: () => act(markDelivered, o.id, "order_delivered") },
-        withIcon("package", role === "buyer" ? "Teslim aldım" : "Teslim ettim")));
+      if (o.delivery !== "kargo") actions.append(h("p", { class: "flex gap-2 rounded-xl bg-wine-soft p-3 text-[13px] leading-snug text-ink" }, h("span", { class: "shrink-0 text-wine" }, icon("shield-check", 18)), SAFE_SPOTS));
+      actions.append(h("button", { type: "button", class: btnMain, onclick: () => act(markDelivered, o.id, "order_delivered") }, icon("package", 20), role === "buyer" ? "Teslim aldım" : "Teslim ettim"));
     }
-    return h("div", { class: "card order-card", style: { alignSelf: "stretch" } },
-      h("div", { class: "order-head" }, icon("receipt"), "Sipariş kartı"),
-      h("dl", {},
-        h("dt", {}, "Ürün"), h("dd", {}, product.title),
-        h("dt", {}, "Adet"), h("dd", {}, o.quantity),
-        h("dt", {}, "Fiyat"), h("dd", {}, `${formatPrice(o.unit_price)} × ${o.quantity} = ${formatPrice(o.unit_price * o.quantity)}`),
-        h("dt", {}, "Teslim"), h("dd", {}, DELIVERY_LABEL[o.delivery]),
-        o.promised_date ? [h("dt", {}, "Tarih"), h("dd", {}, new Date(o.promised_date).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" }))] : null,
-        h("dt", {}, "Durum"), h("dd", {}, statusText),
-      ),
-      actions,
-    );
+    const row = (a, b) => h("div", { class: "flex justify-between gap-4 py-1.5 text-sm" }, h("span", { class: "text-muted" }, a), h("span", { class: "text-right font-semibold text-ink" }, b));
+    return h("div", { class: "my-1.5 w-full rounded-2xl border border-line bg-white p-4 shadow-sm" },
+      h("div", { class: "mb-1 flex items-center justify-between gap-3" },
+        h("span", { class: "flex items-center gap-2 font-display text-lg text-wine" }, icon("receipt", 20), "Sipariş kartı"),
+        h("span", { class: `rounded-full px-2.5 py-1 text-xs font-bold ${tone}` }, statusText)),
+      h("div", { class: "divide-y divide-line" },
+        row("Ürün", product.title),
+        row("Adet", String(o.quantity)),
+        row("Tutar", `${formatPrice(o.unit_price)} × ${o.quantity} = ${formatPrice(o.unit_price * o.quantity)}`),
+        row("Teslim", DELIVERY_LABEL[o.delivery]),
+        o.promised_date ? row("Tarih", new Date(o.promised_date).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })) : null),
+      actions);
   }
 
   async function act(fn, orderId, event) {
@@ -153,11 +186,17 @@ export default async function render(root, { params: [id] }) {
   }
 
   function draw() {
-    const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
-    listEl.replaceChildren(...(messages.length
-      ? messages.map(bubble)
-      : [h("p", { class: "muted center" }, role === "buyer" ? "Ne yazacağınızı düşünmeyin; aşağıdaki hazır cümlelerden birine dokunun." : "Hazır cevaplardan birine dokunabilirsiniz.")]));
-    if (atBottom) window.scrollTo(0, document.body.scrollHeight);
+    const atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120;
+    const out = [];
+    let lastDay = "";
+    for (const m of messages) {
+      const day = new Date(m.created_at).toDateString();
+      if (day !== lastDay) { lastDay = day; out.push(h("div", { class: "mx-auto my-2 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-muted shadow-sm" }, dayLabel(m.created_at))); }
+      out.push(bubble(m));
+    }
+    listEl.replaceChildren(...(messages.length ? out
+      : [h("p", { class: "mx-auto my-8 max-w-xs text-center text-[15px] leading-snug text-muted" }, role === "buyer" ? "Ne yazacağınızı düşünmeyin; aşağıdaki hazır cümlelerden birine dokunun." : "Hazır cevaplardan birine dokunabilirsiniz.")]));
+    if (atBottom) scroller.scrollTop = scroller.scrollHeight;
   }
 
   function upsert(m) {
@@ -166,6 +205,7 @@ export default async function render(root, { params: [id] }) {
     else messages.push(m);
     if (m.sender_id !== me) markRead(id);
     draw();
+    scroller.scrollTop = scroller.scrollHeight;
   }
 
   // ---------- Gönderme ----------
@@ -184,9 +224,9 @@ export default async function render(root, { params: [id] }) {
         "Yine de gönder", "Vazgeç");
       if (!goOn) return;
     }
-    textarea.value = "";
+    textarea.value = ""; fit(); paintSend();
     try { upsert(await sendMessage(id, { body, kind })); }
-    catch (e) { textarea.value = body; toast(e.message?.includes("row-level") ? "Bu kişiye mesaj gönderilemiyor." : "Gönderilemedi, tekrar dener misiniz?"); }
+    catch (e) { textarea.value = body; fit(); paintSend(); toast(e.message?.includes("row-level") ? "Bu kişiye mesaj gönderilemiyor." : "Gönderilemedi, tekrar dener misiniz?"); }
   }
 
   let recorder = null;
@@ -208,7 +248,7 @@ export default async function render(root, { params: [id] }) {
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         recordBtn.classList.remove("listening");
-        recordBtn.replaceChildren(icon("file-audio"));
+        recordBtn.replaceChildren(icon("file-audio", 22));
         recorder = null;
         const blob = new Blob(chunks, { type: chunks[0]?.type || "audio/webm" });
         if (blob.size < 1500) return toast("Çok kısa oldu. Basıp konuşun, bitince tekrar dokunun.");
@@ -218,7 +258,7 @@ export default async function render(root, { params: [id] }) {
       recorder.start();
       setTimeout(() => { if (recorder && recorder.state === "recording") recorder.stop(); }, 3 * 60e3); // en çok 3 dakika
       recordBtn.classList.add("listening");
-      recordBtn.replaceChildren(icon("stop"));
+      recordBtn.replaceChildren(icon("stop", 22));
       toast("Kaydediyorum… Bitince tekrar dokunun.");
     } catch { toast("Mikrofon izni verilmedi."); }
   }
@@ -288,14 +328,20 @@ export default async function render(root, { params: [id] }) {
     messages.splice(0, messages.length, ...fresh.messages);
     fresh.orders.forEach((o) => orders.set(o.id, o));
     draw();
+    scroller.scrollTop = scroller.scrollHeight;
   }
 
   draw();
-  window.scrollTo(0, document.body.scrollHeight);
+  scroller.scrollTop = scroller.scrollHeight;
   markRead(id);
 
-  return subscribeConversation(id, {
+  const unsub = subscribeConversation(id, {
     onMessage: upsert,
     onOrder: (o) => { orders.set(o.id, o); draw(); },
   });
+  return () => {
+    vv?.removeEventListener("resize", fitView);
+    vv?.removeEventListener("scroll", fitView);
+    if (typeof unsub === "function") unsub();
+  };
 }
