@@ -77,9 +77,9 @@ export default async function render(root, { params: [id] }) {
   }
 
   const initial = name[0].toLocaleUpperCase("tr-TR");
-  root.append(h("div", { class: "tw-scope max-w-5xl mx-auto w-full pb-6" },
-    h("div", { class: "hidden md:block px-6 pt-6" }, breadcrumb(["Ana sayfa", "#/"], ["Mağazalar", "#/urunler"], [name])),
-    h("section", { class: "mt-2 md:mt-4 md:mx-6 rounded-2xl overflow-hidden border border-line bg-white" },
+  root.append(h("div", { class: "tw-scope max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[144px] md:pb-8" },
+    h("div", { class: "hidden md:block" }, breadcrumb(["Ana sayfa", "#/"], ["Mağazalar", "#/urunler"], [name])),
+    h("section", { class: "mt-2 md:mt-4 rounded-2xl overflow-hidden border border-line bg-white" },
       h("div", { class: "h-20 md:h-28 bg-gradient-to-br from-wine to-[#A34B67]" }),
       h("div", { class: "px-4 pb-4" },
         h("div", { class: "flex items-end justify-between gap-3 -mt-10" },
@@ -97,7 +97,7 @@ export default async function render(root, { params: [id] }) {
         h("div", { class: "mt-3 flex divide-x divide-line rounded-xl bg-surface border border-line" },
           stat(followersEl, "takipçi"), stat(h("span", {}, s.sold || 0), "satış"), stat(h("span", {}, s.active || 0), "ürün")),
         mine ? null : h("div", { class: "mt-2 flex justify-center" }, reportLink({ reportedId: id, label: "Mağazayı şikâyet et", next: `/magaza/${id}` })))),
-    h("div", { class: "px-4 md:px-6 mt-1" }, tabs, body)));
+    h("div", { class: "px-4 md:px-0 mt-1" }, tabs, body)));
   drawTabs();
   drawBody();
 }

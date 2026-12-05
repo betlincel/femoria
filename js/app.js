@@ -23,12 +23,12 @@ route(/^\/yakinimda$/, "urunler", async () => ({
 }));
 route(/^\/sat$/, "sat", () => import("./views/sat.js"), "medium");
 route(/^\/mesajlar$/, "mesajlar", () => import("./views/mesajlar.js"), "medium");
-route(/^\/favoriler$/, "favoriler", () => import("./views/favoriler.js"));
+route(/^\/favoriler$/, "favoriler", () => import("./views/favoriler.js"), "bleed");
 route(/^\/sepet$/, "sepet", () => import("./views/sepet.js"), "bleed");
 route(/^\/odeme$/, "odeme", () => import("./views/odeme.js"), "bleed");
 route(/^\/siparislerim$/, "siparislerim", () => import("./views/siparislerim.js"), "bleed");
 route(/^\/odeme-hesabi$/, "profil", () => import("./views/odeme-hesabi.js"), "narrow");
-route(/^\/magaza\/([\w-]+)$/, "magaza", () => import("./views/magaza.js"));
+route(/^\/magaza\/([\w-]+)$/, "magaza", () => import("./views/magaza.js"), "bleed");
 route(/^\/sohbet\/([\w-]+)$/, "mesajlar", () => import("./views/sohbet.js"), "medium");
 route(/^\/urun\/([\w-]+)$/, "urun", () => import("./views/urun.js"), "bleed");
 route(/^\/profil$/, "profil", () => import("./views/profil.js"));
