@@ -40,10 +40,10 @@ const squiggle = (n = markN++, cls = "") => h("span", { class: `block mt-0.5 ${M
 
 // Bölüm başlığı: serif başlık + elle çizilmiş çizgi + alt yazı + sağda "Hepsine bak" (ve oklar)
 function head({ title, sub, href, extra }) {
-  return h("div", { class: "flex items-end justify-between gap-3 mb-3 sm:mb-5" },
+  return h("div", { class: "flex items-start justify-between gap-3 mb-3 sm:mb-5" },
     h("div", { class: "min-w-0" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, title), squiggle(),
       sub ? h("p", { class: "hidden sm:block mt-1.5 text-base text-muted" }, sub) : null),
-    h("div", { class: "flex items-center gap-3 shrink-0" }, extra || null,
+    h("div", { class: "flex items-center gap-3 shrink-0 h-7 sm:h-auto" }, extra || null,
       href ? h("a", { href, class: "inline-flex items-center gap-0.5 text-sm sm:text-base font-semibold text-wine hover:underline whitespace-nowrap min-h-[44px] pl-2 -mr-1" }, "Hepsine bak", icon("chevron-right", 16)) : null));
 }
 
@@ -69,7 +69,7 @@ const trust = (ico, title, text) => h("div", { class: "flex items-start gap-3" }
 const SLIDES = [
   { photo: "assets/images/hero-atolye.jpg", alt: "Güneşli bir mutfak masasında ev yapımı reçel kavanozları ve el örgüsü şal",
     short: "Komşunun sofrasına el emeği", kicker: "Türkiye’nin kadın emeği mahalle pazarı", title: "Ev mutfağından ve atölyeden komşunun sofrasına",
-    text: "Reçeller, el açması mantılar, doğal sabunlar ve örgüler. Paran teslim onayına kadar güvende, teslimat kapında ya da mahallende.",
+    text: "Reçeller, el açması mantılar, doğal sabunlar ve örgüler. Paranız teslim onayına kadar güvende, teslimat kapınızda ya da mahallenizde.",
     cta: ["Alışverişe başla", "#/urunler"] },
   { scene: ["yemek", ["kurutmalik", "hediyelik", "bahce", "bakim"]], short: "Anne eli değmiş lezzetler", kicker: "Mutfaktan taze", title: "Anne eli değmiş gibi ev lezzetleri",
     text: "Katkısız reçeller, turşular, mantılar ve baklavalar. Mahalleden ya da özenli kargoyla kapında.", cta: ["Lezzetlere bak", "#/urunler?kategori=yemek"] },
@@ -141,7 +141,7 @@ export default async function render(root) {
   slots.circles.replaceChildren(skelCircles());
   slots.loved.replaceChildren(skelRow());
   // Telefonda önce kategori daireleri (Trendyol gibi), sonra afiş
-  const heroSec = h("section", { class: `${WRAP} pt-1 sm:pt-8 w-full` }, heroCarousel(stops));
+  const heroSec = h("section", { class: `${WRAP} -mt-2.5 sm:mt-0 pt-1 sm:pt-8 w-full` }, heroCarousel(stops));
   const circlesSec = h("section", { class: `${WRAP} pt-3 sm:pt-0 w-full`, "aria-label": "Ana kategoriler" }, slots.circles);
   const topSecs = matchMedia("(max-width: 639px)").matches ? [circlesSec, heroSec] : [heroSec, circlesSec];
 
@@ -164,13 +164,13 @@ export default async function render(root) {
     h("section", { class: WRAP + " w-full" },
       h("div", { class: "grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6" },
         h("div", { class: "group rounded-[22px_14px_20px_16px] p-5 sm:p-8 border border-line bg-[#FDF5E8] sm:-rotate-[0.4deg] flex flex-col justify-between gap-4 sm:gap-5" },
-          h("div", {}, h("p", { class: "text-sm font-semibold text-[#925812]" }, "Mutfaktan taze"), h("h3", { class: "mt-1.5 font-display text-xl sm:text-2xl font-semibold text-ink" }, "Komşunun sofrasına el emeği"),
-            h("p", { class: "mt-1.5 text-sm sm:text-base text-[#524336] leading-relaxed" }, "Reçeller, el açması mantılar, turşular, baklavalar. Mahalleden elden ya da özenle paketlenip kargoyla.")),
+          h("div", {}, h("p", { class: "text-sm font-semibold text-[#925812]" }, "Mutfaktan taze"), h("h3", { class: "mt-1.5 font-display text-xl sm:text-2xl font-semibold text-ink" }, "Kışlığınızı komşunuzdan alın"),
+            h("p", { class: "mt-1.5 text-sm sm:text-base text-[#524336] leading-relaxed" }, "Reçel, turşu, salça, el açması mantı. Annelerin tarifi, komşunun elinden. Mahalleden elden ya da özenle paketlenip kargoyla.")),
           h("div", {}, h("a", { href: "#/urunler?kategori=yemek", class: "inline-flex items-center gap-2 px-6 min-h-[48px] rounded-full bg-white text-ink border border-[#E5D5BC] font-semibold text-base hover:bg-surface transition-colors" }, h("span", {}, "Sofraya bak"), icon("arrow-right", 16)))),
         h("div", { class: "group rounded-[14px_22px_16px_20px] p-5 sm:p-8 border border-line bg-[#F9EEF2] sm:rotate-[0.3deg] flex flex-col justify-between gap-4 sm:gap-5" },
-          h("div", {}, h("p", { class: "text-sm font-semibold text-wine" }, "Ayşe Abla yanında"), h("h3", { class: "mt-1.5 font-display text-xl sm:text-2xl font-semibold text-ink" }, "Evde yaptığın şey, başkasının sofrasında"),
+          h("div", {}, h("p", { class: "text-sm font-semibold text-wine" }, "Ayşe Abla yanında"), h("h3", { class: "mt-1.5 font-display text-xl sm:text-2xl font-semibold text-ink" }, "Evde yaptığınız şey, başkasının sofrasında"),
             h("p", { class: "mt-1.5 text-sm sm:text-base text-[#4D363E] leading-relaxed" }, `İlan açmak ücretsiz. Sadece kartlı satışta %${PCT} güvenli ödeme payı kesilir; elden nakit satışta hiçbir şey kesilmez.`)),
-          h("div", {}, h("a", { href: "#/sat", "data-highlight": "bir-sey-sat", class: "inline-flex items-center gap-2 px-6 min-h-[48px] rounded-full bg-wine text-white font-semibold text-base hover:bg-wine-hover transition-colors" }, h("span", {}, "İlk ilanını aç"), icon("arrow-right", 16)))))),
+          h("div", {}, h("a", { href: "#/sat", "data-highlight": "bir-sey-sat", class: "inline-flex items-center gap-2 px-6 min-h-[48px] rounded-full bg-wine text-white font-semibold text-base hover:bg-wine-hover transition-colors" }, h("span", {}, "İlk ilanımı açayım"), icon("arrow-right", 16)))))),
 
     // 6. Sana özel / gezdiklerin / takip ettiklerin
     h("section", { class: WRAP + " w-full" }, slots.personal),
@@ -181,9 +181,9 @@ export default async function render(root) {
     // 7. Güven şeridi
     h("section", { class: "hidden sm:block border-y border-line py-9" },
       h("div", { class: WRAP }, h("div", { class: "grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-5" },
-        trust("shield-check", "Para emanette", "Sen “teslim aldım” diyene kadar ödeme güvende bekler."),
-        trust("truck", "Elden ya da kargoyla", "Komşundan elden al, istersen Türkiye’nin her yerine kargola."),
-        trust("repeat", "Kolay iptal, kolay iade", "Kargodan önce tek dokunuşla iptal; sorun olursa ödeme dondurulur."),
+        trust("shield-check", "Para emanette", "Siz “teslim aldım” diyene kadar ödeme güvende bekler."),
+        trust("truck", "Elden ya da kargoyla", "Komşunuzdan elden alın, isterseniz Türkiye’nin her yerine kargolayın."),
+        trust("repeat", "Kolay iptal, kolay iade", "Kargodan önce tek dokunuşla iptal; sorun çıkarsa ödeme dondurulur."),
         trust("message", "Ayşe Abla yanında", "İlan açarken, fotoğraf çekerken sesle yardım eder.")))),
 
     // 8. Tarzını bul
@@ -193,11 +193,11 @@ export default async function render(root) {
     h("section", { class: WRAP + " w-full", id: "nasil" },
       h("div", { class: "text-center max-w-2xl mx-auto mb-5 sm:mb-9" },
         h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Satmak üç adım"), h("div", { class: "flex justify-center" }, squiggle(1)),
-        h("p", { class: "mt-1 sm:mt-2 text-sm sm:text-base text-muted" }, "Uzun form yok. Fotoğrafını çek, ürününü anlat, yayına al.")),
+        h("p", { class: "mt-1 sm:mt-2 text-sm sm:text-base text-muted" }, "Uzun form yok. Fotoğrafı çekin, ürünü anlatın, yayına alın.")),
       h("div", { class: "grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-6" }, [
-        ["camera", "1", "Fotoğraf", "Ürününü çek ya da galeriden seç. Arka plan dağınıksa yapay zekayla değiştirebilirsin."],
-        ["mic", "2", "Ses", "Ne yaptığını sesinle anlat. Başlık, açıklama ve kategori kendiliğinden dolsun."],
-        ["sparkles", "3", "Yayınla", "Fiyatı ve teslimat şeklini onayla; ilanın mahallende ve Türkiye’de görünsün."],
+        ["camera", "1", "Fotoğraf", "Ürünü çekin ya da galeriden seçin. Arka plan dağınıksa yapay zekâyla değiştirebilirsiniz."],
+        ["mic", "2", "Ses", "Ne yaptığınızı sesinizle anlatın. Başlık, açıklama ve kategori kendiliğinden dolsun."],
+        ["sparkles", "3", "Yayınla", "Fiyatı ve teslimat şeklini onaylayın; ilanınız mahallenizde ve Türkiye’de görünsün."],
       ].map(([ico, n, t, d], i) => h("div", { class: `p-4 sm:p-6 rounded-[14px_20px_16px_18px] bg-white border border-line flex sm:block items-start gap-3.5 ${["md:-rotate-[0.5deg]", "md:rotate-[0.4deg] md:mt-2", "md:-rotate-[0.3deg]"][i]}` },
         h("div", { class: "flex items-center gap-3 sm:mb-3 shrink-0" },
           h("span", { class: "w-10 h-10 rounded-full bg-wine-soft text-wine flex items-center justify-center font-display text-lg font-semibold italic tabular-nums" }, n),
@@ -211,14 +211,14 @@ export default async function render(root) {
     h("section", { class: `${WRAP} w-full space-y-6` },
       h("div", { class: "rounded-[22px_16px_20px_18px] bg-wine text-white p-6 sm:p-11 flex flex-col md:flex-row items-start md:items-center justify-between gap-6" },
         h("div", { class: "max-w-xl" },
-          h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-white" }, "Mutfaktaki lezzet, tezgâhtaki el işi: komşuların bekliyor."),
-          h("p", { class: "mt-2 text-sm sm:text-base text-white/90 leading-relaxed" }, "Mağazan iki dakikada açılır. İlk ilanı Ayşe Abla’yla birlikte hazırlarsın.")),
-        h("a", { href: "#/sat", class: "px-8 min-h-[52px] rounded-full bg-white text-wine text-base font-semibold hover:bg-wine-soft transition-colors whitespace-nowrap shrink-0 inline-flex items-center" }, "Satmaya başla")),
+          h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-white" }, "Elinizden çıkan güzellik, komşunuzun sofrasında."),
+          h("p", { class: "mt-2 text-sm sm:text-base text-white/90 leading-relaxed" }, "Mağazanız iki dakikada açılır. İlk ilanı Ayşe Abla’yla birlikte hazırlarsınız.")),
+        h("a", { href: "#/sat", class: "px-8 min-h-[52px] rounded-full bg-white text-wine text-base font-semibold hover:bg-wine-soft transition-colors whitespace-nowrap shrink-0 inline-flex items-center" }, "Tezgâhımı açayım")),
       h("div", { class: "rounded-2xl border border-line bg-surface p-4 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4" },
         h("div", { class: "flex items-start gap-4" },
           h("span", { class: "w-12 h-12 rounded-2xl bg-wine-soft text-wine flex items-center justify-center shrink-0" }, icon("book", 24)),
-          h("div", {}, h("h3", { class: "font-display text-xl font-semibold text-ink" }, "Femoria’yı nasıl kullanırım?"),
-            h("p", { class: "mt-1 text-base text-muted" }, "Sesli anlatımlı adım adım rehber, komisyon tablosu ve merak edilenler."))),
+          h("div", {}, h("h3", { class: "font-display text-xl font-semibold text-ink" }, "Femoria nasıl kullanılır?"),
+            h("p", { class: "mt-1 text-base text-muted" }, "Sesli anlatımlı adım adım rehber, komisyon tablosu ve sık sorulanlar."))),
         h("a", { href: "#/rehber", "data-highlight": "rehber", class: "px-6 min-h-[48px] rounded-full border border-wine text-wine text-base font-semibold hover:bg-wine-soft transition-colors whitespace-nowrap shrink-0 inline-flex items-center" }, "Rehberi aç"))),
   ));
 
@@ -237,7 +237,7 @@ export default async function render(root) {
     const cards = groups.slice(0, 8);
     slots.style.replaceChildren(
       h("div", { class: "mb-4 sm:mb-6" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Tezgâhları gez"), squiggle(2),
-        h("p", { class: "mt-1.5 text-sm sm:text-base text-muted" }, "Reçelden örgüye, sabundan saksıya. Aradığın bir dokunuş ötede.")),
+        h("p", { class: "mt-1.5 text-sm sm:text-base text-muted" }, "Reçelden örgüye, sabundan saksıya. Aradığınız bir dokunuş ötede.")),
       h("div", { class: "grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4" }, cards.map((g, gi) => h("a", {
         href: `#/urunler?kategori=${g.slug}`,
         class: `group text-left p-3.5 sm:p-5 bg-white border border-line hover:border-wine/40 transition-colors flex flex-col sm:flex-row items-start gap-2.5 sm:gap-4 ${["rounded-[14px_18px_14px_16px]", "rounded-[18px_14px_16px_14px]", "rounded-[14px_16px_18px_14px]"][gi % 3]}`,
@@ -286,7 +286,7 @@ export default async function render(root) {
     addRow(slots.near, rows, { title: "Yakınımdaki ürünler", sub: `${[nearDistrict, nearCity].filter(Boolean).join(", ")} çevresindeki el emekleri`, href: `#/urunler?${qs}` });
   });
   if (!latest.length) {
-    slots.loved.replaceChildren(h("div", { class: "rounded-2xl border border-line bg-white p-6" }, emptyState("bag", "Tezgâh henüz boş", "İlk ürünü sen koy, komşular görsün.", h("a", { class: "btn btn-primary", href: "#/sat" }, "İlk ürünümü koyayım"))));
+    slots.loved.replaceChildren(h("div", { class: "rounded-2xl border border-line bg-white p-6" }, emptyState("bag", "Tezgâh henüz boş", "İlk ürünü siz koyun, komşular görsün.", h("a", { class: "btn btn-primary", href: "#/sat" }, "İlk ürünümü koyayım"))));
   } else if (topRows.length >= 3) {
     addRow(slots.loved, topRows, { title: "Mahallenin gözdeleri", sub: "Komşuların tekrar tekrar sipariş verdiği el emekleri", href: "#/urunler?sirala=favori" });
     addRow(slots.fresh, latest, { title: "Tezgâha yeni konanlar", sub: "Bu hafta mutfaktan, atölyeden yeni çıkanlar", href: "#/urunler?sirala=yeni" });
@@ -297,20 +297,20 @@ export default async function render(root) {
   // ---------- Sana özel: gezdiklerin + beğendiklerine göre öneriler ----------
   const recentList = await recentProducts(recentIds()).catch(() => []);
   learn(recentList);
-  if (recentList.length) addGrid(slots.recent, recentList, { title: "Daha önce baktıkların" });
+  if (recentList.length) addGrid(slots.recent, recentList, { title: "Daha önce baktıklarınız" });
   const favs = state.user ? await listFavoriteProducts().catch(() => []) : [];
   const forYou = await recommendedProducts({ categories: [...recentList, ...favs].map((p) => p.category), exclude: recentList.map((p) => p.id), limit: 16 }).catch(() => []);
   learn(forYou);
-  if (forYou.length) addGrid(slots.personal, forYou, { title: "Senin için ayırdıklarımız", sub: "Beğendiklerine ve baktıklarına yakın el emekleri", href: "#/urunler?sirala=onerilen" });
+  if (forYou.length) addGrid(slots.personal, forYou, { title: "Sizin için ayırdıklarımız", sub: "Beğendiklerinize ve baktıklarınıza yakın el emekleri", href: "#/urunler?sirala=onerilen" });
 
   const followed = await followedProducts().catch(() => []);
-  if (followed.length) addGrid(slots.followed, followed, { title: "Takip ettiğin tezgâhlardan" });
+  if (followed.length) addGrid(slots.followed, followed, { title: "Takip ettiğiniz tezgâhlardan" });
 
   // Cinsiyet seçmemiş (eski) hesaplara bir kerelik hatırlatma
   if (state.user && state.profile && !state.profile.gender) {
     slots.extras.replaceChildren(h("div", { class: WRAP + " w-full" }, h("a", { href: "#/ayarlar?hitap=1", class: "flex items-center gap-4 rounded-2xl border border-line bg-surface p-5 hover:border-wine transition-colors" },
       h("span", { class: "w-12 h-12 rounded-2xl bg-wine-soft text-wine flex items-center justify-center shrink-0" }, icon("user", 24)),
-      h("div", { class: "flex-1" }, h("h3", { class: "font-display text-lg font-semibold text-ink" }, "Sana nasıl hitap edelim?"),
+      h("div", { class: "flex-1" }, h("h3", { class: "font-display text-lg font-semibold text-ink" }, "Size nasıl hitap edelim?"),
         h("p", { class: "text-sm text-muted" }, "Cinsiyetinizi seçerseniz size “Hanım” ya da “Bey” diye hitap ederiz. Başkalarına gösterilmez.")),
       icon("chevron-right", 20))));
   }
