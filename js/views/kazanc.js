@@ -39,15 +39,15 @@ export default async function render(root) {
 
   root.append(h("div", { class: "tw-scope flex flex-col gap-4 pb-6" },
     h("div", { class: "grid grid-cols-2 gap-3" },
-      card(net(d.pending), "Emanette bekleyen", `${d.pending_n} sipariş · alıcı onaylayınca geçer`),
-      card(net(d.released), "Hesabınıza aktarılan", `${d.released_n} sipariş`, "ok"),
+      card(net(d.pending), "Emanette bekleyen", `${d.pending_n ?? 0} sipariş · alıcı onaylayınca geçer`),
+      card(net(d.released), "Hesabınıza aktarılan", `${d.released_n ?? 0} sipariş`, "ok"),
       ...extra),
     h("p", { class: "text-sm text-muted leading-relaxed m-0 px-1" }, `Tutarlar, Femoria'nın online satıştan aldığı %${pct} pay düşüldükten sonraki tahmini net tutardır. Kesin tutar ödeme sağlayıcısının kaydındadır. Para, alıcı teslimi onayladığında ya da onay süresi dolduğunda aktarılır.`),
     d.disputes ? h("p", { class: "notice m-0" }, icon("alert", 20), `${d.disputes} siparişte açık sorun bildirimi var; çözülene kadar ödeme aktarılmaz.`) : null,
     state.profile && !state.profile.payout_ready
       ? h("a", { class: "flex items-center gap-3 rounded-2xl border border-wine bg-wine-soft p-4 min-h-[64px]", href: "#/odeme-hesabi" },
           h("span", { class: "text-wine shrink-0" }, icon("wallet", 24)),
-          h("span", { class: "flex-1 min-w-0" }, h("strong", { class: "block text-ink" }, "Online ödeme almak için ödeme hesabını aç"), h("span", { class: "text-sm text-muted" }, "IBAN bilgini bir kez gir; kartla yapılan satışlar hesabına geçsin.")),
+          h("span", { class: "flex-1 min-w-0" }, h("strong", { class: "block text-ink" }, "Kartla ödeme almak için hesabınızı tanımlayın"), h("span", { class: "text-sm text-muted" }, "IBAN’ınızı bir kez girin; kartla yapılan satışlar hesabınıza geçsin.")),
           h("span", { class: "text-wine shrink-0" }, icon("chevron-right", 20)))
       : null,
     h("section", { class: "flex flex-col gap-3" },
