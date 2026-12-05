@@ -4,7 +4,7 @@ import { categoryBadge } from "../category-art.js";
 import { state } from "../store.js";
 import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
 import { reportLink } from "../report.js";
-import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart } from "../components.js";
+import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart, softImage, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
 import { inCart } from "../cart.js";
 import { rememberProduct } from "../recent.js";
 import { hasAiNote } from "../ai-images.js";
@@ -14,16 +14,19 @@ import { starsText } from "./magaza.js";
 import { sellerStats, productReviews, setFollow } from "../api.js";
 import { COMMISSION_RATE } from "../config.js";
 
-const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine transition-colors [&_.icon]:w-5 [&_.icon]:h-5";
+const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine active:scale-90 transition-all [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_.icon]:w-5 [&_.icon]:h-5";
 const SECTION = "group border-t border-line first:border-t-0";
 const SUMMARY = "flex items-center justify-between gap-3 min-h-[52px] px-4 md:px-5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-base font-semibold text-ink";
 
 export default async function render(root, { params: [id] }) {
   root.append(loading());
-  const p = await getProduct(id).catch(() => null);
+  let failed = false;
+  const p = await getProduct(id).catch((e) => { console.error("[Ürün]", e); failed = !!(e && !/not found|no rows|PGRST116/i.test(`${e.code || ""} ${e.message || ""}`)); return null; });
   root.replaceChildren();
   if (!p) {
-    root.append(h("div", { class: "tw-scope max-w-3xl mx-auto px-4 py-10" }, emptyState("bag", "Bu ürün bulunamadı", "Satılmış ya da kaldırılmış olabilir.", h("a", { class: "btn btn-primary", href: "#/urunler" }, "Ürünlere bak"))));
+    root.append(h("div", { class: "tw-scope max-w-3xl mx-auto px-4 py-10" }, failed
+      ? emptyBlock("alert", "Ürün açılamadı", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: PILL_PRIMARY, onclick: () => { root.replaceChildren(); render(root, { params: [id] }); } }, "Yeniden dene"))
+      : emptyBlock("bag", "Bu ürünü bulamadık", "Satılmış ya da satıcısı kaldırmış olabilir.", h("a", { class: PILL_PRIMARY, href: "#/urunler" }, "Ürünlere göz atın"))));
     return;
   }
 
@@ -45,7 +48,7 @@ export default async function render(root, { params: [id] }) {
     ? photos.map((u, i) => h("button", {
       type: "button", class: "w-full h-full shrink-0 snap-center bg-surface cursor-zoom-in", "aria-label": `Fotoğrafı büyüt (${i + 1}/${photos.length})`,
       onclick: () => openLightbox(photos, i, p.title, (n) => { cur = n; rail.scrollLeft = n * rail.clientWidth; paintGallery(); }),
-    }, h("img", { src: u, alt: i === 0 ? p.title : "", class: `w-full h-full object-cover ${sold ? "opacity-70" : ""}`, loading: i === 0 ? "eager" : "lazy" })))
+    }, softImage(h("img", { src: u, alt: i === 0 ? p.title : "", class: `w-full h-full object-cover ${sold ? "opacity-70" : ""}`, loading: i === 0 ? "eager" : "lazy", decoding: "async" }))))
     : [h("div", { class: "w-full h-full shrink-0 snap-center flex items-center justify-center bg-surface" }, categoryBadge(p.category, { size: 190 }))];
   const rail = h("div", { class: "flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar overscroll-x-contain" }, ...slides);
   const counter = photos.length > 1 ? h("span", { class: "absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-ink/75 text-white text-xs font-semibold tabular-nums pointer-events-none" }, `1/${photos.length}`) : null;
@@ -53,7 +56,7 @@ export default async function render(root, { params: [id] }) {
   const thumbs = photos.length > 1 ? photos.map((u, i) => h("button", {
     type: "button", "aria-label": `Fotoğraf ${i + 1}`, onclick: () => goTo(i),
     class: "w-20 h-20 rounded-xl overflow-hidden border-2 bg-surface transition-all shrink-0",
-  }, h("img", { src: u, alt: "", class: "w-full h-full object-cover" }))) : [];
+  }, softImage(h("img", { src: u, alt: "", class: "w-full h-full object-cover" })))) : [];
   function paintGallery() {
     if (counter) counter.textContent = `${cur + 1}/${photos.length}`;
     dots.forEach((d, i) => { d.classList.toggle("bg-wine", i === cur); d.classList.toggle("w-4", i === cur); d.classList.toggle("bg-[#D9CDD2]", i !== cur); d.classList.toggle("w-1.5", i !== cur); });
@@ -80,7 +83,9 @@ export default async function render(root, { params: [id] }) {
   // ----- Fiyat, başlık, kısa bilgiler -----
   const header = h("div", { class: "px-4 md:px-0 space-y-2.5" },
     h("div", { class: "flex items-end justify-between gap-3" },
-      h("span", { class: "text-[1.75rem] leading-none sm:text-4xl font-bold text-wine tabular-nums" }, formatPrice(p.price)),
+      Number(p.price) > 0
+        ? h("span", { class: "text-[1.75rem] leading-none sm:text-4xl font-bold text-wine tabular-nums" }, formatPrice(p.price))
+        : h("span", { class: "text-lg font-semibold text-muted" }, "Fiyat için satıcıya yazın"),
       p.status === "satista" && p.stock != null ? h("span", { class: `text-sm font-semibold pb-0.5 ${p.stock <= 3 ? "text-[#9A5B00]" : "text-muted"}` },
         p.stock === 1 ? "Son 1 adet" : p.stock <= 3 ? `Son ${p.stock} adet` : `Stokta ${p.stock} adet`) : null,
       sold ? h("span", { class: "text-sm font-semibold text-[#9A2E2E] pb-0.5" }, "Satıldı") : null),
@@ -94,9 +99,9 @@ export default async function render(root, { params: [id] }) {
 
   const online = !!seller.payout_ready;
   const trust = h("section", { class: "mx-4 md:mx-0 rounded-2xl bg-wine-soft border border-[#EBD3DB] p-4 space-y-3", "aria-label": "Güvenli alışveriş" },
-    trustRow("lock", online ? "Kartla güvenli ödeme" : "Ödemeyi teslimde yapın", online ? "Para, ürünü teslim aldığınızı onaylayınca satıcıya geçer." : "Bu satıcı online ödeme almıyor; sepetten sipariş kartı gönderip teslimde ödersiniz."),
-    trustRow("shield-check", "Sorun olursa yanınızdayız", "Ürün anlatıldığı gibi değilse Femoria ekibine başvurabilirsiniz."),
-    trustRow("user", "Bilgileriniz güvende", "Ev adresi ve banka bilgisi paylaşmayın."));
+    trustRow("lock", online ? "Kartla güvenli ödeme" : "Ödemeyi teslimde yapın", online ? "Paranız, ürünü teslim aldığınızı onaylayana kadar bekletilir." : "Bu satıcı kartla ödeme almıyor; sepetten sipariş isteği gönderir, ödemeyi teslimde yaparsınız."),
+    trustRow("shield-check", "Sorun olursa yanınızdayız", "Ürün anlatıldığı gibi çıkmazsa Femoria ekibine yazabilirsiniz."),
+    trustRow("user", "Bilgileriniz güvende", "Ev adresinizi ve banka bilgilerinizi sohbette paylaşmayın."));
 
   const sections = h("div", { class: "mx-4 md:mx-0 rounded-2xl border border-line bg-white overflow-hidden" },
     p.description ? h("details", { class: SECTION, open: true },
@@ -180,7 +185,7 @@ async function shareProduct(p) {
     await navigator.clipboard.writeText(url);
     toast("Bağlantı kopyalandı.");
     track("product_shared", { how: "copy" });
-  } catch (e) { if (e?.name !== "AbortError") toast("Paylaşılamadı; adres çubuğundaki bağlantıyı kopyalayabilirsiniz."); }
+  } catch (e) { if (e?.name !== "AbortError") toast("Paylaşılamadı. Adres çubuğundaki bağlantıyı kopyalayabilirsiniz."); }
 }
 
 const OUTLINE = "inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full border text-sm font-semibold transition-colors";
@@ -192,13 +197,13 @@ async function writeSeller(p) {
     track("chat_started", { product_id: p.id });
     navigate(`/sohbet/${convId}`);
   } catch (e) {
-    toast(e.message || "Şu an mesaj gönderilemiyor.");
+    toast(e.message || "Mesaj şu an açılamadı. Birazdan yeniden deneyin.");
   }
 }
 
 // Sayfa içi eylemler: telefonda yalnız "Teklif ver" (sepet ve yazma alttaki çubukta), geniş ekranda hepsi
 function buyerActions(p) {
-  if (p.status !== "satista") return h("p", { class: "rounded-xl bg-surface border border-line px-4 py-3 text-sm text-muted flex items-center gap-2" }, icon("alert", 18), "Bu ürün satıldı.");
+  if (p.status !== "satista") return h("p", { class: "rounded-xl bg-surface border border-line px-4 py-3 text-sm text-muted flex items-center gap-2" }, icon("alert", 18), "Bu ürün satıldı. Satıcının diğer ürünlerine mağazasından bakabilirsiniz.");
   return h("div", { class: "space-y-3" },
     h("div", { class: "hidden md:block" }, cartButton(p)),
     h("div", { class: "grid grid-cols-1 md:grid-cols-2 gap-2.5" },
@@ -214,17 +219,17 @@ function buyBar(p, sold) {
     h("div", { class: "text-base font-bold text-wine tabular-nums leading-tight" }, formatPrice(p.price)),
     h("div", { class: "text-[11px] text-muted leading-tight" }, DELIVERY_LABEL[p.delivery]));
   if (sold) return h("div", { class: BAR }, price, h("span", { class: "ml-auto text-sm font-semibold text-[#9A2E2E]" }, "Bu ürün satıldı"));
-  const add = h("button", { type: "button", class: "flex-1 min-w-0 min-h-[48px] px-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors", "data-highlight": "sepete-ekle-bar" });
+  const add = h("button", { type: "button", class: "flex-1 min-w-0 min-h-[48px] px-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.97]", "data-highlight": "sepete-ekle-bar" });
   const paint = () => {
     const it = inCart(p.id);
     add.replaceChildren(icon("cart", 18), h("span", { class: "truncate" }, it ? "Sepete git" : "Sepete ekle"));
-    add.className = `flex-1 min-w-0 min-h-[48px] px-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${it ? "bg-white text-wine border border-wine" : "bg-wine text-white hover:bg-wine-hover"}`;
+    add.className = `flex-1 min-w-0 min-h-[48px] px-3 rounded-full text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.97] ${it ? "bg-white text-wine border border-wine" : "bg-wine text-white hover:bg-wine-hover"}`;
   };
   add.onclick = () => { if (inCart(p.id)) { location.hash = "#/sepet"; return; } if (addProductToCart(p)) paint(); };
   const onCart = () => add.isConnected ? paint() : window.removeEventListener("femoria:cart", onCart);
   window.addEventListener("femoria:cart", onCart);
   paint();
-  const write = h("button", { type: "button", "aria-label": "Satıcıya yaz", class: "shrink-0 min-w-[48px] min-h-[48px] px-3 min-[400px]:px-4 rounded-full border border-wine text-wine text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-wine-soft transition-colors", onclick: () => writeSeller(p) },
+  const write = h("button", { type: "button", "aria-label": "Satıcıya yaz", class: "shrink-0 min-w-[48px] min-h-[48px] px-3 min-[400px]:px-4 rounded-full border border-wine text-wine text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-wine-soft transition-all active:scale-[0.97]", onclick: () => writeSeller(p) },
     icon("message", 18), h("span", { class: "hidden min-[400px]:inline" }, "Satıcıya yaz"));
   return h("div", { class: BAR }, price, h("div", { class: "flex flex-1 min-w-0 items-center gap-2" }, write, add));
 }
@@ -242,7 +247,7 @@ function sellerCard(p, seller) {
   const months = seller.created_at ? monthsSince(seller.created_at) : 0;
   const verified = seller.email_verified || seller.phone_verified;
   const mine = state.user?.id === p.seller_id;
-  const stats = h("div", { class: "text-[13px] text-muted" });
+  const stats = h("div", { class: "text-[13px] text-muted flex flex-wrap items-center gap-x-2.5 gap-y-0.5" });
   let following = false, followers = 0;
   const follow = h("button", { type: "button", class: "inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors", hidden: mine });
   const paintFollow = () => {
@@ -257,17 +262,18 @@ function sellerCard(p, seller) {
     try {
       await setFollow(p.seller_id, !following);
       following = !following; followers += following ? 1 : -1;
-      toast(following ? "Takip ediliyor." : "Takip bırakıldı.");
+      toast(following ? "Satıcıyı takip ediyorsunuz." : "Takipten çıktınız.");
       paintFollow(); drawStats(lastStats);
-    } catch (e) { toast(e.message || "Yapılamadı."); }
+    } catch (e) { toast(e.message || "Şu an yapılamadı. Birazdan yeniden deneyin."); }
     follow.disabled = false;
   };
   let lastStats = null;
   const drawStats = (s) => {
     const st = s || {};
+    const part = (t) => h("span", { class: "whitespace-nowrap" }, t);
     stats.replaceChildren(...(st.rating
-      ? [starsText(st.rating), ` ${String(st.rating).replace(".", ",")} · ${st.review_count} yorum · ${followers} takipçi`]
-      : [`${st.sold || 0} satış · ${followers} takipçi`]));
+      ? [h("span", { class: "whitespace-nowrap" }, starsText(st.rating), ` ${String(st.rating).replace(".", ",")}`), part(`${st.review_count} yorum`), part(`${followers} takipçi`)]
+      : [part(`${st.sold || 0} satış`), part(`${followers} takipçi`)]));
   };
   sellerStats(p.seller_id).then((s) => { lastStats = s || {}; following = !!lastStats.following; followers = Number(lastStats.followers) || 0; paintFollow(); drawStats(lastStats); }).catch(() => stats.remove());
 
@@ -335,10 +341,12 @@ function ownerActions(p) {
     h("div", { class: "flex flex-wrap gap-2.5" },
       h("a", { class: `${btn} bg-wine text-white hover:bg-wine-hover`, href: `#/sat?duzenle=${p.id}`, "data-highlight": "urunu-duzenle" }, icon("pencil", 16), "Ürünü düzenle"),
       p.status === "satista" ? h("button", { type: "button", class: `${btn} border border-wine bg-white text-wine hover:bg-wine-soft`, onclick: async () => {
-        await setProductStatus(p.id, "satildi"); toast("Satıldı olarak işaretlendi. Hayırlı olsun!"); navigate("/profil");
+        try { await setProductStatus(p.id, "satildi"); } catch (e) { toast(e.message || "Güncellenemedi. Yeniden deneyin."); return; }
+        toast("Satıldı olarak işaretlendi. Hayırlı olsun."); navigate("/profil");
       } }, icon("check", 16), "Satıldı olarak işaretle") : null,
       p.status === "satildi" ? h("button", { type: "button", class: `${btn} border border-line bg-white text-ink hover:bg-surface`, onclick: async () => {
-        await setProductStatus(p.id, "satista"); toast("Yeniden satışta."); navigate(`/urun/${p.id}`, { replace: true });
+        try { await setProductStatus(p.id, "satista"); } catch (e) { toast(e.message || "Güncellenemedi. Yeniden deneyin."); return; }
+        toast("Ürün yeniden satışta."); navigate(`/urun/${p.id}`, { replace: true });
       } }, "Yeniden satışa çıkar") : null,
       h("button", { type: "button", class: `${btn} border border-line bg-white text-[#9A2E2E] hover:bg-[#FDF0F0]`, onclick: async () => {
         if (!(await ask("Ürünü vitrinden kaldıralım mı?",

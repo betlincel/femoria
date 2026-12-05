@@ -5,12 +5,12 @@ import { h, loading, emptyState, toast, icon, withIcon, formatPrice, safePayment
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
 import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCheckout, track } from "../api.js";
-import { breadcrumb } from "../components.js";
+import { breadcrumb, emptyBlock } from "../components.js";
 import { cartItems } from "../cart.js";
 import { requireAuth } from "../router.js";
 import { loadProvinces } from "../tr-locations.js";
 
-const FIELD = "w-full min-h-[52px] px-4 rounded-xl border border-line bg-white text-base text-ink focus:outline-none focus:border-wine disabled:opacity-60";
+const FIELD = "w-full min-h-[52px] px-4 rounded-xl border border-line bg-white text-base text-ink focus:outline-none focus:border-wine focus-visible:ring-2 focus-visible:ring-wine/25 disabled:opacity-60";
 
 export default async function render(root) {
   if (!requireAuth("/odeme")) return;
@@ -38,7 +38,7 @@ export default async function render(root) {
     [info, offers] = await Promise.all([sellerInfo([...new Set(fresh.map((p) => p.seller_id))]), acceptedOffers(ids)]);
   } catch (e) {
     console.error("[Ödeme]", e);
-    body.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("alert", "Bilgiler alınamadı", "İnternet bağlantınızı kontrol edip sayfayı yenileyin.")));
+    body.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyBlock("alert", "Bilgiler alınamadı", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: "inline-flex items-center justify-center px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: () => location.reload() }, "Yeniden dene"))));
     return;
   }
   const lines = cart.map((it) => {
@@ -51,8 +51,8 @@ export default async function render(root) {
   }).filter(Boolean);
 
   if (!lines.length) {
-    body.replaceChildren(h("div", { class: "max-w-2xl mx-auto rounded-2xl bg-surface border border-line p-6 sm:p-10" }, emptyState("cart", "Online ödenecek ürün yok",
-      "Sepetinizdeki ürünlerin satıcıları henüz online ödeme almıyor ya da ürünler satışta değil.",
+    body.replaceChildren(h("div", { class: "max-w-2xl mx-auto rounded-2xl bg-surface border border-line p-6 sm:p-10" }, emptyBlock("cart", "Kartla ödenecek ürün yok",
+      "Sepetinizdeki ürünlerin satıcıları kartla ödeme almıyor ya da ürünler artık satışta değil.",
       h("a", { class: "inline-flex items-center justify-center px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", href: "#/sepet" }, "Sepete dön"))));
     stepper.style.display = "none";
     return;
@@ -86,20 +86,20 @@ export default async function render(root) {
 
   let legalOk = false;
   const err = h("p", { class: "text-sm font-medium text-[#9A2E2E] bg-[#FDF0F0] p-3 rounded-xl m-0", hidden: true, role: "alert" });
-  const payBtn = h("button", { type: "submit", form: "odeme-form", class: "w-full min-h-[54px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover transition-colors hidden lg:inline-flex items-center justify-center gap-2 disabled:opacity-60" }, ...withIcon("lock", `iyzico ile güvenli öde · ${formatPrice(total)}`));
+  const payBtn = h("button", { type: "submit", form: "odeme-form", class: "w-full min-h-[54px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover active:scale-[0.98] transition-all hidden lg:inline-flex items-center justify-center gap-2 disabled:opacity-60" }, ...withIcon("lock", `iyzico ile güvenli öde · ${formatPrice(total)}`));
 
-  const barBtn = h("button", { type: "submit", form: "odeme-form", class: "w-full min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60" }, ...withIcon("lock", "Güvenli öde"));
+  const barBtn = h("button", { type: "submit", form: "odeme-form", class: "w-full min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60" }, ...withIcon("lock", "Güvenli öde"));
   let submitting = false;
   const form = h("form", { id: "odeme-form", class: "lg:col-span-7 rounded-2xl border border-line bg-white p-4 sm:p-6 space-y-4", novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     if (submitting) return; // çift dokunuş / çift Enter ile ikinci ödeme oturumu açılmasın
     err.hidden = true;
     const phoneOk = /^(\+?90|0)?5\d{9}$/.test(f.phone.replace(/\D/g, "").replace(/^0090/, "90"));
-    const problem = f.name.trim().length < 2 || f.surname.trim().length < 2 ? "Ad ve soyadınızı yazın."
+    const problem = f.name.trim().length < 2 || f.surname.trim().length < 2 ? "Lütfen adınızı ve soyadınızı yazın."
       : !phoneOk ? "Cep telefonunuzu 05xx xxx xx xx biçiminde yazın."
-      : !f.city || !f.district ? "İl ve ilçe seçin."
-      : f.line.trim().length < 10 ? "Açık adresinizi yazın (mahalle, sokak, kapı no)." : null;
-    const problem2 = problem || (!legalOk ? "Devam etmek için sözleşme ve iade koşullarını kabul edin." : null);
+      : !f.city || !f.district ? "Lütfen il ve ilçenizi seçin."
+      : f.line.trim().length < 10 ? "Açık adresinizi yazın: mahalle, sokak ve kapı numarası." : null;
+    const problem2 = problem || (!legalOk ? "Devam etmek için sözleşmeyi ve iade koşullarını onaylamanız gerekiyor." : null);
     if (problem2) { err.textContent = problem2; err.hidden = false; err.scrollIntoView?.({ block: "center", behavior: "smooth" }); return; }
     LS.set("address", { ...f, at: Date.now() });
     submitting = true;
@@ -110,11 +110,11 @@ export default async function render(root) {
       LS.set("pending_checkout", { id: res.checkout_id, products: lines.map((l) => l.p.id), at: Date.now() });
       track("checkout_started", { items: lines.length, total });
       const payUrl = safePaymentUrl(res.payment_page_url); // yalnız iyzico'ya (https) yönlendir
-      if (!payUrl) throw new Error("Ödeme sayfası adresi geçersiz. Lütfen tekrar deneyin.");
+      if (!payUrl) throw new Error("Ödeme sayfası açılamadı. Lütfen yeniden deneyin.");
       location.href = payUrl; // iyzico ödeme sayfası
     } catch (e2) {
       submitting = false;
-      err.textContent = e2.message || "Ödeme başlatılamadı.";
+      err.textContent = e2.message || "Ödeme başlatılamadı. Birazdan yeniden deneyin.";
       err.hidden = false;
       payBtn.disabled = false;
       payBtn.replaceChildren(...withIcon("lock", `iyzico ile güvenli öde · ${formatPrice(total)}`));
@@ -122,7 +122,7 @@ export default async function render(root) {
     }
   } },
     h("h2", { class: "font-display text-xl font-semibold text-ink flex items-center gap-2" }, h("span", { class: "text-wine" }, icon(hasCargo ? "truck" : "map-pin", 20)), hasCargo ? "Teslimat adresi" : "Fatura bilgileri"),
-    hasCargo ? null : h("p", { class: "text-sm text-muted m-0" }, "Ürünler elden teslim edilecek; adresiniz yalnızca fatura için iyzico'ya iletilir."),
+    hasCargo ? null : h("p", { class: "text-sm text-muted m-0" }, "Ürünler elden teslim edilecek. Adresiniz yalnızca fatura için iyzico'ya iletilir."),
     h("div", { class: "grid grid-cols-2 gap-3 sm:gap-4" }, input("ad-name", "Ad", "name", { autocomplete: "given-name" }), input("ad-surname", "Soyad", "surname", { autocomplete: "family-name" })),
     input("ad-phone", "Cep telefonu", "phone", { type: "tel", inputmode: "tel", autocomplete: "tel", placeholder: "05xx xxx xx xx" }),
     h("div", { class: "grid grid-cols-1 sm:grid-cols-2 gap-4" },
@@ -137,8 +137,8 @@ export default async function render(root) {
     err,
     payBtn,
     h("div", { class: "space-y-2 text-sm text-muted bg-surface p-4 rounded-xl" },
-      h("p", { class: "flex items-start gap-2 m-0 font-medium text-ink" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("wallet", 16)), "Sonraki adım: iyzico'nun güvenli sayfasında kartınızla ödersiniz."),
-      h("p", { class: "flex items-start gap-2 m-0" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("shield-check", 16)), "Kart bilgileriniz Femoria'ya gelmez; iyzico'nun güvenli sayfasında girilir."),
+      h("p", { class: "flex items-start gap-2 m-0 font-medium text-ink" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("wallet", 16)), "Sıradaki adım: iyzico'nun güvenli sayfasında kartınızla ödersiniz."),
+      h("p", { class: "flex items-start gap-2 m-0" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("shield-check", 16)), "Kart bilgileriniz Femoria'ya ulaşmaz."),
       h("p", { class: "flex items-start gap-2 m-0" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("lock", 16)), "Paranız, ürünü teslim aldığınızı onaylayana kadar satıcıya geçmez.")),
   );
 
@@ -160,7 +160,7 @@ export default async function render(root) {
       h("div", { class: "pt-3 border-t border-line flex justify-between items-baseline" },
         h("span", { class: "text-lg font-semibold text-ink" }, "Ödenecek tutar"), h("span", { class: "text-2xl font-bold text-wine tabular-nums" }, formatPrice(total)))),
     cart.length > lines.length ? h("p", { class: "text-sm text-muted m-0" },
-      "Sepetinizdeki diğer ürünlerin satıcıları online ödeme almıyor; onlar sepette kalır.") : null,
+      "Sepetinizdeki diğer ürünlerin satıcıları kartla ödeme almıyor; onlar sepette kalır.") : null,
   ));
   bar.hidden = false; if (fab) fab.style.display = "none";
   bar.replaceChildren(h("div", { class: "bg-white/95 backdrop-blur-md border-t border-line shadow-[0_-4px_16px_rgba(110,30,57,0.08)] px-4 py-2.5 flex items-center gap-3" },
