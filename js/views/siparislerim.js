@@ -20,11 +20,11 @@ const safeNote = (t) => {
 // Sunucudaki zamanlayıcıyla aynı süreler (SHIP_DAYS, CONFIRM_DAYS)
 const SHIP_DAYS = 5, CONFIRM_DAYS = 7;
 const DISPUTE_REASONS = ["Ürün gelmedi", "Ürün hasarlı geldi", "Ürün tarifinden farklı", "Eksik ürün geldi", "Diğer"];
-const BTN = "inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60";
+const BTN = "inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60";
 const B_P = `${BTN} bg-wine text-white hover:bg-wine-hover`;
 const B_S = `${BTN} border border-line bg-white text-ink hover:border-wine hover:text-wine`;
 const B_G = `${BTN} text-muted hover:text-wine hover:bg-surface`;
-const BADGE = { go: "bg-wine-soft text-wine", done: "bg-[#EFF5F0] text-[#275633]", off: "bg-surface text-muted border border-line" };
+const BADGE = { go: "bg-[#FFF4DC] text-[#8A5A00]", ship: "bg-[#E8F0FB] text-[#1F4E8C]", done: "bg-[#EFF5F0] text-[#275633]", off: "bg-surface text-muted border border-line" };
 const daysLeft = (from, days) => Math.max(0, Math.ceil((new Date(from).getTime() + days * 864e5 - Date.now()) / 864e5));
 const dateTr = (d) => (d ? new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }) : "");
 
@@ -49,25 +49,57 @@ export default async function render(root, { query }) {
     history.replaceState(null, "", `#/siparislerim${tab !== "alislarim" ? `?sekme=${tab}` : ""}`);
   }
 
-  const tabs = h("div", { class: "flex gap-2 overflow-x-auto no-scrollbar border-b border-line", role: "tablist" });
+  // Aldıklarım / Sattıklarım / Teklifler: eşit genişlikli sekmeler (yatay kaydırma yok)
+  const tabs = h("div", { class: "grid grid-cols-3 gap-1 p-1 rounded-2xl bg-surface border border-line", role: "tablist" });
+  const chips = h("div", { class: "flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0", role: "group", "aria-label": "Durum süzgeci" });
   const list = h("div", { class: "space-y-4" });
-  root.append(h("div", { class: "tw-scope max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full space-y-5" },
-    breadcrumb(["Ana sayfa", "#/"], ["Siparişlerim"]), h("h1", { class: "font-display text-3xl font-semibold text-ink" }, "Siparişlerim"), banner, tabs, list));
+  root.append(h("div", { class: "tw-scope max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 w-full space-y-4" },
+    h("div", { class: "hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Siparişlerim"])),
+    h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink" }, "Siparişlerim"), banner, tabs, chips, list));
 
-  const drawTabs = () => tabs.replaceChildren(...[["alislarim", "Alışlarım"], ["satislarim", "Satışlarım"], ["teklifler", "Teklifler"]].map(([k, l]) =>
-    h("button", { role: "tab", "aria-selected": String(tab === k), onclick: () => { tab = k; drawTabs(); load(); },
-      class: `px-5 min-h-[48px] text-base font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors ${tab === k ? "border-wine text-wine" : "border-transparent text-muted hover:text-ink"}` }, l)));
+  let orders = [], filter = "hepsi";
+  const drawTabs = () => tabs.replaceChildren(...[["alislarim", "Aldıklarım"], ["satislarim", "Sattıklarım"], ["teklifler", "Teklifler"]].map(([k, l]) =>
+    h("button", { role: "tab", "aria-selected": String(tab === k), onclick: () => { tab = k; filter = "hepsi"; drawTabs(); load(); },
+      class: `min-h-[48px] flex items-center justify-center text-center rounded-xl text-[15px] font-semibold transition-colors ${tab === k ? "bg-wine text-white shadow-sm" : "text-muted hover:text-ink"}` }, l)));
   drawTabs();
+
+  const FILTERS = [["hepsi", "Tümü"], ["hazirlaniyor", "Hazırlanıyor"], ["kargoda", "Kargoda"], ["teslim", "Teslim edildi"], ["iptal", "İptal"]];
+  function drawChips() {
+    if (tab === "teklifler" || !orders.length) { chips.replaceChildren(); chips.hidden = true; return; }
+    chips.hidden = false;
+    chips.replaceChildren(...FILTERS.map(([k, l]) => {
+      const n = k === "hepsi" ? orders.length : orders.filter((o) => stepState(o).key === k).length;
+      const on = filter === k;
+      return h("button", { type: "button", "aria-pressed": String(on), onclick: () => { filter = k; drawChips(); drawOrders(); },
+        class: `shrink-0 inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full border text-sm font-medium whitespace-nowrap transition-colors ${on ? "bg-wine border-wine text-white" : "bg-white border-line text-ink/80 hover:border-wine"}` },
+        l, h("span", { class: `text-xs tabular-nums ${on ? "text-white/80" : "text-muted"}` }, String(n)));
+    }));
+  }
+
+  function drawOrders() {
+    const asSeller = tab === "satislarim";
+    const shown = filter === "hepsi" ? orders : orders.filter((o) => stepState(o).key === filter);
+    if (!orders.length) {
+      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" },
+        asSeller
+          ? emptyState("package", "Henüz online satışın yok", "Online ödeme almak için ödeme hesabını bağla; siparişler burada görünür.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla"))
+          : emptyState("bag", "Henüz online siparişin yok", "Beğendiğin ürünleri sepete ekleyip güvenle ödeyebilirsin.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere göz at"))));
+      return;
+    }
+    if (!shown.length) {
+      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("package", "Bu durumda sipariş yok", "Başka bir durum seçin.",
+        h("button", { type: "button", class: B_S, onclick: () => { filter = "hepsi"; drawChips(); drawOrders(); } }, "Tümünü göster"))));
+      return;
+    }
+    list.replaceChildren(...shown.map((o) => orderCard(o, asSeller)));
+  }
 
   async function load() {
     list.replaceChildren(loading());
     try {
-      if (tab === "teklifler") return drawOffers(await myOffers());
-      const orders = await myPaidOrders(tab === "satislarim" ? "seller" : "buyer");
-      list.replaceChildren(...(orders.length ? orders.map((o) => orderCard(o, tab === "satislarim")) : [h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" },
-        tab === "satislarim"
-          ? emptyState("package", "Henüz online satışınız yok", "Online ödeme almak için Ayarlar'dan ödeme hesabınızı bağlayın.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla"))
-          : emptyState("bag", "Henüz online siparişiniz yok", "Beğendiğiniz ürünleri sepete ekleyip güvenle ödeyebilirsiniz.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere bak")))]));
+      if (tab === "teklifler") { orders = []; drawChips(); return drawOffers(await myOffers()); }
+      orders = await myPaidOrders(tab === "satislarim" ? "seller" : "buyer");
+      drawChips(); drawOrders();
     } catch (e) {
       console.error("[Siparişlerim]", e);
       list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("alert", "Siparişler yüklenemedi", "İnternet bağlantınızı kontrol edip sayfayı yenileyin.")));
@@ -76,10 +108,24 @@ export default async function render(root, { query }) {
 
   // ---------- Sipariş kartı ----------
   function stepState(o) {
-    if (o.status === "iptal") return { label: o.payment_status === "iade" ? "İptal edildi · ödeme iade edildi" : "İptal edildi", cls: "off", step: -1 };
-    if (o.status === "teslim_edildi") return { label: "Teslim alındı", cls: "done", step: 3 };
-    if (o.shipping_status === "kargoda") return { label: o.delivery === "kargo" ? "Kargoda" : "Teslime hazır", cls: "go", step: 2 };
-    return { label: "Ödendi · hazırlanıyor", cls: "go", step: 1 };
+    if (o.status === "iptal") return { key: "iptal", label: o.payment_status === "iade" ? "İptal · iade edildi" : "İptal edildi", cls: "off", step: -1 };
+    if (o.status === "teslim_edildi") return { key: "teslim", label: "Teslim edildi", cls: "done", step: 3 };
+    if (o.shipping_status === "kargoda") return { key: "kargoda", label: o.delivery === "kargo" ? "Kargoda" : "Teslime hazır", cls: "ship", step: 2 };
+    return { key: "hazirlaniyor", label: "Hazırlanıyor", cls: "go", step: 1 };
+  }
+
+  // Kargo takip adımları: Hazırlanıyor → Kargoda → Teslim edildi
+  function stepper(o, st) {
+    const names = ["Hazırlanıyor", o.delivery === "kargo" ? "Kargoda" : "Teslime hazır", "Teslim edildi"];
+    const cur = st.step - 1;
+    return h("ol", { class: "list-none p-0 m-0 flex items-start", "aria-label": "Sipariş durumu" }, names.map((n, i) => {
+      const done = i < cur || (i === cur && cur === 2), now = i === cur && !done;
+      return h("li", { class: "flex-1 min-w-0 flex flex-col items-center gap-1.5 relative", "aria-current": now ? "step" : null },
+        i > 0 ? h("span", { class: `absolute top-3 right-1/2 w-full h-0.5 ${i <= cur ? "bg-wine" : "bg-line"}`, "aria-hidden": "true" }) : null,
+        h("span", { class: `relative z-10 w-6 h-6 rounded-full flex items-center justify-center border-2 ${done ? "bg-wine border-wine text-white" : now ? "bg-white border-wine text-wine" : "bg-white border-line text-transparent"}` },
+          done ? icon("check", 13) : now ? h("span", { class: "w-2.5 h-2.5 rounded-full bg-wine" }) : null),
+        h("span", { class: `text-xs text-center leading-tight ${done || now ? "font-semibold text-ink" : "text-muted"}` }, n));
+    }));
   }
 
   function orderCard(o, asSeller) {
@@ -87,45 +133,49 @@ export default async function render(root, { query }) {
     const photo = o.products?.photos?.[0];
     const st = stepState(o);
     const total = Number(o.unit_price) * o.quantity;
-    const steps = ["Ödendi", o.delivery === "kargo" ? "Kargoda" : "Teslime hazır", "Teslim alındı"];
-    const actions = h("div", { class: "flex flex-wrap gap-2.5" });
+    let primary = null;
+    const secondary = [];
     const busy = (btn, fn) => async () => {
       btn.disabled = true;
       try { await fn(); } catch (e) { toast(e.message || "İşlem yapılamadı.", 6000); btn.disabled = false; }
     };
+    let cancelBtn = null, editShip = null;
 
     if (o.status !== "iptal" && o.status !== "teslim_edildi") {
       if (asSeller && o.shipping_status === "kargoda" && o.delivery === "kargo") {
-        actions.append(h("details", { class: "ship-edit" }, h("summary", {}, "Takip numarasını düzelt"), shipForm(o, true)));
+        editShip = h("details", { class: "ship-edit" }, h("summary", {}, "Takip numarasını düzelt"), shipForm(o, true));
       }
       if (asSeller && o.shipping_status !== "kargoda") {
-        if (o.delivery === "kargo") actions.append(shipForm(o));
+        if (o.delivery === "kargo") primary = shipForm(o);
         else {
-          const b = h("button", { type: "button", class: B_P }, ...withIcon("package", "Teslime hazır"));
+          const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("package", "Teslime hazır"));
           b.onclick = busy(b, async () => { await setShipment(o.id, "", ""); toast("Alıcıya bildirildi."); load(); });
-          actions.append(b);
+          primary = b;
         }
       }
       if (!asSeller) {
-        const b = h("button", { type: "button", class: B_P }, ...withIcon("check", "Teslim aldım"));
+        const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("check", "Teslim aldım"));
         b.onclick = busy(b, async () => {
           if (!(await ask("Ürünü teslim aldınız mı?", "Onayladığınızda ödeme satıcıya aktarılır. Ürünü almadıysanız onaylamayın.", "Evet, teslim aldım", "Vazgeç"))) { b.disabled = false; return; }
           await confirmOrder(o.id); toast("Teşekkürler! Ödeme satıcıya aktarılıyor."); track("order_confirmed", {}); load();
         });
-        actions.append(b);
-        if (o.dispute_status !== "acik") actions.append(h("button", { type: "button", class: B_S, onclick: () => disputeSheet(o) }, ...withIcon("alert", "Sorun bildir")));
+        primary = b;
+        if (o.dispute_status !== "acik") secondary.push(h("button", { type: "button", class: B_S, onclick: () => disputeSheet(o) }, ...withIcon("alert", "Sorun bildir")));
       }
       const canCancel = asSeller || o.shipping_status !== "kargoda";
       if (canCancel) {
-        const c = h("button", { type: "button", class: B_G }, "Siparişi iptal et");
+        const c = h("button", { type: "button", class: `${B_G} w-full` }, "Siparişi iptal et");
         c.onclick = busy(c, async () => {
           if (!(await ask("Sipariş iptal edilsin mi?", `${formatPrice(total)} alıcının kartına iade edilir.`, "Evet, iptal et", "Vazgeç"))) { c.disabled = false; return; }
           await cancelPaidOrder(o.id); toast("Sipariş iptal edildi; ödeme iade edildi."); load();
         });
-        actions.append(c);
+        cancelBtn = c;
       }
     }
-    if (!asSeller && o.status === "teslim_edildi") actions.append(o.review ? reviewView(o.review) : reviewButton(o));
+    if (!asSeller && o.status === "teslim_edildi") {
+      if (o.review) secondary.push(reviewView(o.review)); else primary = reviewButton(o);
+    }
+    if (o.conversation_id) secondary.push(h("a", { class: B_S, href: `#/sohbet/${o.conversation_id}` }, ...withIcon("message", asSeller ? "Alıcıya yaz" : "Satıcıya yaz")));
 
     const addr = asSeller && o.shipping_address && o.delivery === "kargo" && o.status !== "iptal"
       ? h("div", { class: "flex items-start gap-2.5 p-3 rounded-xl bg-surface text-sm text-ink" }, icon("map-pin", 16),
@@ -133,31 +183,34 @@ export default async function render(root, { query }) {
             `${o.shipping_address.line}, ${o.shipping_address.district}/${o.shipping_address.city}`))
       : null;
 
-    return h("article", { class: "rounded-2xl border border-line bg-white p-5 space-y-4" },
-      h("div", { class: "flex gap-4" },
-        h("a", { class: "w-20 h-20 rounded-xl overflow-hidden bg-surface border border-line shrink-0 flex items-center justify-center text-muted", href: o.product_id ? `#/urun/${o.product_id}` : null, "aria-hidden": "true", tabindex: "-1" },
-          photo ? h("img", { src: photoUrl(photo), alt: "", class: "w-full h-full object-cover" }) : icon(categoryIconName(o.products?.category || o.conversations?.product_category), 26)),
-        h("div", { class: "flex-1 min-w-0 space-y-1" },
-          h("div", { class: "text-base font-semibold text-ink break-words" }, title),
-          h("div", { class: "text-sm text-muted" }, `${o.quantity} adet · ${formatPrice(total)} · ${o.delivery === "kargo" ? "Kargo" : "Elden teslim"} · ${dateTr(o.paid_at || o.created_at)}`),
-          h("div", { class: "text-sm text-ink" }, asSeller ? "Alıcı: " : "Satıcı: ", h("strong", { class: "font-semibold" }, o.other_name)),
-          h("span", { class: `inline-flex mt-1 px-3 py-1 rounded-full text-sm font-medium ${BADGE[st.cls] || BADGE.go}` }, st.label)),
-      ),
-      st.step > 0 ? h("ol", { class: "order-steps", "aria-label": "Sipariş durumu" }, steps.map((s, i) =>
-        h("li", { class: i < st.step ? "done" : "", "aria-current": i === st.step - 1 ? "step" : null }, s))) : null,
-      o.tracking_no ? trackBox(o) : null,
-      addr,
-      o.dispute_status === "acik" ? h("div", { class: "notice" }, icon("alert", 20), h("span", {},
-        h("strong", {}, asSeller ? "Alıcı sorun bildirdi: " : "Sorun bildirdiniz: "), o.dispute_reason,
-        o.dispute_note ? ` — "${o.dispute_note}"` : "",
-        asSeller ? ". Ödeme, sorun çözülene kadar size aktarılmaz. Alıcıyla konuşun; gerekirse siparişi iptal edip iade edin."
-          : ". Satıcıyla sohbetten konuşun. Sorun çözüldüyse \"Teslim aldım\" diyebilirsiniz; ekibimiz de bilgilendirildi.")) : null,
-      timingNote(o, asSeller),
-      asSeller && o.status !== "iptal" ? h("p", { class: "text-sm text-muted m-0" },
-        o.payout_status === "onaylandi" ? "Ödemeniz onaylandı; iyzico hesabınıza aktarır." : "Ödeme iyzico'da güvende; alıcı teslim aldığını onaylayınca size geçer.") : null,
-      actions.children.length ? actions : null,
-      o.conversation_id ? h("a", { class: "inline-flex items-center gap-2 text-sm font-semibold text-wine hover:underline min-h-[40px]", href: `#/sohbet/${o.conversation_id}` }, ...withIcon("message", asSeller ? "Alıcıyla konuş" : "Satıcıyla konuş")) : null,
-    );
+    return h("article", { class: "rounded-2xl border border-line bg-white overflow-hidden" },
+      h("div", { class: "px-4 py-2.5 bg-surface border-b border-line flex items-center justify-between gap-2" },
+        h("span", { class: "text-sm text-muted truncate" }, dateTr(o.paid_at || o.created_at)),
+        h("span", { class: `inline-flex shrink-0 px-3 py-1 rounded-full text-sm font-semibold ${BADGE[st.cls] || BADGE.go}` }, st.label)),
+      h("div", { class: "p-4 flex flex-col gap-4" },
+        h("div", { class: "flex gap-3" },
+          h("a", { class: "w-20 h-20 rounded-xl overflow-hidden bg-surface border border-line shrink-0 flex items-center justify-center text-muted", href: o.product_id ? `#/urun/${o.product_id}` : null, "aria-hidden": "true", tabindex: "-1" },
+            photo ? h("img", { src: photoUrl(photo), alt: "", class: "w-full h-full object-cover" }) : icon(categoryIconName(o.products?.category || o.conversations?.product_category), 26)),
+          h("div", { class: "flex-1 min-w-0 space-y-1" },
+            h("div", { class: "text-[15px] leading-snug font-semibold text-ink line-clamp-2 break-words" }, title),
+            h("div", { class: "text-sm text-muted" }, `${o.quantity} adet · ${o.delivery === "kargo" ? "Kargo" : "Elden teslim"}`),
+            h("div", { class: "text-sm text-ink" }, asSeller ? "Alıcı: " : "Satıcı: ", h("strong", { class: "font-semibold" }, o.other_name)),
+            h("div", { class: "text-lg font-bold text-wine tabular-nums" }, formatPrice(total)))),
+        st.step > 0 ? stepper(o, st) : null,
+        o.tracking_no ? trackBox(o) : null,
+        addr,
+        o.dispute_status === "acik" ? h("div", { class: "notice" }, icon("alert", 20), h("span", {},
+          h("strong", {}, asSeller ? "Alıcı sorun bildirdi: " : "Sorun bildirdiniz: "), o.dispute_reason,
+          o.dispute_note ? ` — "${o.dispute_note}"` : "",
+          asSeller ? ". Ödeme, sorun çözülene kadar size aktarılmaz. Alıcıyla konuşun; gerekirse siparişi iptal edip iade edin."
+            : ". Satıcıyla sohbetten konuşun. Sorun çözüldüyse \"Teslim aldım\" diyebilirsiniz; ekibimiz de bilgilendirildi.")) : null,
+        timingNote(o, asSeller),
+        asSeller && o.status !== "iptal" ? h("p", { class: "text-sm text-muted m-0" },
+          o.payout_status === "onaylandi" ? "Ödemeniz onaylandı; iyzico hesabınıza aktarır." : "Ödeme iyzico'da güvende; alıcı teslim aldığını onaylayınca size geçer.") : null,
+        primary,
+        editShip,
+        secondary.length ? h("div", { class: `grid gap-2.5 ${secondary.length > 1 ? "grid-cols-2" : "grid-cols-1"}` }, secondary) : null,
+        cancelBtn));
   }
 
   // Süre bilgisi: satıcıya kargo süresi, alıcıya otomatik onay süresi
@@ -202,19 +255,23 @@ export default async function render(root, { query }) {
   // Takip kutusu: firma, numara, kopyala ve firmanın takip sayfası
   function trackBox(o) {
     const url = trackingUrl(o.cargo_company, o.tracking_no);
-    const copy = h("button", { type: "button", class: "inline-flex items-center gap-2 text-sm font-semibold text-wine hover:underline min-h-[40px]", onclick: async () => {
+    const copy = h("button", { type: "button", class: `${B_S} flex-1`, onclick: async () => {
       try { await navigator.clipboard.writeText(o.tracking_no); toast("Takip numarası kopyalandı."); } catch { toast("Kopyalanamadı; numarayı elle seçin."); }
     } }, "Kopyala");
-    return h("div", { class: "flex items-start gap-2.5 p-3 rounded-xl bg-surface text-sm text-ink [&_.icon]:text-wine" }, icon("truck", 16),
-      h("span", {}, `${o.cargo_company || "Kargo"} · Takip no: `, h("strong", { class: "mono" }, o.tracking_no), " ", copy,
-        url ? h("a", { class: "inline-flex items-center gap-2 text-sm font-semibold text-wine hover:underline min-h-[40px]", href: url, target: "_blank", rel: "noopener noreferrer", style: { marginLeft: "8px" } }, "Kargoyu takip et") : null,
-        url ? null : h("span", { class: "muted" }, " (numarayı kargo firmasının sitesinde sorgulayın)")));
+    return h("div", { class: "p-3 rounded-xl bg-surface space-y-2.5" },
+      h("div", { class: "flex items-center gap-2.5 text-sm text-ink" }, h("span", { class: "text-wine" }, icon("truck", 18)),
+        h("div", { class: "min-w-0 leading-tight" }, h("div", { class: "text-muted" }, o.cargo_company || "Kargo"),
+          h("strong", { class: "mono text-base break-all" }, o.tracking_no))),
+      h("div", { class: "flex gap-2" }, copy,
+        url ? h("a", { class: `${B_S} flex-1`, href: url, target: "_blank", rel: "noopener noreferrer" }, "Kargoyu takip et") : null),
+      url ? null : h("p", { class: "text-sm text-muted m-0" }, "Numarayı kargo firmasının sitesinde sorgulayın."));
   }
 
   function shipForm(o, editing = false) {
     let company = o.cargo_company && CARGO.includes(o.cargo_company) ? o.cargo_company : CARGO[0], tracking = editing ? o.tracking_no || "" : "";
-    const b = h("button", { type: "submit", class: B_P }, ...withIcon("truck", editing ? "Kaydet" : "Kargoya verdim"));
-    return h("form", { class: "grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 w-full", onsubmit: async (e) => {
+    const b = h("button", { type: "submit", class: `${B_P} w-full` }, ...withIcon("truck", editing ? "Kaydet" : "Kargoya verdim"));
+    const fld = "w-full min-h-[48px] px-3 rounded-xl border border-line bg-white text-base text-ink";
+    return h("form", { class: "grid grid-cols-1 gap-2.5 w-full p-3 rounded-xl bg-surface", onsubmit: async (e) => {
       e.preventDefault();
       const no = cleanTracking(tracking);
       if (!no) return toast("Takip numarası 4-40 karakter olmalı; yalnız harf, rakam ve tire kullanın.");
@@ -222,8 +279,9 @@ export default async function render(root, { query }) {
       try { await setShipment(o.id, company, no); toast(editing ? "Takip numarası güncellendi." : "Alıcıya takip numarası gönderildi."); load(); }
       catch (err) { toast(err.message || "Kaydedilemedi."); b.disabled = false; }
     } },
-      h("select", { class: "w-full min-h-[46px] px-3 rounded-xl border border-line bg-white text-sm text-ink", "aria-label": "Kargo firması", onchange: (e) => (company = e.target.value) }, CARGO.map((c) => h("option", { value: c, selected: c === company }, c))),
-      h("input", { class: "w-full min-h-[46px] px-3 rounded-xl border border-line bg-white text-sm text-ink", placeholder: "Takip numarası", "aria-label": "Takip numarası", maxlength: 40, value: tracking, oninput: (e) => (tracking = e.target.value) }),
+      editing ? null : h("p", { class: "m-0 text-sm font-semibold text-ink" }, "Kargo bilgisini gir"),
+      h("select", { class: fld, "aria-label": "Kargo firması", onchange: (e) => (company = e.target.value) }, CARGO.map((c) => h("option", { value: c, selected: c === company }, c))),
+      h("input", { class: fld, placeholder: "Takip numarası", "aria-label": "Takip numarası", maxlength: 40, value: tracking, oninput: (e) => (tracking = e.target.value) }),
       b);
   }
 
@@ -231,7 +289,7 @@ export default async function render(root, { query }) {
   const stars = (n) => h("span", { class: "stars", "aria-label": `${n} yıldız` }, "★".repeat(n), h("span", { class: "off" }, "★".repeat(5 - n)));
   const reviewView = (r) => h("div", { class: "small" }, "Puanınız: ", stars(r.rating), r.comment ? h("span", { class: "muted" }, ` · "${r.comment}"`) : null);
   function reviewButton(o) {
-    return h("button", { type: "button", class: B_S, onclick: () => sheet("Satıcıyı puanlayın", (close) => {
+    return h("button", { type: "button", class: `${B_P} w-full`, onclick: () => sheet("Satıcıyı puanlayın", (close) => {
       let rating = 0, comment = "";
       const starRow = h("div", { class: "star-pick", role: "radiogroup", "aria-label": "Puan" });
       const paint = () => starRow.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h("button", {
