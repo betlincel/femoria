@@ -125,6 +125,11 @@ onRoute(({ screen }) => {
   // Başlıktaki arama kutusu ürün listesi dışında temizlenir
   if (screen !== "urunler") document.getElementById("q").value = "";
   expandFab();
+  // Yazı alanı ve yapışık düğmeleri olan ekranlarda Ayşe Abla düğmesi üstüne binmesin (sat formu, sohbet)
+  const hash = location.hash.slice(1);
+  const hideFab = screen === "sat" || /^\/sohbet\//.test(hash);
+  const fab = document.getElementById("assistant-fab");
+  if (fab && !document.getElementById("assistant-panel")?.matches(":not([hidden])")) fab.hidden = hideFab;
 });
 
 // İlk ziyarette Ayşe Abla paneli kendiliğinden açılıp sayfayı kapatmaz: düğme sessizce halka çizerek dikkat çeker,
