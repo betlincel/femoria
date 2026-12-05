@@ -3,6 +3,7 @@ import { h, formatPrice, formatDistance, monthsSince, toast, loading, emptyState
 import { categoryBadge } from "../category-art.js";
 import { state } from "../store.js";
 import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
+import { reportLink } from "../report.js";
 import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow } from "../components.js";
 import { rememberProduct } from "../recent.js";
 import { hasAiNote } from "../ai-images.js";
@@ -55,7 +56,8 @@ export default async function render(root, { params: [id] }) {
     verified ? h("span", { class: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF5F0] text-[#275633] text-sm font-medium" }, icon("check", 14), "E-postası doğrulanmış") : null,
     badgeChips(p.sellerBadges),
     sellerRating(p.seller_id),
-    h("a", { class: "inline-flex items-center justify-center gap-2 w-full min-h-[46px] rounded-full border border-line text-sm font-semibold text-ink hover:border-wine hover:text-wine transition-colors", href: `#/magaza/${p.seller_id}` }, icon("bag", 18), "Mağazayı gör"));
+    h("a", { class: "inline-flex items-center justify-center gap-2 w-full min-h-[46px] rounded-full border border-line text-sm font-semibold text-ink hover:border-wine hover:text-wine transition-colors", href: `#/magaza/${p.seller_id}` }, icon("bag", 18), "Mağazayı gör"),
+    reportLink({ reportedId: p.seller_id, productId: p.id, label: "Bu ilanı şikâyet et", next: `/urun/${p.id}` }));
 
   root.append(h("div", { class: "tw-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full space-y-8" },
     h("div", {}, breadcrumb(["Ana sayfa", "#/"], ...categoryPath(p.category).map((c) => [c.name, `#/urunler?kategori=${c.slug}`]), [p.title])),
