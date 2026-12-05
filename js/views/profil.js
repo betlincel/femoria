@@ -5,37 +5,66 @@ import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar 
 import { productCard, badgeChips, productPhoto } from "../components.js";
 import { requireAuth, navigate } from "../router.js";
 
+// tw-scope başlık sıfırlaması yüzünden boş durum başlığını elle biçimle
+function empty(...a) {
+  const el = emptyState(...a);
+  el.querySelector("h3")?.classList.add("font-display", "text-xl", "text-ink", "mb-1");
+  el.querySelector("p")?.classList.add("text-sm", "text-muted", "mb-4");
+  return el;
+}
+
 const STATUS = { satista: "Satışta", satildi: "Satıldı", taslak: "Taslak" };
 const ORDER_STATUS = { teklif: "Onay bekliyor", anlasildi: "Anlaşıldı", teslim_edildi: "Teslim alındı" };
 
+const ROW = "flex items-center gap-3.5 w-full min-h-14 px-4 text-left border-t border-line first:border-t-0 active:bg-wine-soft hover:bg-wine-soft/60 transition-colors";
+function row(href, ico, label, sub, opts = {}) {
+  const inner = [
+    h("span", { class: `shrink-0 w-9 h-9 rounded-full grid place-items-center ${opts.danger ? "bg-red-50 text-red-700" : "bg-wine-soft text-wine"}` }, icon(ico, 20)),
+    h("span", { class: "flex-1 min-w-0" },
+      h("span", { class: `block font-semibold text-[15px] ${opts.danger ? "text-red-700" : "text-ink"}` }, label),
+      sub ? h("span", { class: "block text-xs text-muted truncate" }, sub) : null),
+    opts.danger ? null : h("span", { class: "text-muted/60 shrink-0" }, icon("chevron-right", 18)),
+  ];
+  return href ? h("a", { class: ROW, href }, ...inner) : h("button", { type: "button", class: ROW, onclick: opts.onclick }, ...inner);
+}
+const group = (title, ...rows) => h("section", {},
+  title ? h("h2", { class: "px-1 mb-2 text-xs font-bold uppercase tracking-wide text-muted" }, title) : null,
+  h("div", { class: "bg-white border border-line rounded-2xl overflow-hidden" }, ...rows));
+
 function linkList() {
   // Yönetici bağlantısı yalnız yöneticilere eklenir (yetki sunucuda denetlenir)
-  const adminSlot = h("span", { hidden: true });
-  isAdmin().then((yes) => { if (yes) { adminSlot.hidden = false; adminSlot.replaceChildren(h("a", { class: "list-item", href: "#/yonetim" }, icon("shield-check"), h("div", { class: "body" }, h("strong", {}, "Yönetim paneli")), icon("chevron-right"))); } });
-  const row = (href, ico, label) => h("a", { class: "list-item", href }, icon(ico), h("div", { class: "body" }, h("strong", {}, label)), icon("chevron-right"));
-  return h("div", { class: "list" },
-    row("#/siparislerim", "package", "Siparişlerim ve tekliflerim"),
-    row("#/kazanc", "wallet", "Kazancım ve ödemelerim"),
-    row("#/odeme-hesabi", "wallet", "Ödeme hesabım (online satış)"),
-    adminSlot,
-    state.user ? row(`#/magaza/${state.user.id}`, "bag", "Mağazamı gör") : null,
-    row("#/ayarlar", "settings", "Ayarlar"),
-    state.user ? h("button", { class: "list-item", onclick: async () => { await signOut(); toast("Çıkış yaptınız."); navigate("/"); } },
-      icon("logout"), h("div", { class: "body" }, h("strong", {}, "Çıkış yap"))) : null,
-    row("#/rehber", "book", "Femoria'yı nasıl kullanırım?"),
+  const adminSlot = h("div", { hidden: true });
+  isAdmin().then((yes) => { if (yes) { adminSlot.hidden = false; adminSlot.replaceChildren(row("#/yonetim", "shield-check", "Yönetim paneli")); } });
+  return h("div", { class: "space-y-5" },
+    state.user ? group("Alışveriş",
+      row("#/siparislerim", "package", "Siparişlerim", "Aldıklarınız ve tekliflerim"),
+      row("#/favoriler", "heart", "Favorilerim", "Beğendiğiniz ürünler"),
+      row("#/favoriler?sekme=saticilar", "users", "Takip ettiklerim", "Takip ettiğiniz satıcılar")) : null,
+    state.user ? group("Satış",
+      row("#/siparislerim?sekme=satislarim", "receipt", "Satışlarım", "Gelen siparişler"),
+      row("#/kazanc", "wallet", "Kazancım", "Kazanç ve ödemeler"),
+      row("#/odeme-hesabi", "wallet", "Ödeme hesabım", "Online satış için"),
+      row(`#/magaza/${state.user.id}`, "bag", "Mağazamı gör"),
+      adminSlot) : null,
+    group("Hesap ve yardım",
+      state.user ? row("#/ayarlar", "settings", "Ayarlar") : null,
+      row("#/rehber", "book", "Femoria'yı nasıl kullanırım?"),
+      row("#/destek", "message", "Yardım ve destek"),
+      state.user ? row(null, "logout", "Çıkış yap", null, { danger: true, onclick: async () => { await signOut(); toast("Çıkış yaptınız."); navigate("/"); } }) : null),
   );
 }
 
 export default async function render(root) {
   if (!state.user) {
-    root.append(h("h1", {}, "Profilim"),
-      emptyState("user", "Henüz giriş yapmadınız", "Önce üye olmadan etrafa bakabilirsiniz. Üyelik ancak bir şey satmak ya da almak istediğinizde sorulur.",
-        h("div", { class: "stack", style: { maxWidth: "320px", margin: "0 auto" } },
-          h("a", { class: "btn btn-primary", href: "#/giris" }, "Giriş yap"),
-          h("a", { class: "btn btn-secondary", href: "#/giris?mod=kayit" }, "Üye ol"),
-        )),
-      linkList(),
-    );
+    root.append(h("div", { class: "tw-scope space-y-6 pb-4" },
+      h("h1", { class: "font-display text-3xl text-wine" }, "Profilim"),
+      h("div", { class: "bg-white border border-line rounded-2xl p-6 text-center" },
+        h("p", { class: "font-display text-xl text-ink mb-1" }, "Henüz giriş yapmadınız"),
+        h("p", { class: "text-sm text-muted mb-5" }, "Önce üye olmadan etrafa bakabilirsiniz. Üyelik ancak bir şey satmak ya da almak istediğinizde sorulur."),
+        h("div", { class: "grid gap-3" },
+          h("a", { class: "min-h-12 grid place-items-center rounded-full bg-wine text-white font-bold", href: "#/giris" }, "Giriş yap"),
+          h("a", { class: "min-h-12 grid place-items-center rounded-full border border-wine text-wine font-bold", href: "#/giris?mod=kayit" }, "Üye ol"))),
+      linkList()));
     return;
   }
 
@@ -54,32 +83,32 @@ export default async function render(root) {
       avatar.replaceChildren(h("img", { src: safeImageUrl(url) || "", alt: "" }));
     } catch { toast("Fotoğraf yüklenemedi."); }
   } });
-  const avatar = h("button", { class: "avatar avatar-lg", "aria-label": "Profil fotoğrafını değiştir", onclick: () => avatarInput.click(), style: { cursor: "pointer" } },
+  const avatar = h("button", { class: "relative shrink-0 w-[72px] h-[72px] rounded-full overflow-hidden bg-wine-soft text-wine font-display text-3xl grid place-items-center border-2 border-white shadow", "aria-label": "Profil fotoğrafını değiştir", onclick: () => avatarInput.click() },
     safeImageUrl(p.avatar_url) ? h("img", { src: safeImageUrl(p.avatar_url), alt: "" }) : (p.full_name || "?")[0].toLocaleUpperCase("tr-TR"));
 
   const badgesEl = h("div");
-  const earningsEl = h("div", { class: "card section" }, loading());
-  const tabBody = h("div", { class: "stack" });
+  const earningsEl = h("div", { class: "bg-white border border-line rounded-2xl p-4" }, loading());
+  const tabBody = h("div", { class: "space-y-3" });
   let tab = "sattiklarim";
 
-  const tabs = h("div", { class: "tabs", role: "tablist" });
+  const tabs = h("div", { class: "grid grid-cols-2 p-1 rounded-xl bg-wine-soft", role: "tablist" });
   const drawTabs = () => tabs.replaceChildren(...[["sattiklarim", "Sattıklarım"], ["aldiklarim", "Aldıklarım"]].map(([k, l]) =>
-    h("button", { role: "tab", "aria-selected": String(tab === k), onclick: () => { tab = k; drawTabs(); loadTab(); } }, l)));
+    h("button", { role: "tab", "aria-selected": String(tab === k), class: `min-h-11 rounded-lg text-sm font-semibold text-center ${tab === k ? "bg-white text-wine shadow-sm" : "text-muted"}`, onclick: () => { tab = k; drawTabs(); loadTab(); } }, l)));
 
-  root.append(
-    h("div", { class: "profile-head" }, avatar, avatarInput,
-      h("div", {},
-        h("h1", {}, p.full_name || "Adınız"),
-        h("div", { class: "meta" }, icon("calendar"), months ? `Femoria'da ${months} aydır` : "Femoria'ya yeni katıldınız"),
-        state.user.email ? h("div", { class: "meta" }, icon("message"), state.user.email, p.email_verified ? h("span", { class: "chip chip-ok" }, "Doğrulandı") : null) : null,
+  root.append(h("div", { class: "tw-scope space-y-5 pb-4" },
+    h("div", { class: "bg-white border border-line rounded-2xl p-4 flex items-center gap-4" }, avatar, avatarInput,
+      h("div", { class: "min-w-0 flex-1" },
+        h("h1", { class: "font-display text-2xl text-wine leading-tight truncate" }, p.full_name || "Adınız"),
+        h("div", { class: "text-xs text-muted flex items-center gap-1.5 mt-1" }, icon("calendar", 14), months ? `Femoria'da ${months} aydır` : "Femoria'ya yeni katıldınız"),
+        state.user.email ? h("div", { class: "text-xs text-muted flex items-center gap-1.5 mt-0.5 min-w-0" }, icon("mail", 14), h("span", { class: "truncate" }, state.user.email), p.email_verified ? h("span", { class: "shrink-0 rounded-full bg-green-50 text-green-700 px-2 py-0.5 font-semibold" }, "Doğrulandı") : null) : null,
+        h("a", { class: "inline-flex items-center min-h-11 text-sm font-semibold text-wine", href: "#/ayarlar" }, "Profili düzenle"),
       ),
     ),
     badgesEl,
     earningsEl,
-    tabs,
-    tabBody,
-    h("div", { class: "section" }, linkList()),
-  );
+    linkList(),
+    h("section", { class: "space-y-3" }, h("h2", { class: "px-1 text-xs font-bold uppercase tracking-wide text-muted" }, "Ürünlerim ve aldıklarım"), tabs, tabBody),
+  ));
   drawTabs();
 
   // Güven rozetleri
@@ -88,15 +117,14 @@ export default async function render(root) {
   // "Kazancım" / Emek Defteri
   myEarnings().then((e) => {
     earningsEl.replaceChildren(
-      h("div", { class: "section-title" }, h("h2", {}, "Kazancım"), h("span", { class: "chip" }, "Bu ay")),
-      h("div", { class: "stats" },
-        h("div", { class: "stat" }, h("div", { class: "num" }, e.items_sold), h("div", { class: "lbl" }, "ürün sattınız")),
-        h("div", { class: "stat" }, h("div", { class: "num" }, formatPrice(e.total)), h("div", { class: "lbl" }, "toplam kazanç")),
+      h("div", { class: "flex items-center justify-between mb-3" }, h("h2", { class: "font-display text-lg text-ink" }, "Kazancım"), h("span", { class: "text-xs font-semibold rounded-full bg-wine-soft text-wine px-2.5 py-1" }, "Bu ay")),
+      h("div", { class: "grid grid-cols-2 gap-3" },
+        h("div", { class: "rounded-xl bg-wine-soft/60 p-3" }, h("div", { class: "font-display text-2xl text-wine" }, e.items_sold), h("div", { class: "text-xs text-muted" }, "ürün sattınız")),
+        h("div", { class: "rounded-xl bg-wine-soft/60 p-3" }, h("div", { class: "font-display text-2xl text-wine" }, formatPrice(e.total)), h("div", { class: "text-xs text-muted" }, "toplam kazanç")),
       ),
-      h("a", { class: "btn btn-secondary", href: "#/kazanc", style: { marginTop: "12px" } }, "Ödemelerim ve ayrıntılar"),
-      e.new_neighbors ? h("p", { class: "meta", style: { marginTop: "12px" } }, icon("users"), `Bu ay ${e.new_neighbors} yeni komşuya ulaştınız.`) : null,
+      e.new_neighbors ? h("p", { class: "text-xs text-muted mt-3 flex items-center gap-1.5" }, icon("users", 14), `Bu ay ${e.new_neighbors} yeni komşuya ulaştınız.`) : null,
     );
-  }).catch(() => earningsEl.replaceChildren(h("p", { class: "muted" }, "Kazanç bilgisi şu an yüklenemedi.")));
+  }).catch(() => earningsEl.replaceChildren(h("p", { class: "text-sm text-muted" }, "Kazanç bilgisi şu an yüklenemedi.")));
 
   async function loadTab() {
     tabBody.replaceChildren(loading());
@@ -104,7 +132,7 @@ export default async function render(root) {
       const items = await myProducts().catch(() => []);
       tabBody.replaceChildren(...(items.length
         ? [h("div", { class: "pgrid pgrid-4" }, items.map((it) => { const c = productCard(it); c.querySelector(".meta").prepend(h("span", { class: `chip ${it.status === "satista" ? "chip-ok" : ""}` }, STATUS[it.status] || it.status)); return c; }))]
-        : [emptyState("camera", "Henüz ürün koymadınız", "İlk ürününüzü bugün çekin; gerisini birlikte hallederiz.", h("a", { class: "btn btn-primary", href: "#/sat" }, "Bir şey sat"))]));
+        : [empty("camera", "Henüz ürün koymadınız", "İlk ürününüzü bugün çekin; gerisini birlikte hallederiz.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/sat" }, "Bir şey sat"))]));
     } else {
       const orders = await myPurchases().catch(() => []);
       tabBody.replaceChildren(...(orders.length
@@ -115,7 +143,7 @@ export default async function render(root) {
               h("div", { class: "price" }, formatPrice(o.unit_price * o.quantity)),
               h("div", { class: "meta" }, `${o.quantity} adet · ${ORDER_STATUS[o.status] || o.status}`),
             )))
-        : [emptyState("bag", "Henüz bir şey almadınız", "El emeği ürünlere göz atın.", h("a", { class: "btn btn-primary", href: "#/urunler" }, "Ürünlere bak"))]));
+        : [empty("bag", "Henüz bir şey almadınız", "El emeği ürünlere göz atın.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/urunler" }, "Ürünlere bak"))]));
     }
   }
   loadTab();
