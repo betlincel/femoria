@@ -217,6 +217,11 @@ let speakSeq = 0;          // yeni okuma eskisini iptal eder
 let currentAudio = null;
 const audioCache = new Map(); // metin → blob URL (en fazla 30)
 
+/** iPhone: mikrofondan sonra ses hoparlöre kayabiliyor; oturumu "oynatma" olarak ayarlayınca bağlı kulaklığa döner. */
+function playbackSession() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* eski tarayıcı */ }
+}
+
 export function stopSpeaking() {
   speakSeq++;
   if (currentAudio) { currentAudio.pause(); currentAudio = null; }
@@ -230,6 +235,7 @@ export function speak(text, { force = false } = {}) {
   const clean = String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").replace(/\s+/g, " ").trim();
   if (!clean) return;
   const parts = splitForSpeech(clean);
+  playbackSession();
   playCloud(parts, seq).catch((e) => {
     // Ayşe Abla'nın sesi her zaman aynı kalsın: tarayıcı sesine yalnızca sunucu hiç yapılandırılmamışsa düşülür
     if (seq === speakSeq && e?.notConfigured) browserSpeak(parts.slice(e?.from || 0).join(" "));
@@ -346,7 +352,7 @@ export function listen({ onText, onEnd, onError } = {}) {
     if (e.error === "not-allowed") onError?.("Mikrofon izni verilmedi. Telefon ayarlarından izin verebilirsiniz.");
     else if (e.error !== "no-speech" && e.error !== "aborted") onError?.("Sesinizi alamadım, bir daha dener misiniz?");
   };
-  rec.onend = () => onEnd?.(finalText.trim());
+  rec.onend = () => { playbackSession(); onEnd?.(finalText.trim()); };
   rec.start();
   return () => rec.stop();
 }
