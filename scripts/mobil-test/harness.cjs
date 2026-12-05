@@ -46,13 +46,14 @@ b=io.BytesIO();im.save(b,"JPEG",quality=70);sys.stdout.buffer.write(b.getvalue()
   } catch { return Buffer.from("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=", "base64"); }
 }
 
+const OWN = new Set(); // ownProducts: giriş yapan kullanıcıya ait gösterilecek ürün kimlikleri (düzenleme modu testi)
 function rest(table, url, headers) {
   const single = /pgrst\.object/.test(headers.accept || "");
   const wrap = (rows) => (single ? (rows[0] ?? null) : rows);
   const id = (url.searchParams.get("id") || "").replace(/^eq\./, "");
   switch (table) {
     case "products": case "product_listing": {
-      let rows = products;
+      let rows = products.map((p) => (OWN.has(p.id) ? { ...p, seller_id: "u1" } : p));
       if (id) rows = rows.filter((p) => p.id === id);
       return wrap(rows);
     }
@@ -67,7 +68,8 @@ function rest(table, url, headers) {
   }
 }
 
-async function open({ width = 390, height = 844, loggedIn = false, deviceScaleFactor = 2 } = {}) {
+async function open({ width = 390, height = 844, loggedIn = false, deviceScaleFactor = 2, ownProducts = [] } = {}) {
+  ownProducts.forEach((i) => OWN.add(i));
   fs.mkdirSync(SHOT_DIR, { recursive: true });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile: true, hasTouch: true });
