@@ -125,7 +125,25 @@ onRoute(({ screen }) => {
   // Başlıktaki arama kutusu ürün listesi dışında temizlenir
   if (screen !== "urunler") document.getElementById("q").value = "";
   expandFab();
+  // Yazı alanı ve yapışık düğmeleri olan ekranlarda Ayşe Abla düğmesi üstüne binmesin (sat formu, sohbet)
+  const hash = location.hash.slice(1);
+  const hideFab = screen === "sat" || /^\/sohbet\//.test(hash);
+  const fab = document.getElementById("assistant-fab");
+  if (fab && !document.getElementById("assistant-panel")?.matches(":not([hidden])")) fab.hidden = hideFab;
 });
+
+// İlk ziyarette Ayşe Abla paneli kendiliğinden açılıp sayfayı kapatmaz: düğme sessizce halka çizerek dikkat çeker,
+// panel kullanıcı dokununca açılır (assistant.js "ayse_intro_done" işaretini görünce karşılamayı atlar).
+function welcomeQuietly() {
+  if (LS.get("ayse_intro_done")) return;
+  LS.set("ayse_intro_done", true);
+  const fab = document.getElementById("assistant-fab");
+  const ring = h("span", { class: "absolute inset-0 rounded-full ring-2 ring-wine/40 animate-ping motion-reduce:animate-none pointer-events-none", "aria-hidden": "true" });
+  fab.append(ring);
+  const stop = () => { ring.remove(); clearTimeout(t); };
+  const t = setTimeout(stop, 12000);
+  fab.addEventListener("click", stop, { once: true });
+}
 
 // Ayşe Abla düğmesi: her sayfada birkaç saniye adıyla görünür, sonra avatara küçülür.
 let fabTimer;
@@ -143,6 +161,17 @@ window.addEventListener("scroll", () => {
 function paintShell() {
   document.querySelectorAll("[data-icon]").forEach((el) => el.insertAdjacentHTML("afterbegin", iconSVG(el.dataset.icon, 24)));
 }
+
+// Altbilgi: telefonda başlıklar akordeon (kapalı başlar), geniş ekranda hepsi açık ve sabit
+function footerAccordion() {
+  const wide = matchMedia("(min-width: 768px)");
+  const groups = [...document.querySelectorAll("#site-footer .ftr-grp")];
+  const sync = () => groups.forEach((d) => { d.open = wide.matches; });
+  groups.forEach((d) => d.addEventListener("toggle", () => { if (wide.matches && !d.open) d.open = true; }));
+  wide.addEventListener("change", sync);
+  sync();
+}
+footerAccordion();
 
 // Başlıktaki arama: sonuçlar "Tüm ürünler" sayfasında gösterilir
 document.getElementById("header-search").addEventListener("submit", (e) => {
@@ -288,6 +317,7 @@ async function main() {
   renderAvatar();
   loadFavorites();
   paintCartCount();
+  welcomeQuietly();
   initAssistant();
   startRouter();
   if (state.authLinkError) toast("Bağlantının süresi dolmuş ya da daha önce kullanılmış. Lütfen yeni bir bağlantı isteyin.", 6000);

@@ -96,16 +96,35 @@ function addBubble(who, text, scroll = true) {
   if (scroll) log.scrollTop = log.scrollHeight;
 }
 
+let scrim = null;
+const isPhone = () => window.matchMedia("(max-width: 899px)").matches;
+
 export function open() {
   if (panel().hidden) {
     panel().hidden = false;
+    fab().classList.remove("attn", "has-msg");
+    fab().setAttribute("aria-expanded", "true");
+    if (scrim) scrim.hidden = false;
+    document.documentElement.classList.add("assistant-open");
+    log.scrollTop = log.scrollHeight;
+    panel().focus({ preventScroll: true });
     track("assistant_opened", { screen: currentScreen() });
   }
 }
 
 export function close() {
+  const wasOpen = !panel().hidden;
   panel().hidden = true;
+  if (scrim) scrim.hidden = true;
+  document.documentElement.classList.remove("assistant-open");
+  fab().setAttribute("aria-expanded", "false");
   stopSpeaking();
+  if (wasOpen && isPhone()) fab().focus({ preventScroll: true });
+}
+
+/** Panel kapalıyken gelen mesaj: panel kendiliğinden açılmaz, yüzen düğme hafifçe nabız atar. */
+function markUnread() {
+  fab().classList.add("attn", "has-msg");
 }
 
 /** Ayşe Abla konuşur: balon + sesli okuma + seçenek düğmeleri. */
@@ -114,7 +133,7 @@ export function say(text, buttons = [], { open: doOpen = true } = {}) {
   addBubble("them", text);
   history.push({ role: "assistant", content: text });
   save();
-  speak(text);
+  if (panel().hidden) markUnread(); else speak(text); // kapalı panelde sesli okuma yapılmaz
   setChoices(buttons);
 }
 
@@ -221,7 +240,7 @@ function nudge(text, buttons) {
   LS.set("ayse_last_nudge", Date.now());
   fab().classList.add("nudge");
   setTimeout(() => fab().classList.remove("nudge"), 4000);
-  say(text, buttons);
+  say(text, buttons, { open: false });
 }
 
 function snooze() {
@@ -234,7 +253,8 @@ function snooze() {
 const later = { label: "Sonra", action: snooze };
 
 function firstVisit() {
-  say("Hoş geldiniz! Ben Ayşe Abla. Burada size yardım edeceğim.");
+  // Panel kendiliğinden açılmaz: yalnız küçük düğme nabız atar, dokunan açar
+  say("Hoş geldiniz! Ben Ayşe Abla. Burada size yardım edeceğim.", [], { open: false });
   setTimeout(() => say("Bugün ne yapmak istersiniz?", [
     { label: "Bir şey satmak istiyorum", primary: true, action: () => {
       say("Ne güzel! Hadi ilkini birlikte satışa çıkaralım. 3 dakika sürer.", [
@@ -249,7 +269,7 @@ function firstVisit() {
       ]);
     } },
     { label: "Sadece bakıyorum", action: () => { say("Tabii, rahatça gezin. Ben buradayım.", []); setTimeout(close, 2500); } },
-  ]), 700);
+  ], { open: false }), 700);
 }
 
 function resetIdle() {
@@ -311,7 +331,7 @@ export function askFeedback(key, question, answers, onAnswer) {
       LS.set("feedback_snooze_until", Date.now() + 7 * 864e5); // o hafta tekrar sorulmaz
       say("Tabii, acele yok."); setTimeout(close, 2000);
     } },
-  ]);
+  ], { open: false });
   return true;
 }
 
@@ -366,6 +386,27 @@ export function assistantEvent(event, payload) {
 // ---------- Başlat ----------
 export function initAssistant() {
   buildPanel();
+  // Telefonda panel açılınca arkası hafifçe kararır; boş yere dokunmak paneli kapatır
+  scrim = h("div", { class: "assistant-scrim", hidden: true, onclick: close });
+  panel().before(scrim);
+  panel().setAttribute("tabindex", "-1");
+  panel().setAttribute("aria-modal", "true");
+  fab().setAttribute("aria-expanded", "false");
+  fab().setAttribute("aria-haspopup", "dialog");
+  document.addEventListener("keydown", (e) => {
+    if (panel().hidden || document.querySelector("#sheet-root > .sheet-backdrop:not(.closing)")) return;
+    if (e.key === "Escape") { e.preventDefault(); close(); return; }
+    if (e.key !== "Tab") return;
+    const items = [...panel().querySelectorAll("button:not([disabled]), input, a[href]")].filter((n) => n.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (!panel().contains(document.activeElement) || document.activeElement === panel()) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  // Android geri tuşu (Capacitor): açık panel önce kapanır
+  window.addEventListener("femoria:back", (e) => { if (!e.defaultPrevented && !panel().hidden) { close(); e.preventDefault?.(); } });
+  if (!LS.get("ayse_intro_done")) fab().classList.add("attn"); // ilk açılışta yalnız küçük düğme nabız atar
   // Çıkışta (ya da kullanıcı değişince) konuşma geçmişi silinir
   let lastUser = state.user?.id ?? null;
   onChange((s) => {

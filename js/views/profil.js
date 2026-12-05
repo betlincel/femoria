@@ -96,11 +96,11 @@ export default async function render(root) {
     h("button", { role: "tab", "aria-selected": String(tab === k), class: `min-h-11 rounded-lg text-sm font-semibold text-center ${tab === k ? "bg-white text-wine shadow-sm" : "text-muted"}`, onclick: () => { tab = k; drawTabs(); loadTab(); } }, l)));
 
   root.append(h("div", { class: "tw-scope space-y-5 pb-4" },
-    h("div", { class: "bg-white border border-line rounded-2xl p-4 flex items-center gap-4" }, avatar, avatarInput,
+    h("div", { class: "bg-white border border-line rounded-2xl p-4 flex items-start gap-4" }, avatar, avatarInput,
       h("div", { class: "min-w-0 flex-1" },
         h("h1", { class: "font-display text-2xl text-wine leading-tight truncate" }, p.full_name || "Adınız"),
         h("div", { class: "text-xs text-muted flex items-center gap-1.5 mt-1" }, icon("calendar", 14), months ? `Femoria'da ${months} aydır` : "Femoria'ya yeni katıldınız"),
-        state.user.email ? h("div", { class: "text-xs text-muted flex items-center gap-1.5 mt-0.5 min-w-0" }, icon("mail", 14), h("span", { class: "truncate" }, state.user.email), p.email_verified ? h("span", { class: "shrink-0 rounded-full bg-green-50 text-green-700 px-2 py-0.5 font-semibold" }, "Doğrulandı") : null) : null,
+        state.user.email ? h("div", { class: "text-xs text-muted flex items-center gap-1.5 mt-0.5 min-w-0" }, icon("mail", 14), h("span", { class: "truncate" }, state.user.email), p.email_verified ? h("span", { class: "shrink-0 text-[#0B6B2E] font-semibold" }, "· doğrulandı") : null) : null,
         h("a", { class: "inline-flex items-center min-h-11 text-sm font-semibold text-wine", href: "#/ayarlar" }, "Profili düzenle"),
       ),
     ),
@@ -119,7 +119,7 @@ export default async function render(root) {
     earningsEl.replaceChildren(
       h("div", { class: "flex items-center justify-between mb-3" }, h("h2", { class: "font-display text-lg text-ink" }, "Kazancım"), h("span", { class: "text-xs font-semibold rounded-full bg-wine-soft text-wine px-2.5 py-1" }, "Bu ay")),
       h("div", { class: "grid grid-cols-2 gap-3" },
-        h("div", { class: "rounded-xl bg-wine-soft/60 p-3" }, h("div", { class: "font-display text-2xl text-wine" }, e.items_sold), h("div", { class: "text-xs text-muted" }, "ürün sattınız")),
+        h("div", { class: "rounded-xl bg-wine-soft/60 p-3" }, h("div", { class: "font-display text-2xl text-wine" }, String(e.items_sold ?? 0)), h("div", { class: "text-xs text-muted" }, "ürün sattınız")),
         h("div", { class: "rounded-xl bg-wine-soft/60 p-3" }, h("div", { class: "font-display text-2xl text-wine" }, formatPrice(e.total)), h("div", { class: "text-xs text-muted" }, "toplam kazanç")),
       ),
       e.new_neighbors ? h("p", { class: "text-xs text-muted mt-3 flex items-center gap-1.5" }, icon("users", 14), `Bu ay ${e.new_neighbors} yeni komşuya ulaştınız.`) : null,
@@ -132,7 +132,7 @@ export default async function render(root) {
       const items = await myProducts().catch(() => []);
       tabBody.replaceChildren(...(items.length
         ? [h("div", { class: "pgrid pgrid-4" }, items.map((it) => { const c = productCard(it); c.querySelector(".meta").prepend(h("span", { class: `chip ${it.status === "satista" ? "chip-ok" : ""}` }, STATUS[it.status] || it.status)); return c; }))]
-        : [empty("camera", "Henüz ürün koymadınız", "İlk ürününüzü bugün çekin; gerisini birlikte hallederiz.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/sat" }, "Bir şey sat"))]));
+        : [empty("camera", "Henüz ürün koymadınız", "İlk ürününüzü bugün çekin; gerisini birlikte hallederiz.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/sat" }, "İlk ürünümü koyayım"))]));
     } else {
       const orders = await myPurchases().catch(() => []);
       tabBody.replaceChildren(...(orders.length

@@ -23,11 +23,11 @@ export default async function render(root, { query } = {}) {
   const followsEl = h("div", { hidden: true });
   const shownCount = () => items.filter((p) => isFavorite(p.id)).length;
   const drawTabs = () => tabsEl.replaceChildren(...[["urunler", `Ürünler${items.length ? ` (${shownCount()})` : ""}`], ["saticilar", `Satıcılar${sellers?.length ? ` (${sellers.length})` : ""}`]].map(([k, l]) =>
-    h("button", { type: "button", role: "tab", "aria-selected": String(tab === k), class: `min-h-11 rounded-lg text-sm font-semibold text-center ${tab === k ? "bg-white text-wine shadow-sm" : "text-muted"}`, onclick: () => { tab = k; show(); } }, l)));
+    h("button", { type: "button", role: "tab", "aria-selected": String(tab === k), class: `min-h-11 rounded-lg text-sm font-semibold text-center transition-all ${tab === k ? "bg-white text-wine shadow-sm" : "text-muted"}`, onclick: () => { tab = k; show(); } }, l)));
   const show = () => { list.hidden = tab !== "urunler"; followsEl.hidden = tab !== "saticilar"; drawTabs(); };
   root.append(h("div", { class: "tw-scope space-y-4" },
-    breadcrumb(["Ana sayfa", "#/"], ["Favorilerim"]),
-    h("h1", { class: "font-display text-3xl text-wine" }, "Favorilerim"),
+    h("div", { class: "hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Favorilerim"])),
+    h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink pt-1" }, "Favorilerim"),
     tabsEl, list, followsEl));
   show();
 
@@ -37,17 +37,17 @@ export default async function render(root, { query } = {}) {
     list.replaceChildren(shown.length
       ? productGrid(shown)
       : h("div", { class: "bg-white border border-line rounded-2xl" }, empty("heart", "Henüz favoriniz yok",
-          "Beğendiğiniz ürünlerdeki kalbe dokunun; burada toplansın.",
-          h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/urunler" }, "Ürünlere bak"))));
+          "Beğendiğiniz ürünlerdeki kalbe dokunun, hepsi burada sizi beklesin.",
+          h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/urunler" }, "Ürünlere göz atın"))));
     drawTabs();
   };
   const drawSellers = () => {
     followsEl.replaceChildren(sellers.length
-      ? h("div", { class: "bg-white border border-line rounded-2xl overflow-hidden" }, sellers.map((s) => h("a", { class: "flex items-center gap-3 px-4 min-h-[68px] border-t border-line first:border-t-0 active:bg-wine-soft", href: `#/magaza/${s.id}` },
+      ? h("div", { class: "bg-white border border-line rounded-2xl overflow-hidden" }, sellers.map((s) => h("a", { class: "flex items-center gap-3 px-4 min-h-[68px] border-t border-line first:border-t-0 active:bg-wine-soft transition-colors", href: `#/magaza/${s.id}` },
           h("span", { class: "shrink-0 w-12 h-12 rounded-full overflow-hidden bg-wine-soft text-wine font-bold grid place-items-center" }, safeImageUrl(s.avatar_url) ? h("img", { src: safeImageUrl(s.avatar_url), alt: "", class: "w-full h-full object-cover" }) : (s.full_name || "?")[0].toLocaleUpperCase("tr-TR")),
           h("span", { class: "flex-1 min-w-0" }, h("strong", { class: "block truncate" }, s.full_name || "Komşu"), s.bio ? h("span", { class: "block truncate text-xs text-muted" }, s.bio) : null),
           h("span", { class: "text-muted/60" }, icon("chevron-right", 18)))))
-      : h("div", { class: "bg-white border border-line rounded-2xl" }, empty("users", "Henüz satıcı takip etmiyorsunuz", "Beğendiğiniz bir satıcının mağazasında \"Takip et\"e dokunun.")));
+      : h("div", { class: "bg-white border border-line rounded-2xl" }, empty("users", "Henüz bir satıcı takip etmiyorsunuz", "Beğendiğiniz bir satıcının mağazasında \"Takip et\"e dokunun; yeni ürünlerini kaçırmazsınız.")));
     drawTabs();
   };
 
@@ -57,7 +57,7 @@ export default async function render(root, { query } = {}) {
     draw();
   } catch (e) {
     console.error("[Favoriler]", e);
-    list.replaceChildren(h("div", { class: "card" }, empty("alert", "Favoriler yüklenemedi", "İnternet bağlantınızı kontrol edip sayfayı yenileyin.")));
+    list.replaceChildren(h("div", { class: "card" }, empty("alert", "Favoriler yüklenemedi", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", onclick: () => { root.replaceChildren(); render(root, { query }); } }, "Yeniden dene"))));
     return;
   }
   // Takip ettiğim satıcılar

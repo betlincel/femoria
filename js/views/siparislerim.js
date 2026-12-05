@@ -7,7 +7,7 @@ import { state, LS } from "../store.js";
 import {
   myPaidOrders, confirmOrder, cancelPaidOrder, setShipment, writeReview, openDispute, myOffers, respondOffer, makeOffer, photoUrl, track,
 } from "../api.js";
-import { breadcrumb, addProductToCart } from "../components.js";
+import { breadcrumb, addProductToCart, emptyBlock } from "../components.js";
 import { removeFromCart } from "../cart.js";
 import { requireAuth, navigate } from "../router.js";
 import { CARGO_NAMES as CARGO, cleanTracking, trackingUrl } from "../shipping.js";
@@ -20,7 +20,7 @@ const safeNote = (t) => {
 // Sunucudaki zamanlayıcıyla aynı süreler (SHIP_DAYS, CONFIRM_DAYS)
 const SHIP_DAYS = 5, CONFIRM_DAYS = 7;
 const DISPUTE_REASONS = ["Ürün gelmedi", "Ürün hasarlı geldi", "Ürün tarifinden farklı", "Eksik ürün geldi", "Diğer"];
-const BTN = "inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60";
+const BTN = "inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-full text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 motion-reduce:transition-none";
 const B_P = `${BTN} bg-wine text-white hover:bg-wine-hover`;
 const B_S = `${BTN} border border-line bg-white text-ink hover:border-wine hover:text-wine`;
 const B_G = `${BTN} text-muted hover:text-wine hover:bg-surface`;
@@ -82,12 +82,12 @@ export default async function render(root, { query }) {
     if (!orders.length) {
       list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" },
         asSeller
-          ? emptyState("package", "Henüz online satışın yok", "Online ödeme almak için ödeme hesabını bağla; siparişler burada görünür.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla"))
-          : emptyState("bag", "Henüz online siparişin yok", "Beğendiğin ürünleri sepete ekleyip güvenle ödeyebilirsin.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere göz at"))));
+          ? emptyBlock("package", "Henüz online satışınız yok", "Kartla ödeme almak için ödeme hesabınızı bağlayın; siparişler burada görünür.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla"))
+          : emptyBlock("bag", "Henüz online siparişiniz yok", "Beğendiğiniz ürünleri sepete ekleyip güvenle ödeyebilirsiniz.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere göz atın"))));
       return;
     }
     if (!shown.length) {
-      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("package", "Bu durumda sipariş yok", "Başka bir durum seçin.",
+      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyBlock("package", "Bu durumda sipariş yok", "Başka bir durum seçin.",
         h("button", { type: "button", class: B_S, onclick: () => { filter = "hepsi"; drawChips(); drawOrders(); } }, "Tümünü göster"))));
       return;
     }
@@ -102,7 +102,7 @@ export default async function render(root, { query }) {
       drawChips(); drawOrders();
     } catch (e) {
       console.error("[Siparişlerim]", e);
-      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyState("alert", "Siparişler yüklenemedi", "İnternet bağlantınızı kontrol edip sayfayı yenileyin.")));
+      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyBlock("alert", "Siparişler yüklenemedi", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: B_P, onclick: load }, "Yeniden dene"))));
     }
   }
 
@@ -137,7 +137,7 @@ export default async function render(root, { query }) {
     const secondary = [];
     const busy = (btn, fn) => async () => {
       btn.disabled = true;
-      try { await fn(); } catch (e) { toast(e.message || "İşlem yapılamadı.", 6000); btn.disabled = false; }
+      try { await fn(); } catch (e) { toast(e.message || "İşlem tamamlanamadı. Birazdan yeniden deneyin.", 6000); btn.disabled = false; }
     };
     let cancelBtn = null, editShip = null;
 
@@ -157,7 +157,7 @@ export default async function render(root, { query }) {
         const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("check", "Teslim aldım"));
         b.onclick = busy(b, async () => {
           if (!(await ask("Ürünü teslim aldınız mı?", "Onayladığınızda ödeme satıcıya aktarılır. Ürünü almadıysanız onaylamayın.", "Evet, teslim aldım", "Vazgeç"))) { b.disabled = false; return; }
-          await confirmOrder(o.id); toast("Teşekkürler! Ödeme satıcıya aktarılıyor."); track("order_confirmed", {}); load();
+          await confirmOrder(o.id); toast("Teşekkürler. Ödeme satıcıya aktarılıyor."); track("order_confirmed", {}); load();
         });
         primary = b;
         if (o.dispute_status !== "acik") secondary.push(h("button", { type: "button", class: B_S, onclick: () => disputeSheet(o) }, ...withIcon("alert", "Sorun bildir")));
@@ -239,7 +239,7 @@ export default async function render(root, { query }) {
         type: "button", role: "radio", "aria-checked": String(reason === r), "aria-pressed": String(reason === r), onclick: () => { reason = r; paint(); } }, r)));
       paint();
       const send = h("button", { type: "button", class: B_P, onclick: async () => {
-        if (!reason) return toast("Sorunu seçin.");
+        if (!reason) return toast("Lütfen sorunu seçin.");
         send.disabled = true;
         try { await openDispute(o.id, reason, note.trim()); close(); toast("Sorun bildirildi. Ödeme satıcıya aktarılmayacak; satıcı ve ekibimiz bilgilendirildi."); load(); }
         catch (e) { toast(e.message || "Gönderilemedi."); send.disabled = false; }
@@ -256,7 +256,7 @@ export default async function render(root, { query }) {
   function trackBox(o) {
     const url = trackingUrl(o.cargo_company, o.tracking_no);
     const copy = h("button", { type: "button", class: `${B_S} flex-1`, onclick: async () => {
-      try { await navigator.clipboard.writeText(o.tracking_no); toast("Takip numarası kopyalandı."); } catch { toast("Kopyalanamadı; numarayı elle seçin."); }
+      try { await navigator.clipboard.writeText(o.tracking_no); toast("Takip numarası kopyalandı."); } catch { toast("Kopyalanamadı. Numarayı elle seçip kopyalayabilirsiniz."); }
     } }, "Kopyala");
     return h("div", { class: "p-3 rounded-xl bg-surface space-y-2.5" },
       h("div", { class: "flex items-center gap-2.5 text-sm text-ink" }, h("span", { class: "text-wine" }, icon("truck", 18)),
@@ -279,7 +279,7 @@ export default async function render(root, { query }) {
       try { await setShipment(o.id, company, no); toast(editing ? "Takip numarası güncellendi." : "Alıcıya takip numarası gönderildi."); load(); }
       catch (err) { toast(err.message || "Kaydedilemedi."); b.disabled = false; }
     } },
-      editing ? null : h("p", { class: "m-0 text-sm font-semibold text-ink" }, "Kargo bilgisini gir"),
+      editing ? null : h("p", { class: "m-0 text-sm font-semibold text-ink" }, "Kargo bilgisini girin"),
       h("select", { class: fld, "aria-label": "Kargo firması", onchange: (e) => (company = e.target.value) }, CARGO.map((c) => h("option", { value: c, selected: c === company }, c))),
       h("input", { class: fld, placeholder: "Takip numarası", "aria-label": "Takip numarası", maxlength: 40, value: tracking, oninput: (e) => (tracking = e.target.value) }),
       b);
@@ -297,7 +297,7 @@ export default async function render(root, { query }) {
         onclick: () => { rating = n; paint(); } }, "★")));
       paint();
       const send = h("button", { type: "button", class: B_P, onclick: async () => {
-        if (!rating) return toast("Yıldız seçin.");
+        if (!rating) return toast("Lütfen yıldız seçin.");
         send.disabled = true;
         try { await writeReview(o.id, rating, comment.trim()); close(); toast("Teşekkürler, puanınız kaydedildi."); load(); }
         catch (e) { toast(e.message || "Kaydedilemedi."); send.disabled = false; }
@@ -314,13 +314,13 @@ export default async function render(root, { query }) {
   const OFFER = { bekliyor: "Cevap bekleniyor", karsi: "Karşı teklif", kabul: "Kabul edildi", red: "Reddedildi", iptal: "İptal / süresi doldu", kullanildi: "Satın alındı" };
   function drawOffers(offers) {
     if (!offers.length) {
-      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" }, emptyState("tag", "Henüz teklif yok", "Ürün sayfasında \"Teklif ver\" ile fiyat önerebilirsiniz.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere bak"))));
+      list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" }, emptyBlock("tag", "Henüz teklif yok", "Beğendiğiniz bir ürünün sayfasında \"Teklif ver\"e dokunarak fiyat önerebilirsiniz.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere göz atın"))));
       return;
     }
     list.replaceChildren(...offers.map((o) => {
       const p = o.products || {};
       const actions = h("div", { class: "flex flex-wrap gap-2.5" });
-      const run = (btn, fn, msg) => async () => { btn.disabled = true; try { await fn(); toast(msg); load(); } catch (e) { toast(e.message || "Yapılamadı."); btn.disabled = false; } };
+      const run = (btn, fn, msg) => async () => { btn.disabled = true; try { await fn(); toast(msg); load(); } catch (e) { toast(e.message || "Şu an yapılamadı. Birazdan yeniden deneyin."); btn.disabled = false; } };
       const btn = (cls, label, fn, msg) => { const b = h("button", { type: "button", class: ({ "btn-primary": B_P, "btn-ghost": B_G, "btn-secondary": B_S })[cls] || B_S }, label); b.onclick = run(b, fn, msg); return b; };
       if (!o.mine && o.status === "bekliyor") {
         actions.append(

@@ -2,7 +2,7 @@
 import { h, loading, emptyState, toast, icon, withIcon, monthsSince, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
 import { sellerStore, sellerReviews, setFollow } from "../api.js";
-import { productGrid, breadcrumb } from "../components.js";
+import { productGrid, breadcrumb, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
 import { requireAuth } from "../router.js";
 import { reportLink } from "../report.js";
 
@@ -16,7 +16,7 @@ export default async function render(root, { params: [id] }) {
   const store = await sellerStore(id).catch((e) => { console.error("[Mağaza]", e); return null; });
   root.replaceChildren();
   if (!store) {
-    root.append(h("div", { class: "card" }, emptyState("user", "Mağaza bulunamadı", "Bu satıcı hesabını kapatmış olabilir.", h("a", { class: "btn btn-primary", href: "#/urunler" }, "Ürünlere bak"))));
+    root.append(h("div", { class: "card" }, emptyBlock("user", "Bu mağazaya ulaşamadık", "Satıcı hesabını kapatmış ya da bağlantınız kopmuş olabilir.", h("div", { class: "flex flex-col gap-2" }, h("button", { class: PILL_PRIMARY, onclick: () => { root.replaceChildren(); render(root, { params: [id] }); } }, "Yeniden dene"), h("a", { class: PILL_SECONDARY, href: "#/urunler" }, "Ürünlere göz atın")))));
     return;
   }
   const { profile: p, stats: s } = store;
@@ -30,7 +30,7 @@ export default async function render(root, { params: [id] }) {
   const followersEl = h("span");
   const paintFollow = () => {
     followBtn.replaceChildren(...withIcon(following ? "check" : "plus", following ? "Takip ediliyor" : "Takip et"));
-    followBtn.className = `inline-flex w-full items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors ${following ? "bg-wine-soft text-wine" : "bg-wine text-white"}`;
+    followBtn.className = `inline-flex w-full items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-all active:scale-[0.97] ${following ? "bg-wine-soft text-wine" : "bg-wine text-white"}`;
     followBtn.setAttribute("aria-pressed", String(following));
     followersEl.textContent = followers;
   };
@@ -41,9 +41,9 @@ export default async function render(root, { params: [id] }) {
       await setFollow(id, !following);
       following = !following;
       followers += following ? 1 : -1;
-      toast(following ? `${name} takip ediliyor. Yeni ürünleri ana sayfanızda öne çıkar.` : "Takip bırakıldı.");
+      toast(following ? `${name} takip ediliyor. Yeni ürünleri ana sayfanızda öne çıkar.` : "Takipten çıktınız.");
       paintFollow();
-    } catch (e) { toast(e.message || "Yapılamadı."); }
+    } catch (e) { toast(e.message || "Şu an yapılamadı. Birazdan yeniden deneyin."); }
     followBtn.disabled = false;
   };
   paintFollow();
@@ -62,8 +62,8 @@ export default async function render(root, { params: [id] }) {
   async function drawBody() {
     if (tab === "urunler") {
       body.replaceChildren(store.products.length ? productGrid(store.products) : h("div", { class: "card" },
-        emptyState("bag", "Şu an satışta ürün yok", mine ? "İlk ürününüzü ekleyin." : "Takip ederseniz yeni ürünleri kaçırmazsınız.",
-          mine ? h("a", { class: "btn btn-primary", href: "#/sat" }, "Ürün ekle") : null)));
+        emptyBlock("bag", "Tezgâh şu an boş", mine ? "İlk ürününüzü ekleyerek başlayın." : "Takip ederseniz yeni ürünleri kaçırmazsınız.",
+          mine ? h("a", { class: PILL_PRIMARY, href: "#/sat" }, "Ürün ekle") : null)));
       return;
     }
     body.replaceChildren(loading());
@@ -73,13 +73,13 @@ export default async function render(root, { params: [id] }) {
         h("span", { class: "text-xs text-muted" }, new Date(r.created_at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))),
       r.product_title ? h("div", { class: "text-xs text-muted" }, r.product_title) : null,
       r.comment ? h("p", { class: "text-sm text-ink/90 leading-relaxed m-0 break-words" }, r.comment) : null)))
-      : h("div", { class: "card" }, emptyState("award", "Henüz yorum yok", "Teslim alınan siparişlerden sonra alıcılar puan verebilir.")));
+      : h("div", { class: "card" }, emptyBlock("award", "Henüz yorum yok", "Alıcılar, siparişlerini teslim aldıktan sonra puan verebilir.")));
   }
 
   const initial = name[0].toLocaleUpperCase("tr-TR");
   root.append(h("div", { class: "tw-scope max-w-5xl mx-auto w-full pb-6" },
     h("div", { class: "hidden md:block px-6 pt-6" }, breadcrumb(["Ana sayfa", "#/"], ["Mağazalar", "#/urunler"], [name])),
-    h("section", { class: "md:mt-4 md:mx-6 md:rounded-2xl overflow-hidden border-b md:border border-line bg-white" },
+    h("section", { class: "mt-2 md:mt-4 md:mx-6 rounded-2xl overflow-hidden border border-line bg-white" },
       h("div", { class: "h-20 md:h-28 bg-gradient-to-br from-wine to-[#A34B67]" }),
       h("div", { class: "px-4 pb-4" },
         h("div", { class: "flex items-end justify-between gap-3 -mt-10" },
@@ -88,12 +88,12 @@ export default async function render(root, { params: [id] }) {
           h("div", { class: "pb-1 w-40" }, mine ? h("a", { class: "inline-flex w-full items-center justify-center min-h-[44px] rounded-full border border-wine text-wine text-sm font-semibold", href: "#/profil" }, "Profilime git") : followBtn)),
         h("h1", { class: "mt-2 font-display text-2xl font-semibold text-ink break-words" }, name),
         h("div", { class: "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted" },
-          s.rating ? h("span", { class: "inline-flex items-center gap-1" }, starsText(s.rating), ` ${String(s.rating).replace(".", ",")} (${s.review_count} yorum)`) : h("span", {}, "Henüz puan yok"),
+          s.rating ? h("span", { class: "inline-flex items-center gap-1" }, starsText(s.rating), ` ${String(s.rating).replace(".", ",")} (${s.review_count} yorum)`) : h("span", {}, "Henüz puanı yok"),
           h("span", {}, months > 0 ? `${months} aydır Femoria'da` : "Femoria'ya yeni katıldı"),
           p.email_verified || p.phone_verified ? h("span", { class: "inline-flex items-center gap-1 text-[#275633] font-medium" }, icon("shield-check", 14), "Doğrulanmış") : null,
           p.payout_ready ? h("span", { class: "inline-flex items-center gap-1 text-wine font-medium" }, icon("lock", 14), "Güvenli ödeme") : null),
         p.bio ? h("p", { class: "mt-3 text-[15px] text-ink/90 leading-relaxed break-words m-0" }, p.bio)
-          : mine ? h("a", { class: "mt-3 inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-wine", href: "#/ayarlar?bolum=magaza" }, ...withIcon("pencil", "Mağaza tanıtımı ekleyin (Ayşe Abla yardım eder)")) : null,
+          : mine ? h("a", { class: "mt-3 inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-wine", href: "#/ayarlar?bolum=magaza" }, ...withIcon("pencil", "Mağazanıza kısa bir tanıtım yazın (Ayşe Abla yardımcı olur)")) : null,
         h("div", { class: "mt-3 flex divide-x divide-line rounded-xl bg-surface border border-line" },
           stat(followersEl, "takipçi"), stat(h("span", {}, s.sold || 0), "satış"), stat(h("span", {}, s.active || 0), "ürün")),
         mine ? null : h("div", { class: "mt-2 flex justify-center" }, reportLink({ reportedId: id, label: "Mağazayı şikâyet et", next: `/magaza/${id}` })))),

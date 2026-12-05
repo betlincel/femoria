@@ -124,6 +124,8 @@ export default async function render(root, { query }) {
     body.append(h("p", { class: "flex gap-2 rounded-xl bg-wine-soft p-4 text-sm" }, icon("alert", 20), NOT_CONFIGURED));
     return;
   }
+  const fieldWrap = (id, label, input, hint) => h("div", {}, h("label", { for: id, class: AUTH_LABEL }, label), input, hint ? h("p", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, hint) : null);
+  const emailInput = (value = "") => h("input", { class: AUTH_INPUT, id: "email", type: "email", inputmode: "email", autocomplete: "email", autocapitalize: "none", autocorrect: "off", spellcheck: "false", enterkeyhint: "next", required: true, value, placeholder: "ornek@eposta.com" });
   if (state.user) return finish();
 
   const drawTabs = () => tabs.replaceChildren(...[["signin", "Giriş yap"], ["signup", "Üye ol"]].map(([k, l]) =>
@@ -136,8 +138,6 @@ export default async function render(root, { query }) {
     if (mode === "signup") signUpForm();
     else signInForm();
   }
-  const fieldWrap = (id, label, input, hint) => h("div", {}, h("label", { for: id, class: AUTH_LABEL }, label), input, hint ? h("p", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, hint) : null);
-  const emailInput = (value = "") => h("input", { class: AUTH_INPUT, id: "email", type: "email", inputmode: "email", autocomplete: "email", autocapitalize: "none", autocorrect: "off", spellcheck: "false", enterkeyhint: "next", required: true, value, placeholder: "ornek@eposta.com" });
 
   // ---------- Giriş ----------
   function signInForm(prefillEmail = "") {
