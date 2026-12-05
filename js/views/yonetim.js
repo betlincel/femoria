@@ -18,11 +18,12 @@ export default async function render(root, { query }) {
   }
   let tab = TABS.some(([k]) => k === query.sekme) ? query.sekme : (LS.get("admin_tab") || "ozet");
   const body = h("div", { class: "stack" });
-  const tabs = h("div", { class: "tabs admin-tabs", role: "tablist" });
+  const tabs = h("div", { class: "tw-scope no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1", role: "tablist" });
   root.append(pageTitle("Yönetim", { back: true }), tabs, body);
 
   const drawTabs = () => tabs.replaceChildren(...TABS.map(([k, l]) => h("button", {
     type: "button", role: "tab", "aria-selected": String(tab === k),
+    class: `min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[15px] font-bold ${tab === k ? "border-wine bg-wine text-white" : "border-line bg-white text-ink"}`,
     onclick: () => { tab = k; LS.set("admin_tab", k); drawTabs(); load(); },
   }, l)));
 

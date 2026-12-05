@@ -1,16 +1,17 @@
-// Sat — adım adım ürün ekleme: 1 Fotoğraf → 2 Ürün bilgisi → 3 Fiyat → 4 Teslimat (ve konum).
-// Her adımda yalnız o adımın alanları görünür; "Devam" o adımı kontrol eder, geri dönülebilir.
+// Sat — tam ekran adımlar: 1 Fotoğraf → 2 Ürün bilgisi → 3 Fiyat ve stok → 4 Teslimat ve konum → 5 Özet.
+// Üstte geri oku ve ilerleme çubuğu, altta yapışık "Devam" düğmesi; her adım kendi alanlarını denetler.
 // Ayşe Abla'ya sesle anlatılırsa ad / açıklama / tür kendiliğinden dolar.
 // Üyelik ürün yüklemenin önüne konmaz: giriş/üyelik yalnızca "Satışa çıkar" anında istenir.
 // Yarım iş her değişiklikte otomatik saklanır (localStorage).
 // Düzenleme: #/sat?duzenle=<ürün kimliği> aynı formu ürünün bilgileriyle açar ("Değişiklikleri kaydet").
-import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, withIcon, iconCircle, statusScreen, speak, tidyTitle, tidyText, recompressImage, urlToDataUrl, imageFileProblem } from "../ui.js";
+import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, speak, tidyTitle, tidyText, recompressImage, urlToDataUrl, imageFileProblem } from "../ui.js";
 import { state, LS } from "../store.js";
 import { COMMISSION_RATE } from "../config.js";
 import { matchCategory, groupSlugOf } from "../categories-data.js";
 import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track, editPhotoWithAI } from "../api.js";
 import { AI_NOTE, BG_STYLES, hasAiNote, stripAiNote, withAiNote } from "../ai-images.js";
-import { pageTitle, categoryTiles, askLocation, pickLocation } from "../components.js";
+import { askLocation, pickLocation } from "../components.js";
+import { categoryIconName } from "../icons.js";
 import { navigate, requireAuth } from "../router.js";
 import { assistantEvent } from "../assistant.js";
 
@@ -33,7 +34,17 @@ function loadDraft() {
   return d;
 }
 
-const DELIVERY = [["elden", "users", "Elden teslim"], ["kargo", "package", "Kargo"], ["ikisi", "repeat", "İkisi de"]];
+const DELIVERY = [
+  ["elden", "users", "Elden teslim", "Alıcıyla buluşup teslim edersiniz."],
+  ["kargo", "package", "Kargo", "Siz kargoya verirsiniz, ödeme güvenle size aktarılır."],
+  ["ikisi", "repeat", "İkisi de", "Alıcı hangisini isterse onu yaparsınız."],
+];
+
+// Ortak Tailwind sınıfları
+const INPUT = "w-full min-h-[52px] rounded-xl border border-line bg-white px-4 text-base text-ink outline-none focus:border-wine focus:ring-2 focus:ring-wine/20 group-[.has-error]:border-red-600";
+const CARD = "rounded-2xl border border-line bg-white";
+const PILL = "inline-flex items-center justify-center gap-1.5 rounded-full font-bold";
+const HEAD = "font-display text-[26px] leading-tight text-wine";
 
 export default async function render(root, { query = {} } = {}) {
   // ---------- Düzenleme modu ----------
@@ -43,7 +54,9 @@ export default async function render(root, { query = {} } = {}) {
     if (!requireAuth(`/sat?duzenle=${editId}`)) return;
     original = await getProduct(editId).catch(() => null);
     if (!original || original.seller_id !== state.user.id) {
-      root.append(pageTitle("Ürünü düzenle"), h("div", { class: "card" }, h("p", {}, "Bu ürünü düzenleyemezsiniz."), h("a", { class: "btn btn-primary", href: "#/profil" }, "Ürünlerime dön")));
+      root.append(h("div", { class: "tw-scope py-10 text-center" },
+        h("p", { class: "mb-4 text-ink" }, "Bu ürünü düzenleyemezsiniz."),
+        h("a", { class: `${PILL} min-h-12 bg-wine px-6 text-white`, href: "#/profil" }, "Ürünlerime dön")));
       return;
     }
   }
@@ -59,11 +72,14 @@ export default async function render(root, { query = {} } = {}) {
   syncAi();
   const originals = new Map(); // düzenlenmiş fotoğraf → { src, ai }: düzenlemeden önceki hâli (yalnız bu sayfa açıkken, hafızada)
   const aiUsed = () => draft.ai.some(Boolean);
-  // Adım adım: 0 Fotoğraf · 1 Ürün bilgisi · 2 Fiyat · 3 Teslimat
-  const STEPS = [["Fotoğraf", ["photos"]], ["Ürün bilgisi", ["f-title", "category"]], ["Fiyat", ["f-price"]], ["Teslimat", ["delivery", "location"]]];
-  let step = editId ? 0 : Math.min(3, Math.max(0, Number(draft.wizStep) || 0));
+  // 0 Fotoğraf · 1 Ürün bilgisi · 2 Fiyat ve stok · 3 Teslimat ve konum · 4 Özet
+  const STEPS = [["Fotoğraf", ["photos"]], ["Ürün bilgisi", ["f-title", "category"]], ["Fiyat ve stok", ["f-price"]], ["Teslimat ve konum", ["delivery", "location"]], ["Özet", []]];
+  const LAST = STEPS.length - 1;
+  let step = editId ? 0 : Math.min(LAST, Math.max(0, Number(draft.wizStep) || 0));
   const categories = await getCategories();
-  const form = h("form", { class: "sell-form", novalidate: true, onsubmit: (e) => { e.preventDefault(); step < 3 ? next() : publish(); } });
+  // Tam ekran: üst çubuk + ilerleme + kaydırılan içerik + yapışık alt çubuk (üstteki başlık ve alt menünün üstünü kaplar)
+  const form = h("form", { class: "tw-scope fixed inset-x-0 top-0 z-[45] flex h-dvh flex-col bg-surface text-ink", novalidate: true, onsubmit: (e) => { e.preventDefault(); step < LAST ? next() : publish(); } });
+  const refs = {};
 
   if (!editId && !loadDraft()) track("listing_started");
 
@@ -73,20 +89,31 @@ export default async function render(root, { query = {} } = {}) {
     try { LS.set("draft", draft); } catch { toast("Telefonun hafızası doldu; taslak saklanamadı."); }
   };
 
-  root.append(pageTitle(editId ? "Ürünü düzenle" : "Satışa çıkar", editId ? { back: () => navigate(`/urun/${editId}`) } : {}), form);
+  root.append(form);
+
+  const leave = () => {
+    if (editId) return navigate(`/urun/${editId}`);
+    save(); toast("Sakladım. Kaldığınız yerden devam edersiniz."); navigate("/");
+  };
+  const goBack = () => (step > 0 ? show(step - 1) : leave());
 
   // ---------- Yardımcılar ----------
-  // Yüzen etiketli alan (etiket kutunun içinde; yazınca yukarı kayar)
-  function floatField({ id, label, required, control, help, counter }) {
-    const err = h("div", { class: "field-error", id: `${id}-err`, hidden: true });
-    return h("div", { class: "field", "data-field": id },
-      h("div", { class: "ffield" }, control, h("label", { for: id }, label, required ? h("span", { class: "req" }, " *") : null)),
-      h("div", { class: "field-help" }, h("span", {}, help || ""), counter || null),
-      err,
-    );
+  const errBox = () => h("p", { class: "field-error mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-red-700", hidden: true, role: "alert" });
+  // Etiketli alan: etiket üstte, yardım metni altta, hata en altta
+  function field({ id, label, required, control, help, counter, optional }) {
+    return h("div", { class: "group", "data-field": id },
+      h("label", { for: id, class: "mb-1.5 flex items-baseline justify-between gap-3 text-[15px] font-semibold text-ink" },
+        h("span", {}, label, required ? h("span", { class: "text-wine" }, " *") : null),
+        optional ? h("span", { class: "text-xs font-medium text-muted" }, "isteğe bağlı") : null),
+      control,
+      help || counter ? h("div", { class: "mt-1.5 flex justify-between gap-3 text-[13px] leading-snug text-muted" }, h("span", {}, help || ""), counter || null) : null,
+      errBox());
   }
+  // Etiketi olmayan grup (fotoğraf, tür, teslimat, konum)
+  const group = (id, title, ...kids) => h("div", { class: "group", "data-field": id },
+    title ? h("div", { class: "mb-2 text-[15px] font-semibold text-ink" }, title, h("span", { class: "text-wine" }, " *")) : null, ...kids, errBox());
   const counterFor = (el, max) => {
-    const c = h("span", { class: "counter" }, `${el.value.length}/${max}`);
+    const c = h("span", { class: "shrink-0 tabular-nums" }, `${el.value.length}/${max}`);
     el.addEventListener("input", () => (c.textContent = `${el.value.length}/${max}`));
     return c;
   };
@@ -96,13 +123,13 @@ export default async function render(root, { query = {} } = {}) {
     box.classList.toggle("has-error", !!msg);
     const err = box.querySelector(".field-error");
     err.hidden = !msg;
-    err.textContent = msg || "";
+    err.replaceChildren(...(msg ? [icon("alert", 16), h("span", {}, msg)] : []));
   }
 
   // ---------- Fotoğraflar ----------
-  const photoGrid = h("div", { class: "photo-grid" });
-  const aiNote = h("p", { class: "ai-note", hidden: true });
-  const photoCount = h("span", { class: "muted" });
+  const photoGrid = h("div", { class: "grid grid-cols-2 gap-3" });
+  const aiNote = h("p", { class: "mt-3 flex items-start gap-2 rounded-xl bg-wine-soft p-3 text-sm text-ink", hidden: true });
+  const photoCount = h("span", { class: "ml-1 text-sm font-medium text-muted" });
   const fileInput = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true, onchange: async (e) => {
     const files = [...(e.target.files || [])];
     e.target.value = "";
@@ -119,33 +146,44 @@ export default async function render(root, { query = {} } = {}) {
     drawPhotos();
   } });
 
+  const movePhoto = (from, to) => {
+    if (from === to || from < 0 || to < 0 || from >= draft.photos.length || to >= draft.photos.length) return;
+    for (const key of ["photos", "ai"]) { const a = [...draft[key]]; const [x] = a.splice(from, 1); a.splice(to, 0, x); draft[key] = a; }
+    save(); drawPhotos();
+  };
+  let dragFrom = -1;
+  const tilePill = "absolute inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-bold shadow";
+
   function drawPhotos() {
-    photoCount.textContent = ` (${draft.photos.length}/${MAX_PHOTOS})`;
+    photoCount.textContent = `${draft.photos.length}/${MAX_PHOTOS}`;
     const full = draft.photos.length >= MAX_PHOTOS;
-    const uploader = h("div", { class: "photo-upload" + (full ? " is-full" : "") },
-      h("button", { type: "button", class: "btn btn-primary btn-inline", disabled: full, "data-highlight": "fotograf-yukle", onclick: () => fileInput.click() },
-        ...withIcon("camera", "Fotoğraf yükle")),
-      h("p", { class: "small muted" }, full ? "Fotoğraf sınırına ulaştınız." : h("span", {}, h("b", {}, "İpucu: "), "Gün ışığında, pencere kenarında çekin. Fotoğraf eklerken tarayıcı kamera ya da galeri izni isteyebilir; yalnızca seçtiğiniz fotoğraflar yüklenir.")),
-    );
-    const slots = Array.from({ length: MAX_PHOTOS }, (_, i) => {
-      const src = draft.photos[i];
-      if (!src) return h("button", { type: "button", class: "photo-slot", "aria-label": "Fotoğraf ekle", disabled: full, onclick: () => fileInput.click() }, icon("plus", 20));
-      return h("div", { class: "photo-slot filled" },
-        h("img", { src: String(src).startsWith("data:") ? src : photoUrl(src), alt: `Fotoğraf ${i + 1}` }),
-        i === 0 ? h("span", { class: "cover" }, "Vitrin") : null,
-        h("button", { type: "button", class: "photo-del", "aria-label": `${i + 1}. fotoğrafı kaldır`, onclick: () => {
-          draft.photos = draft.photos.filter((_, j) => j !== i); draft.ai = draft.ai.filter((_, j) => j !== i); save(); drawPhotos();
-        } }, icon("x", 16)),
-        draft.ai[i] ? h("span", { class: "ai-chip", title: "Yapay zeka ile düzenlendi" }, icon("sparkles", 12), "Yapay zeka") : null,
-        h("button", { type: "button", class: "photo-ai", "aria-label": `${i + 1}. fotoğrafı yapay zeka ile düzenle`, onclick: () => aiSheet(i) }, icon("sparkles", 14), draft.ai[i] ? "Tekrar düzenle" : "Arka plan"),
-      );
-    });
-    photoGrid.replaceChildren(uploader, ...slots);
-    aiNote.replaceChildren(...(aiUsed() ? [icon("sparkles", 18), h("span", {}, `Yapay zeka ile düzenlediğiniz görseller için ilan açıklamasının sonuna otomatik olarak “${AI_NOTE}” notu eklenecek.`)] : []));
+    const tiles = draft.photos.map((src, i) => h("div", {
+      class: "relative aspect-square overflow-hidden rounded-2xl border border-line bg-wine-soft", draggable: true,
+      ondragstart: () => { dragFrom = i; }, ondragover: (e) => e.preventDefault(), ondrop: (e) => { e.preventDefault(); movePhoto(dragFrom, i); dragFrom = -1; } },
+      h("img", { src: String(src).startsWith("data:") ? src : photoUrl(src), alt: `Fotoğraf ${i + 1}`, class: "h-full w-full object-cover" }),
+      i === 0
+        ? h("span", { class: `${tilePill} left-2 top-2 bg-wine text-white` }, icon("star", 13), "Kapak")
+        : h("button", { type: "button", class: `${tilePill} left-2 top-2 bg-white/95 text-wine`, "aria-label": `${i + 1}. fotoğrafı kapak yap`, onclick: () => movePhoto(i, 0) }, icon("star", 13), "Kapak yap"),
+      h("button", { type: "button", class: "absolute right-1 top-1 grid h-10 w-10 place-items-center", "aria-label": `${i + 1}. fotoğrafı kaldır`, onclick: () => {
+        draft.photos = draft.photos.filter((_, j) => j !== i); draft.ai = draft.ai.filter((_, j) => j !== i); save(); drawPhotos();
+      } }, h("span", { class: "grid h-8 w-8 place-items-center rounded-full bg-white/95 text-ink shadow" }, icon("x", 16))),
+      h("button", { type: "button", class: `${tilePill} bottom-2 left-2 bg-wine text-white`, "aria-label": `${i + 1}. fotoğrafı yapay zeka ile düzenle`, onclick: () => aiSheet(i) },
+        icon("sparkles", 13), draft.ai[i] ? "Tekrar düzenle" : "Arka plan"),
+    ));
+    const add = !draft.photos.length
+      ? h("button", { type: "button", "data-highlight": "fotograf-yukle", class: "col-span-2 flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-wine/40 bg-wine-soft px-6 text-center text-wine active:bg-wine-soft/60 group-[.has-error]:border-red-600", onclick: () => fileInput.click() },
+          h("span", { class: "grid h-16 w-16 place-items-center rounded-full bg-white shadow-sm" }, icon("camera", 30)),
+          h("span", { class: "text-lg font-bold" }, "Fotoğraf ekle"),
+          h("span", { class: "text-sm text-muted" }, "Galeriden seçin ya da şimdi çekin"))
+      : full ? null
+      : h("button", { type: "button", "data-highlight": "fotograf-yukle", class: "flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-wine/40 bg-wine-soft text-wine active:bg-wine-soft/60", onclick: () => fileInput.click() },
+          icon("plus", 28), h("span", { class: "text-sm font-bold" }, "Bir tane daha"));
+    photoGrid.replaceChildren(...tiles, add);
+    aiNote.replaceChildren(...(aiUsed() ? [h("span", { class: "mt-0.5 shrink-0 text-wine" }, icon("sparkles", 18)), h("span", {}, `Yapay zeka ile düzenlediğiniz görseller için ilan açıklamasının sonuna otomatik olarak “${AI_NOTE}” notu eklenecek.`)] : []));
     aiNote.hidden = !aiUsed();
   }
 
-  // ---------- Yapay zeka ile arka plan ----------
+  // ---------- Yapay zeka ile arka plan (alt sayfa, eski biçim korunur) ----------
   async function aiSheet(index) {
     let src = draft.photos[index];
     if (!src) return;
@@ -158,6 +196,7 @@ export default async function render(root, { query = {} } = {}) {
     const actions = h("div", { class: "stack" });
     const imgOf = (s) => (String(s).startsWith("data:") ? s : photoUrl(s));
     let close = () => {};
+    const withIcon = (name, label) => [icon(name), label];
 
     const draw = () => {
       modeBox.replaceChildren(...[["remove_bg", "Arka planı kaldır", "Beyaz zemin"], ["replace_bg", "Arka planı değiştir", "Hazır ya da kendi tarifiniz"]].map(([v, t, d]) =>
@@ -229,17 +268,17 @@ export default async function render(root, { query = {} } = {}) {
 
   // ---------- Form ----------
   function draw() {
-    const title = h("input", { class: "input", id: "f-title", placeholder: " ", maxlength: TITLE_MAX, value: draft.title,
-      autocapitalize: "words", spellcheck: "true", lang: "tr", autocorrect: "on",
+    const title = h("input", { class: INPUT, id: "f-title", maxlength: TITLE_MAX, value: draft.title, placeholder: "Ör. Ev yapımı vişne reçeli – 400 g",
+      autocapitalize: "words", spellcheck: "true", lang: "tr", autocorrect: "on", enterkeyhint: "next",
       oninput: (e) => { draft.title = e.target.value; save(); setError("f-title", null); },
       // Alandan çıkınca otomatik düzelt: "doğal taş kolye" → "Doğal Taş Kolye"
       onblur: (e) => { const t = tidyTitle(e.target.value); if (t !== e.target.value) { e.target.value = t; draft.title = t; save(); } },
       onchange: () => refreshSuggestion() });
-    const desc = h("textarea", { class: "input", id: "f-desc", placeholder: " ", maxlength: DESC_MAX, rows: 4,
+    const desc = h("textarea", { class: `${INPUT} py-3 leading-relaxed`, id: "f-desc", maxlength: DESC_MAX, rows: 5, placeholder: "Neyden, nasıl yapıldığını anlatın…",
       autocapitalize: "sentences", spellcheck: "true", lang: "tr", autocorrect: "on",
       oninput: (e) => { draft.description = e.target.value; save(); },
       onblur: (e) => { const t = tidyText(e.target.value); if (t !== e.target.value) { e.target.value = t; draft.description = t; save(); } } }, draft.description || "");
-    const price = h("input", { class: "input", id: "f-price", placeholder: " ", inputmode: "decimal", autocomplete: "off",
+    const price = h("input", { class: `${INPUT} pr-14 text-xl font-bold`, id: "f-price", placeholder: "0", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done",
       value: draft.price ?? "",
       oninput: (e) => {
         const v = e.target.value.replace(/[^\d,.]/g, "");
@@ -249,123 +288,171 @@ export default async function render(root, { query = {} } = {}) {
       } });
 
     // Satıcının eline geçecek tutar: online (kartla) satışta komisyon düşer, elden teslimde düşmez
-    const earn = h("div", { class: "earn-preview", "aria-live": "polite" });
+    const earn = h("div", { class: "space-y-1.5 rounded-2xl bg-wine-soft p-4 text-sm", "aria-live": "polite" });
     const paintEarn = () => {
       const p = Number(draft.price) || 0;
       if (p <= 0) { earn.hidden = true; return; }
       const fee = Math.round(p * COMMISSION_RATE * 100) / 100, net = Math.round((p - fee) * 100) / 100;
-      const fmt = (n) => formatPrice(n);
+      const row = (a, b, cls = "") => h("div", { class: `flex items-baseline justify-between gap-3 ${cls}` }, h("span", {}, a), h("span", { class: "tabular-nums" }, b));
       earn.hidden = false;
       earn.replaceChildren(
-        h("div", { class: "earn-row" }, h("span", {}, "Satış fiyatı"), h("strong", {}, fmt(p))),
-        h("div", { class: "earn-row muted" }, h("span", {}, `Femoria komisyonu (%${Math.round(COMMISSION_RATE * 100)})`), h("span", {}, `− ${fmt(fee)}`)),
-        h("div", { class: "earn-row earn-net" }, h("span", {}, "Kazancınız"), h("strong", {}, fmt(net))),
-        h("p", { class: "small muted", style: { margin: "6px 0 0" } }, "Kartla (online) satışta komisyon kesilir. Elden teslim edip parayı elden alırsanız komisyon yoktur."),
+        row("Satış fiyatı", formatPrice(p), "font-semibold"),
+        row(`Femoria komisyonu (%${Math.round(COMMISSION_RATE * 100)})`, `− ${formatPrice(fee)}`, "text-muted"),
+        h("div", { class: "flex items-baseline justify-between gap-3 border-t border-wine/15 pt-2 text-base font-bold text-wine" }, h("span", {}, "Kazancınız"), h("span", { class: "tabular-nums" }, formatPrice(net))),
+        h("p", { class: "pt-1 text-[13px] leading-snug text-muted" }, "Kartla (online) satışta komisyon kesilir. Elden teslim edip parayı elden alırsanız komisyon yoktur."),
       );
     };
 
     const priceHelp = h("span", { id: "price-help" }, "Doğru fiyat daha hızlı satmanıza yardımcı olur.");
-    const priceField = floatField({ id: "f-price", label: "Fiyat (TL)", required: true, control: price });
-    priceField.querySelector(".field-help").replaceChildren(priceHelp);
+    const priceField = field({ id: "f-price", label: "Fiyat (TL)", required: true, control: h("div", { class: "relative" }, price, h("span", { class: "pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-base font-bold text-muted" }, "TL")) });
+    priceField.querySelector(".field-error").before(h("div", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, priceHelp));
 
-    // Tür: önce ana kategori, sonra (varsa) tam olarak ne olduğu
-    const tilesWrap = h("div", { class: "stack" });
+    // Tür: büyük satırlar + arama. Ana kategori seçilince (varsa) alt türler altında açılır.
+    const tilesWrap = h("div", { class: "space-y-2" });
+    let q = "";
     const groupOfDraft = () => { const c = categories.find((x) => x.slug === draft.category); return c ? (c.parent || c.slug) : null; };
+    const trLower = (s) => String(s).toLocaleLowerCase("tr-TR");
+    const catRow = (c, { selected, sub, parentName }) => h("button", {
+      type: "button", "aria-pressed": String(selected),
+      class: `flex w-full items-center gap-3 border-t border-line text-left first:border-t-0 active:bg-wine-soft ${sub ? "min-h-12 pl-[68px] pr-4" : "min-h-14 px-4"} ${selected ? "bg-wine-soft" : "bg-white"}`,
+      onclick: () => chosen(c),
+    },
+      sub ? null : h("span", { class: `grid h-9 w-9 shrink-0 place-items-center rounded-full ${selected ? "bg-wine text-white" : "bg-wine-soft text-wine"}` }, icon(categoryIconName(c.slug), 20)),
+      h("span", { class: "min-w-0 flex-1" },
+        h("span", { class: `block truncate ${sub ? "text-[15px]" : "text-base"} ${selected ? "font-bold text-wine" : "font-semibold text-ink"}` }, c.name),
+        parentName ? h("span", { class: "block truncate text-xs text-muted" }, parentName) : null),
+      selected ? h("span", { class: "text-wine" }, icon("check", 20)) : h("span", { class: "text-muted/60" }, icon("chevron-right", 18)));
+    function chosen(c) {
+      const g = groupOfDraft();
+      if (!c.parent && c.slug === g && !q) return; // aynı ana kategoriye tekrar dokunmak alt seçimi bozmasın
+      draft.category = c.slug; draft.suggestion = null; save(); setError("category", null);
+      if (q) { q = ""; refs.catSearch.value = ""; }
+      drawTiles(); refreshSuggestion();
+    }
     const drawTiles = () => {
       const tree = categoryTree(categories);
-      const g = tree.find((x) => x.slug === groupOfDraft());
-      const chosen = (slug) => { draft.category = slug; draft.suggestion = null; save(); setError("category", null); drawTiles(); refreshSuggestion(); };
-      tilesWrap.replaceChildren(
-        categoryTiles(tree, { selected: g?.slug ?? null, onSelect: (c) => chosen(c.slug === g?.slug ? draft.category : c.slug) }),
-        g?.children.length ? h("div", { class: "subcat" },
-          h("div", { class: "field-label" }, `${g.name} içinde tam olarak ne?`, h("span", { class: "muted small" }, " (isteğe bağlı)")),
-          categoryTiles([{ slug: g.slug, name: "Genel / diğer" }, ...g.children], { selected: draft.category, onSelect: (c) => chosen(c.slug) })) : null,
-      );
+      const gSlug = groupOfDraft();
+      let rows;
+      if (q.trim()) {
+        const t = trLower(q.trim());
+        const hit = categories.filter((c) => trLower(c.name).includes(t));
+        const nameOf = (slug) => categories.find((x) => x.slug === slug)?.name;
+        rows = hit.length
+          ? hit.map((c) => catRow(c, { selected: draft.category === c.slug, parentName: c.parent ? nameOf(c.parent) : null }))
+          : [h("p", { class: "px-4 py-6 text-center text-sm text-muted" }, "Bulamadık. Başka bir sözcük deneyin ya da “Diğer”i seçin.")];
+      } else {
+        rows = tree.flatMap((g) => {
+          const open = g.slug === gSlug;
+          const out = [catRow(g, { selected: open && (draft.category === g.slug || !g.children.length) })];
+          if (open && g.children.length) {
+            out.push(h("p", { class: "bg-surface px-4 py-2 text-[13px] text-muted" }, `${g.name} içinde tam olarak ne? (isteğe bağlı)`));
+            [{ slug: g.slug, name: "Genel / diğer" }, ...g.children].forEach((c) => out.push(catRow(c, { sub: true, selected: draft.category === c.slug })));
+          }
+          return out;
+        });
+      }
+      tilesWrap.replaceChildren(h("div", { class: `${CARD} overflow-hidden` }, ...rows));
     };
+    refs.catSearch = h("input", { type: "search", class: `${INPUT} pl-11`, placeholder: "Tür ara (ör. reçel, örgü, sabun)", "aria-label": "Tür ara", enterkeyhint: "search", autocomplete: "off",
+      oninput: (e) => { q = e.target.value; drawTiles(); } });
     drawTiles();
 
     // Teslim
-    const delivery = h("div", { class: "seg", role: "radiogroup", "aria-label": "Teslim şekli" });
-    const drawDelivery = () => delivery.replaceChildren(...DELIVERY.map(([v, ico, label]) => h("button", {
-      type: "button", role: "radio", "aria-checked": String(draft.delivery === v),
-      onclick: () => { draft.delivery = v; save(); setError("delivery", null); drawDelivery(); },
-    }, icon(ico, 20), h("span", {}, label))));
+    const delivery = h("div", { class: "space-y-2.5", role: "radiogroup", "aria-label": "Teslim şekli" });
+    const drawDelivery = () => delivery.replaceChildren(...DELIVERY.map(([v, ico, label, text]) => {
+      const on = draft.delivery === v;
+      return h("button", { type: "button", role: "radio", "aria-checked": String(on),
+        class: `flex w-full items-center gap-3.5 rounded-2xl border-2 p-4 text-left active:bg-wine-soft ${on ? "border-wine bg-wine-soft" : "border-line bg-white"}`,
+        onclick: () => { draft.delivery = v; save(); setError("delivery", null); drawDelivery(); } },
+        h("span", { class: `grid h-11 w-11 shrink-0 place-items-center rounded-full ${on ? "bg-wine text-white" : "bg-wine-soft text-wine"}` }, icon(ico, 22)),
+        h("span", { class: "min-w-0 flex-1" }, h("span", { class: "block text-base font-bold text-ink" }, label), h("span", { class: "block text-sm leading-snug text-muted" }, text)),
+        h("span", { class: `grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${on ? "border-wine bg-wine text-white" : "border-line"}` }, on ? icon("check", 14) : null));
+    }));
     drawDelivery();
 
     // Konum
-    const locBox = h("div");
+    const locBox = h("div", { class: "space-y-2.5" });
     const setLoc = (loc) => { if (loc) { draft.location = { ...loc, suggested: false }; save(); setError("location", null); drawLoc(); } };
     const drawLoc = () => {
       const l = draft.location;
       const label = l ? [l.neighborhood, l.district, l.city].filter(Boolean).join(", ") || "Konum alındı" : "";
       locBox.replaceChildren(
-        h("button", { type: "button", class: "loc-field" + (l ? " has-value" : ""), onclick: async () => setLoc(await pickLocation({ title: "Ürün nerede?" })) },
-          h("span", { class: "loc-field-text" },
-            h("span", { class: "loc-field-label" }, "Konum", h("span", { class: "req" }, " *")),
-            l ? h("b", {}, label) : null),
-          icon("chevron-down", 20)),
-        h("div", { class: "field-help" },
-          h("span", {}, l?.precision === "il" ? `Mahalle bulunamadı; ${l.city} merkezi kullanılacak.` : "Alıcılar yalnız mahalle adını görür; tam adresiniz paylaşılmaz."),
-          h("button", { type: "button", class: "link-btn", onclick: async () => setLoc(await askLocation()) }, ...withIcon("map-pin", "Şu anki konumum"))),
+        h("button", { type: "button", class: `flex min-h-16 w-full items-center gap-3 rounded-2xl border bg-white px-4 text-left active:bg-wine-soft group-[.has-error]:border-red-600 ${l ? "border-wine" : "border-line"}`, onclick: async () => setLoc(await pickLocation({ title: "Ürün nerede?" })) },
+          h("span", { class: "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-wine-soft text-wine" }, icon("map-pin", 22)),
+          h("span", { class: "min-w-0 flex-1" },
+            h("span", { class: "block text-xs font-medium text-muted" }, "Ürünün konumu"),
+            h("span", { class: `block break-words text-base leading-snug ${l ? "font-bold text-ink" : "text-muted"}` }, l ? label : "İl ve mahalle seçin")),
+          h("span", { class: "text-muted" }, icon("chevron-right", 20))),
+        h("button", { type: "button", class: `${PILL} min-h-11 bg-wine-soft px-4 text-sm text-wine`, onclick: async () => setLoc(await askLocation()) }, icon("map-pin", 16), "Şu anki konumumu kullan"),
+        h("p", { class: "text-[13px] leading-snug text-muted" }, l?.precision === "il" ? `Mahalle bulunamadı; ${l.city} merkezi kullanılacak.` : "Alıcılar yalnız mahalle adını görür; tam adresiniz paylaşılmaz."),
       );
     };
     drawLoc();
 
-    const voice = h("div", { class: "ai-banner", "aria-live": "polite" },
-      icon("sparkles", 20),
-      h("p", {}, canListen
+    const mic = canListen ? micButton({ size: "sm", label: "Ürününüzü anlatmak için basılı tutun", onEnd: (t) => t && understand(t) }) : null;
+    if (mic) mic.className = "grid h-12 w-12 shrink-0 place-items-center rounded-full bg-wine text-white [&.listening]:animate-pulse [&.listening]:ring-4 [&.listening]:ring-wine/30";
+    const voice = h("div", { class: "flex items-center gap-3 rounded-2xl bg-wine-soft p-3.5", "data-ai-banner": "1", "aria-live": "polite" },
+      h("span", { class: "shrink-0 text-wine" }, icon("sparkles", 22)),
+      h("p", { class: "min-w-0 flex-1 text-sm leading-snug text-ink" }, canListen
         ? h("span", {}, h("b", {}, "Ayşe Abla yazsın: "), "mikrofona basılı tutup ürününüzü anlatın; adını, açıklamasını ve türünü ben doldurayım.")
-        : h("span", {}, h("b", {}, "Ayşe Abla yazsın: "), "ürününüzü birkaç cümleyle açıklamaya yazın, \"Doldur\"a basın.")),
-      canListen
-        ? micButton({ size: "sm", label: "Ürününüzü anlatmak için basılı tutun", onEnd: (t) => t && understand(t) })
-        : h("button", { type: "button", class: "btn btn-secondary btn-inline", onclick: () => desc.value.trim() ? understand(desc.value.trim()) : toast("Önce açıklamaya birkaç cümle yazın.") }, "Doldur"),
+        : h("span", {}, h("b", {}, "Ayşe Abla yazsın: "), "ürününüzü birkaç cümleyle açıklamaya yazın, “Doldur”a basın.")),
+      mic || h("button", { type: "button", class: `${PILL} min-h-11 shrink-0 bg-wine px-4 text-sm text-white`, onclick: () => desc.value.trim() ? understand(desc.value.trim()) : toast("Önce açıklamaya birkaç cümle yazın.") }, "Doldur"),
     );
 
-    const section = (t, ...kids) => h("section", { class: "sell-section" }, h("h2", {}, t), ...kids);
+    const intro = (t, p) => h("div", {}, h("h1", { class: HEAD }, t), p ? h("p", { class: "mt-1.5 text-[15px] leading-snug text-muted" }, p) : null);
+    const panel = (i, ...kids) => h("div", { class: "space-y-5", "data-step": i, hidden: i !== step }, ...kids);
 
-    const panel = (i, ...kids) => h("div", { class: "wiz-panel", "data-step": i, hidden: i !== step }, ...kids);
-    form.replaceChildren(
-      h("ol", { class: "wiz-steps", "aria-label": "Adımlar" }),
-      h("div", { class: "card sell-card" },
-        panel(0,
-        h("div", { class: "sell-photo-head" },
-          h("h3", {}, "Fotoğraf", h("span", { class: "req" }, " *"), photoCount),
-          h("button", { type: "button", class: "chip chip-brand", onclick: photoTips }, "Fotoğraf ipuçları")),
-        h("p", { class: "small muted", style: { margin: "0 0 12px" } }, `En az 1, en çok ${MAX_PHOTOS} fotoğraf. İlk fotoğraf vitrinde görünür.`),
-        h("div", { class: "field", "data-field": "photos" }, photoGrid, aiNote, h("div", { class: "field-error", hidden: true })),
-        fileInput),
+    refs.stepNo = h("span", { class: "block text-xs font-medium text-muted" });
+    refs.stepTitle = h("span", { class: "block font-display text-lg leading-tight text-wine" });
+    refs.bar = h("div", { class: "h-full rounded-r-full bg-wine transition-[width] duration-300" });
+    refs.body = h("div", { class: "flex-1 overflow-y-auto overscroll-contain" });
+    refs.sum = h("div", { class: "space-y-3" });
+    refs.next = h("button", { type: "submit", class: `${PILL} min-h-14 w-full bg-wine text-base text-white active:bg-wine-hover` });
 
-        panel(1,
-        section("Ürün bilgisi",
-          voice,
-          floatField({ id: "f-title", label: "Ürünün adı", required: true, control: title,
-            help: "Ne olduğunu ve miktarını yazın (ör. Ev yapımı vişne reçeli – 400 g)", counter: counterFor(title, TITLE_MAX) }),
-          floatField({ id: "f-desc", label: "Açıklama", control: desc,
-            help: "Malzemesi, ölçüsü, nasıl yapıldığı gibi bilgileri ekleyin", counter: counterFor(desc, DESC_MAX) }),
-          h("div", { class: "field", "data-field": "category" },
-            h("div", { class: "field-label" }, "Ne satıyorsunuz?", h("span", { class: "req" }, " *")),
-            tilesWrap, h("div", { class: "field-error", hidden: true })))),
-        panel(2, section("Fiyat", priceField, earn, stockOn ? stockField() : null,
-          h("p", { class: "small muted", style: { margin: 0 } }, "Alıcılar teklif verebilir; kabul edip etmemek size kalır."))),
-        panel(3, section("Teslimat",
-          h("div", { class: "field", "data-field": "delivery" },
-            h("div", { class: "field-label" }, "Teslim şekli", h("span", { class: "req" }, " *")),
-            delivery, h("div", { class: "field-error", hidden: true })),
-          h("div", { class: "field", "data-field": "location", id: "urun-konum" }, locBox, h("div", { class: "field-error", hidden: true })),
-        )),
-      ),
-      h("div", { class: "sell-actions" },
-        h("div", { class: "wiz-nav" },
-          h("button", { type: "button", class: "btn btn-secondary wiz-back", onclick: () => show(step - 1) }, ...withIcon("chevron-left", "Geri")),
-          h("button", { type: "submit", class: "btn btn-primary btn-xl wiz-next" })),
-        editId
-          ? h("button", { type: "button", class: "btn btn-ghost", onclick: () => navigate(`/urun/${editId}`) }, "Vazgeç")
-          : h("button", { type: "button", class: "btn btn-ghost", onclick: () => { save(); toast("Sakladım. Kaldığınız yerden devam edersiniz."); navigate("/"); } }, "Sonra devam ederim"),
-        editId ? null : h("button", { type: "button", class: "btn btn-ghost btn-inline small", onclick: async () => {
+    refs.body.append(h("div", { class: "mx-auto w-full max-w-xl px-4 pb-8 pt-5" },
+      panel(0,
+        intro("Önce bir fotoğraf", `En az 1, en çok ${MAX_PHOTOS} fotoğraf ekleyin. İlk fotoğraf vitrinde görünür.`),
+        group("photos", null,
+          h("div", { class: "mb-2 flex items-center justify-between" },
+            h("span", { class: "text-[15px] font-semibold" }, "Fotoğraflar", h("span", { class: "text-wine" }, " *"), photoCount),
+            h("button", { type: "button", class: "min-h-11 px-1 text-sm font-bold text-wine", onclick: photoTips }, "Güzel fotoğraf için")),
+          photoGrid, aiNote),
+        h("p", { class: "text-[13px] leading-snug text-muted" }, "Fotoğraf eklerken telefon kamera ya da galeri izni isteyebilir; yalnızca seçtikleriniz yüklenir. Kapak yapmak için “Kapak yap”a dokunun."),
+        fileInput,
+        editId ? null : h("button", { type: "button", class: "min-h-11 text-sm font-semibold text-muted underline", onclick: async () => {
           if (!(await ask("Formu temizleyelim mi?", "Fotoğraflar ve yazdıklarınız silinir.", "Evet, temizle", "Vazgeç"))) return;
-          draft = newDraft(); step = 0; save(); drawPhotos(); draw();
-        } }, "Formu temizle"),
-      ),
+          draft = newDraft(); step = 0; save(); draw();
+        } }, "Formu temizle")),
+      panel(1,
+        intro("Ürününüzü tanıtın", "Alıcı önce adı ve türü görür; kısa ve net olsun."),
+        voice,
+        field({ id: "f-title", label: "Ürünün adı", required: true, control: title, help: "Ne olduğunu ve miktarını yazın.", counter: counterFor(title, TITLE_MAX) }),
+        field({ id: "f-desc", label: "Açıklama", optional: true, control: desc, help: "Malzemesi, ölçüsü, nasıl yapıldığı…", counter: counterFor(desc, DESC_MAX) }),
+        group("category", "Ne satıyorsunuz?",
+          h("div", { class: "relative mb-3" }, h("span", { class: "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" }, icon("search", 20)), refs.catSearch),
+          tilesWrap)),
+      panel(2,
+        intro("Fiyat ve stok", "Alıcılar teklif verebilir; kabul edip etmemek size kalır."),
+        priceField, earn, stockOn ? stockField() : null),
+      panel(3,
+        intro("Teslimat ve konum", "Ürünü nasıl ve nereden vereceğinizi seçin."),
+        group("delivery", "Teslim şekli", delivery),
+        group("location", "Konum", locBox)),
+      panel(4,
+        intro(editId ? "Son bir bakış" : "Neredeyse bitti", editId ? "Değişiklikleri kaydetmeden önce kontrol edin." : "Her şey yolunda mı? Yanlış bir yer varsa “Düzenle” ile dönebilirsiniz."),
+        refs.sum),
+    ));
+
+    form.replaceChildren(
+      h("header", { class: "shrink-0 border-b border-line bg-white pt-[env(safe-area-inset-top)]" },
+        h("div", { class: "mx-auto flex h-14 max-w-xl items-center gap-1 px-1" },
+          h("button", { type: "button", class: "grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-wine-soft", "aria-label": "Geri", onclick: goBack }, icon("chevron-left", 26)),
+          h("div", { class: "min-w-0 flex-1 text-center" }, refs.stepNo, refs.stepTitle),
+          h("button", { type: "button", class: "grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-wine-soft", "aria-label": editId ? "Vazgeç" : "Kapat, sonra devam ederim", onclick: leave }, icon("x", 22)))),
+      h("div", { class: "h-1 shrink-0 bg-line", role: "progressbar", "aria-valuemin": 1, "aria-valuemax": STEPS.length }, refs.bar),
+      refs.body,
+      h("footer", { class: "shrink-0 border-t border-line bg-white px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]" },
+        h("div", { class: "mx-auto max-w-xl" }, refs.next)),
     );
     drawPhotos();
     paintEarn();
@@ -373,23 +460,49 @@ export default async function render(root, { query = {} } = {}) {
     show(step, { scroll: false });
   }
 
+  // ---------- Özet ----------
+  function drawSummary() {
+    const catName = categories.find((c) => c.slug === draft.category)?.name || "—";
+    const l = draft.location;
+    const place = l ? [l.neighborhood, l.district, l.city].filter(Boolean).join(", ") : "—";
+    const dl = DELIVERY.find((d) => d[0] === draft.delivery)?.[2] || "—";
+    const src = draft.photos[0];
+    const row = (label, value, to) => h("div", { class: "flex min-h-14 items-center gap-3 border-t border-line px-4 py-2.5 first:border-t-0" },
+      h("div", { class: "min-w-0 flex-1" }, h("div", { class: "text-xs text-muted" }, label), h("div", { class: "break-words text-[15px] font-semibold text-ink" }, value)),
+      h("button", { type: "button", class: "min-h-11 shrink-0 px-2 text-sm font-bold text-wine", "aria-label": `${label} bilgisini düzenle`, onclick: () => show(to) }, "Düzenle"));
+    const total = Number(draft.price) || 0;
+    refs.sum.replaceChildren(
+      h("div", { class: `${CARD} overflow-hidden` },
+        h("div", { class: "flex gap-3 p-4" },
+          src ? h("img", { src: String(src).startsWith("data:") ? src : photoUrl(src), alt: "", class: "h-24 w-24 shrink-0 rounded-xl object-cover" }) : null,
+          h("div", { class: "min-w-0 flex-1" },
+            h("div", { class: "line-clamp-2 text-base font-bold leading-snug text-ink" }, draft.title || "—"),
+            h("div", { class: "mt-1 font-display text-2xl text-wine" }, total ? formatPrice(total) : "Ücretsiz"),
+            h("div", { class: "mt-1 text-xs text-muted" }, `${draft.photos.length} fotoğraf`))),
+        row("Fotoğraflar", `${draft.photos.length} adet, ilki kapak`, 0)),
+      h("div", { class: `${CARD} overflow-hidden` },
+        row("Tür", catName, 1),
+        row("Açıklama", draft.description?.trim() ? (draft.description.length > 90 ? `${draft.description.slice(0, 90)}…` : draft.description) : "Yazılmadı", 1),
+        stockOn ? row("Adet", String(draft.stock), 2) : null,
+        row("Teslim şekli", dl, 3),
+        row("Konum", place, 3)),
+      aiUsed() ? h("p", { class: "flex items-start gap-2 rounded-xl bg-wine-soft p-3 text-sm" }, h("span", { class: "mt-0.5 text-wine" }, icon("sparkles", 18)), h("span", {}, `Açıklamanın sonuna “${AI_NOTE}” notu eklenecek.`)) : null,
+      h("p", { class: "text-[13px] leading-snug text-muted" }, editId ? "Kaydedince ürün sayfanız hemen güncellenir." : "Satışa çıkarınca ürününüz mahalledeki komşularınıza görünür. İstediğiniz zaman düzenleyebilir ya da kaldırabilirsiniz."),
+    );
+  }
+
   // ---------- Adımlar ----------
   function show(i, { scroll = true } = {}) {
-    step = Math.min(3, Math.max(0, i));
+    step = Math.min(LAST, Math.max(0, i));
     draft.wizStep = step; save();
-    form.querySelectorAll(".wiz-panel").forEach((p) => (p.hidden = Number(p.dataset.step) !== step));
-    const done = (k) => fieldsOk(STEPS[k][1]);
-    form.querySelector(".wiz-steps")?.replaceChildren(...STEPS.map(([label], k) => h("li", {
-      class: `${k === step ? "current" : ""} ${k < step || (k !== step && done(k)) ? "done" : ""}`, "aria-current": k === step ? "step" : null },
-      h("button", { type: "button", disabled: k > step && !STEPS.slice(0, k).every((_, j) => done(j)), onclick: () => show(k) },
-        h("span", { class: "n" }, k < step && done(k) ? "✓" : k + 1), h("span", { class: "l" }, label)))));
-    const back = form.querySelector(".wiz-back"), nxt = form.querySelector(".wiz-next");
-    if (back) back.hidden = step === 0;
-    if (nxt) {
-      nxt.replaceChildren(...(step < 3 ? withIcon("arrow-right", `Devam: ${STEPS[step + 1][0]}`) : withIcon("check", editId ? "Değişiklikleri kaydet" : "Satışa çıkar")));
-      nxt.classList.toggle("btn-success", step === 3);
-    }
-    if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+    form.querySelectorAll("[data-step]").forEach((p) => (p.hidden = Number(p.dataset.step) !== step));
+    refs.stepNo.textContent = `Adım ${step + 1} / ${STEPS.length}`;
+    refs.stepTitle.textContent = STEPS[step][0];
+    refs.bar.style.width = `${((step + 1) / STEPS.length) * 100}%`;
+    form.querySelector('[role="progressbar"]')?.setAttribute("aria-valuenow", String(step + 1));
+    refs.next.replaceChildren(...(step < LAST ? ["Devam", icon("arrow-right", 20)] : [icon("check", 20), editId ? "Değişiklikleri kaydet" : "Satışa çıkar"]));
+    if (step === LAST) drawSummary();
+    if (scroll) refs.body.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function next() {
@@ -410,7 +523,7 @@ export default async function render(root, { query = {} } = {}) {
     const mid = Math.round((Number(s.low) + Number(s.high)) / 2 / 10) * 10;
     help.replaceChildren(
       h("span", {}, `Benzer ürünler ${formatPrice(s.low)} – ${formatPrice(s.high)} arası satılıyor. `),
-      h("button", { type: "button", class: "link-btn", onclick: () => {
+      h("button", { type: "button", class: "font-bold text-wine underline", onclick: () => {
         const el = form.querySelector("#f-price"); el.value = mid; el.dispatchEvent(new Event("input"));
       } }, `${formatPrice(mid)} yaz`),
     );
@@ -419,7 +532,7 @@ export default async function render(root, { query = {} } = {}) {
   // Sesle anlatılanı Ayşe Abla yazıya döker → ad, açıklama, tür dolar
   async function understand(transcript) {
     draft.transcript = transcript;
-    const banner = form.querySelector(".ai-banner p");
+    const banner = form.querySelector("[data-ai-banner] p");
     if (banner) banner.textContent = "Yazıyorum…";
     const ai = await askAssistant({ mode: "describe", transcript });
     const out = ai?.title ? ai : localDescribe(transcript);
@@ -458,7 +571,7 @@ export default async function render(root, { query = {} } = {}) {
   }
   // Satışa çıkarken hepsi: eksik olan ilk adıma götürür
   function validate() {
-    for (let k = 0; k < STEPS.length; k++) {
+    for (let k = 0; k < LAST; k++) {
       if (!fieldsOk(STEPS[k][1])) { show(k); setTimeout(() => checkFields(STEPS[k][1]), 50); return false; }
     }
     return true;
@@ -466,16 +579,15 @@ export default async function render(root, { query = {} } = {}) {
 
   // Stok: kaç adet satılıyor (biterse ürün kendiliğinden "Satıldı" olur)
   function stockField() {
-    const out = h("output", { "aria-live": "polite" }, draft.stock);
+    const out = h("output", { class: "min-w-16 text-center text-2xl font-bold tabular-nums", "aria-live": "polite" }, draft.stock);
     const set = (n) => { draft.stock = Math.min(MAX_STOCK, Math.max(editId ? 0 : 1, n)); out.textContent = draft.stock; save(); };
-    return h("div", { class: "field", "data-field": "stock" },
-      h("div", { class: "field-label" }, "Kaç adet var?"),
-      h("div", { class: "qty qty-lg", role: "group", "aria-label": "Stok adedi" },
-        h("button", { type: "button", "aria-label": "Bir azalt", onclick: () => set(draft.stock - 1) }, icon("minus", 18)), out,
-        h("button", { type: "button", "aria-label": "Bir artır", onclick: () => set(draft.stock + 1) }, icon("plus", 18))),
-      h("div", { class: "field-help" }, h("span", {}, editId
-        ? "Stok 0 olursa ürün \"Satıldı\" görünür. Online siparişlerde stok kendiliğinden düşer."
-        : "Tek ürünse 1 bırakın. Satıldıkça düşer; bitince ürün kendiliğinden \"Satıldı\" olur.")));
+    const btn = (label, ico, d) => h("button", { type: "button", "aria-label": label, class: "grid h-12 w-12 place-items-center rounded-full bg-wine-soft text-wine active:bg-wine/20", onclick: () => set(draft.stock + d) }, icon(ico, 22));
+    return h("div", { "data-field": "stock" },
+      h("div", { class: "mb-1.5 text-[15px] font-semibold" }, "Kaç adet var?"),
+      h("div", { class: `${CARD} flex items-center justify-between p-2`, role: "group", "aria-label": "Stok adedi" }, btn("Bir azalt", "minus", -1), out, btn("Bir artır", "plus", 1)),
+      h("p", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, editId
+        ? "Stok 0 olursa ürün “Satıldı” görünür. Online siparişlerde stok kendiliğinden düşer."
+        : "Tek ürünse 1 bırakın. Satıldıkça düşer; bitince ürün kendiliğinden “Satıldı” olur."));
   }
 
   let publishing = false;
@@ -484,6 +596,9 @@ export default async function render(root, { query = {} } = {}) {
     publishing = true;
     try { await doPublish(); } finally { publishing = false; }
   }
+  const busyScreen = (text) => h("div", { class: "grid flex-1 place-content-center justify-items-center gap-4 p-8 text-center" },
+    h("span", { class: "grid h-16 w-16 place-items-center rounded-full bg-wine-soft text-wine" }, icon("refresh", 30)),
+    h("p", { class: "text-lg font-semibold text-ink" }, text));
   async function doPublish() {
     if (!validate()) return;
     if (editId) return saveEdit();
@@ -492,8 +607,7 @@ export default async function render(root, { query = {} } = {}) {
     save();
     if (!requireAuth("/sat")) return; // giriş sonrası buraya dönülür ve otomatik yayınlanır
 
-    form.replaceChildren(statusScreen("refresh", "Vitrine koyuyorum…", { spin: true }));
-    window.scrollTo(0, 0);
+    form.replaceChildren(busyScreen("Vitrine koyuyorum…"));
     try {
       const product = await publishProduct({ ...draft, title: tidyTitle(draft.title), description: withAiNote(tidyText(draft.description), aiUsed(), DESC_MAX) });
       const seconds = Math.round((Date.now() - draft.startedAt) / 1000);
@@ -513,22 +627,20 @@ export default async function render(root, { query = {} } = {}) {
     const first = !LS.get("published_before");
     LS.set("published_before", true);
     form.replaceChildren(
-      h("div", { class: "celebrate" },
-        iconCircle("check", "ok"),
-        h("h1", {}, first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde."),
-        h("p", { class: "muted" }, "Mahallenizdeki komşularınız artık görebilir."),
-      ),
-      h("a", { class: "btn btn-primary btn-xl", href: `#/urun/${product.id}` }, "Ürünümü gör"),
-      h("button", { type: "button", class: "btn btn-secondary", onclick: () => { draft = newDraft(); step = 0; save(); track("listing_started"); draw(); window.scrollTo(0, 0); } }, "Bir ürün daha koy"),
+      h("div", { class: "grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center" },
+        h("span", { class: "grid h-20 w-20 place-items-center rounded-full bg-wine text-white" }, icon("check", 40)),
+        h("h1", { class: HEAD }, first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde."),
+        h("p", { class: "text-muted" }, "Mahallenizdeki komşularınız artık görebilir.")),
+      h("div", { class: "shrink-0 space-y-2.5 border-t border-line bg-white px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]" },
+        h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: `#/urun/${product.id}` }, "Ürünümü gör"),
+        h("button", { type: "button", class: `${PILL} min-h-12 w-full border border-line bg-white text-ink`, onclick: () => { draft = newDraft(); step = 0; save(); track("listing_started"); draw(); } }, "Bir ürün daha koy")),
     );
-    window.scrollTo(0, 0);
     speak(first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde.");
     assistantEvent("product_published", product);
   }
 
   async function saveEdit() {
-    form.replaceChildren(statusScreen("refresh", "Kaydediyorum…", { spin: true }));
-    window.scrollTo(0, 0);
+    form.replaceChildren(busyScreen("Kaydediyorum…"));
     try {
       await updateProduct(editId, { ...draft, title: tidyTitle(draft.title), description: withAiNote(tidyText(draft.description), aiUsed(), DESC_MAX) }, original.photos || []);
       track("listing_edited", {});
