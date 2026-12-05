@@ -10,6 +10,7 @@ import { loadProvinces } from "../tr-locations.js";
 
 const PAGE = 48;
 
+const SORT_SHORT = { onerilen: "Önerilen", ucuz: "En düşük fiyat", pahali: "En yüksek fiyat", yeni: "En yeniler", satan: "Çok satan", favori: "Favoriler", degerlendirilen: "Çok değerlendirilen" };
 const SORT_LABELS = {
   onerilen: "Önerilen sıralama", ucuz: "En düşük fiyat", pahali: "En yüksek fiyat", yeni: "En yeniler",
   satan: "En çok satan", favori: "En favoriler", degerlendirilen: "En çok değerlendirilen",
@@ -26,42 +27,50 @@ export default async function render(root, { query }) {
   const headerSearch = document.getElementById("q");
   if (headerSearch) headerSearch.value = query.q || "";
 
-  const titleEl = h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink" });
-  const countEl = h("p", { class: "mt-1 text-base text-muted tabular-nums" });
-  const crumbs = h("div", { class: "mb-4" });
-  const chipsEl = h("div", { class: "flex flex-wrap items-center gap-2 mb-5", "aria-label": "Seçilen filtreler" });
+  const titleEl = h("h1", { class: "font-display text-xl sm:text-3xl font-semibold text-ink leading-tight" });
+  const countEl = h("p", { class: "mt-0.5 text-sm sm:text-base text-muted tabular-nums" });
+  const crumbs = h("div", { class: "mb-3 hidden sm:block" });
+  const chipsEl = h("div", { class: "flex items-center gap-2 overflow-x-auto no-scrollbar w-full empty:hidden", "aria-label": "Seçilen filtreler" });
+  const catRail = h("nav", { class: "flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-1 mb-2", "aria-label": "Kategoriler" });
   const filtersEl = h("div", { class: "filters" });
   const resultsEl = h("div");
-  const sortSel = h("select", { id: "sort-select", class: "min-w-0 w-full md:w-auto min-h-[48px] px-4 rounded-full border border-line bg-white text-sm sm:text-base text-ink cursor-pointer", "aria-label": "Sırala" });
-  const moreEl = h("div", { class: "text-center pt-6" });
+  const sortSel = h("select", { id: "sort-select", class: "absolute inset-0 w-full h-full opacity-0 cursor-pointer", "aria-label": "Sırala" });
+  const sortText = h("span", { class: "truncate" });
+  const filterCount = h("span", { class: "hidden min-w-[20px] h-5 px-1 rounded-full bg-wine text-white text-xs font-semibold items-center justify-center tabular-nums" });
+  const moreEl = h("div", { class: "text-center pt-6 pb-2" });
 
-  // Telefonda filtreler alttan açılan bir panel; masaüstünde solda hep açık
-  const ASIDE_OPEN = "fixed inset-0 z-50 bg-black/45 flex items-end lg:static lg:z-auto lg:bg-transparent lg:block lg:col-span-3";
+  // Telefonda filtreler alttan açılan tam ekran panel; masaüstünde solda hep açık
+  const ASIDE_OPEN = "fixed inset-0 z-[60] bg-black/45 flex items-end lg:static lg:z-auto lg:bg-transparent lg:block lg:col-span-3";
   const ASIDE_SHUT = "hidden lg:block lg:col-span-3";
-  const closeBtn = h("button", { type: "button", "aria-label": "Filtreleri kapat", class: "w-11 h-11 rounded-full flex items-center justify-center text-muted hover:bg-surface", onclick: () => setSheet(false) }, icon("x", 20));
-  const seeBtn = h("button", { type: "button", class: "flex-1 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: () => setSheet(false) }, "Sonuçları gör");
-  const clearBtn = h("button", { type: "button", class: "flex-1 min-h-[48px] rounded-full border border-line text-base font-medium text-ink hover:border-wine", onclick: () => { clearAll(); update(); } }, "Temizle");
+  const closeBtn = h("button", { type: "button", "aria-label": "Filtreleri kapat", class: "w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-ink hover:bg-surface", onclick: () => setSheet(false) }, icon("x", 22));
+  const seeBtn = h("button", { type: "button", class: "flex-1 min-h-[52px] inline-flex items-center justify-center rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: () => setSheet(false) }, "Ürünleri göster");
+  const clearBtn = h("button", { type: "button", class: "min-h-[52px] px-5 rounded-full border border-line text-base font-medium text-ink hover:border-wine", onclick: () => { clearAll(); update(); } }, "Temizle");
   const filtersAside = h("aside", { class: ASIDE_SHUT, "aria-label": "Filtreler" },
-    h("div", { class: "bg-white w-full max-h-[85vh] rounded-t-3xl flex flex-col overflow-hidden lg:max-h-none lg:rounded-xl lg:border lg:border-line lg:overflow-visible" },
-      h("div", { class: "px-5 py-4 border-b border-line flex items-center justify-between lg:hidden" }, h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Filtreler"), closeBtn),
+    h("div", { class: "bg-white w-full h-[100dvh] flex flex-col overflow-hidden lg:h-auto lg:rounded-xl lg:border lg:border-line lg:overflow-visible" },
+      h("div", { class: "px-5 py-3 border-b border-line flex items-center justify-between lg:hidden" }, h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Filtreler"), closeBtn),
       h("div", { class: "p-5 overflow-y-auto flex-1 lg:overflow-visible" }, filtersEl),
-      h("div", { class: "p-4 border-t border-line bg-white flex gap-3 lg:hidden" }, clearBtn, seeBtn)));
+      h("div", { class: "px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-line bg-white flex gap-3 lg:hidden" }, clearBtn, seeBtn)));
   const setSheet = (on) => {
     filtersAside.className = on ? ASIDE_OPEN : ASIDE_SHUT;
     document.body.style.overflow = on ? "hidden" : "";
     if (on) filtersAside.setAttribute("role", "dialog"); else filtersAside.removeAttribute("role");
   };
-  const filterBtn = h("button", { type: "button", class: "lg:hidden inline-flex items-center gap-2 px-4 min-h-[48px] rounded-full border border-line bg-white text-base font-medium text-ink", onclick: () => setSheet(true) },
-    icon("settings", 18), h("span", {}, "Filtrele"));
+  const filterBtn = h("button", { type: "button", class: "lg:hidden shrink-0 inline-flex items-center gap-2 px-4 min-h-[44px] rounded-full border border-line bg-white text-sm font-semibold text-ink active:bg-surface", onclick: () => setSheet(true) },
+    icon("settings", 18), h("span", {}, "Filtrele"), filterCount);
+  const sortBtn = h("div", { class: "relative shrink-0 max-w-[48%] inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full border border-line bg-white text-sm font-semibold text-ink" },
+    h("span", { class: "text-muted font-medium hidden min-[400px]:inline" }, "Sırala:"), sortText, icon("chevron-down", 16), sortSel);
+  const stickyBar = h("div", { class: "sticky z-20 -mx-4 px-4 sm:mx-0 sm:px-0 py-2 bg-white/95 backdrop-blur border-b border-line mb-4" }, h("div", { class: "flex items-center gap-2" }, filterBtn, sortBtn), chipsEl);
+  const fixStickyTop = () => { stickyBar.style.top = `${document.getElementById("site-header")?.offsetHeight || 0}px`; };
+  fixStickyTop();
+  window.addEventListener("resize", fixStickyTop);
 
-  root.append(h("div", { class: "tw-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full" },
+  root.append(h("div", { class: "tw-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 w-full" },
     crumbs,
-    h("div", { class: "flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 mb-6 border-b border-line" },
-      h("div", {}, titleEl, countEl),
-      h("div", { class: "flex items-center gap-3 w-full md:w-auto" }, filterBtn,
-        h("label", { class: "flex items-center gap-2 flex-1 min-w-0 md:flex-none", for: "sort-select" }, h("span", { class: "text-sm text-muted hidden sm:inline" }, "Sırala:"), sortSel))),
+    h("div", { class: "pb-3" }, titleEl, countEl),
+    catRail,
+    stickyBar,
     h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" }, filtersAside,
-      h("section", { class: "lg:col-span-9 min-w-0", "aria-label": "Ürünler" }, chipsEl, resultsEl, moreEl))));
+      h("section", { class: "lg:col-span-9 min-w-0", "aria-label": "Ürünler" }, resultsEl, moreEl))));
 
   const [categories, provinces, listing] = await Promise.all([getCategories(), loadProvinces().catch(() => []), hasListing()]);
   const known = new Set(categories.map((c) => c.slug));
@@ -112,7 +121,7 @@ export default async function render(root, { query }) {
 
   // ---------- Başlık, gezinti, seçilen filtre etiketleri ----------
   const placeText = () => [f.district, f.city].filter(Boolean).join(", ") + (f.current && f.city ? " (mevcut konum)" : "");
-  const priceText = () => (f.min || f.max ? `${f.min || 0}–${f.max || "∞"} TL` : null);
+  const priceText = () => (f.min && f.max ? `${f.min}–${f.max} TL` : f.min ? `${f.min} TL ve üzeri` : f.max ? `${f.max} TL'ye kadar` : null);
 
   function clearAll() {
     Object.assign(f, { city: null, district: null, current: false, cats: [], min: "", max: "", kargo: false, elden: false, pay: false, verified: false, rating: 0 });
@@ -143,12 +152,34 @@ export default async function render(root, { query }) {
     ));
 
     const chips = activeChips();
-        chipsEl.replaceChildren(...chips.map(([label, remove]) => h("button", { type: "button", class: "inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-wine-soft text-wine text-sm font-medium hover:bg-[#f2dce4] transition-colors", "aria-label": `${label} filtresini kaldır`,
+    chipsEl.replaceChildren(...chips.map(([label, remove]) => h("button", { type: "button", class: "shrink-0 inline-flex items-center gap-1.5 pl-3 pr-2.5 min-h-[44px] rounded-full bg-wine-soft text-wine text-sm font-medium whitespace-nowrap active:bg-[#f2dce4]", "aria-label": `${label} filtresini kaldır`,
       onclick: () => { remove(); update(); } }, h("span", {}, label), icon("x", 14))),
-      chips.length > 1 ? h("button", { type: "button", class: "text-sm font-medium text-muted hover:text-wine px-2 min-h-[40px]", onclick: () => { clearAll(); update(); } }, "Tümünü temizle") : null);
-
-    chipsEl.classList.toggle("hidden", !chips.length);
+      chips.length ? h("button", { type: "button", class: "shrink-0 text-sm font-semibold text-wine px-2 min-h-[44px] whitespace-nowrap", onclick: () => { clearAll(); update(); } }, "Temizle") : null);
+    filterCount.textContent = String(chips.length);
+    filterCount.classList.toggle("hidden", !chips.length);
+    filterCount.classList.toggle("inline-flex", !!chips.length);
     sortSel.value = f.sort;
+    sortText.textContent = SORT_SHORT[f.sort];
+    renderCatRail();
+  }
+
+  // Üstte yatay kategori çipleri: ana kategoriler; biri seçilince onun alt kategorileri
+  function renderCatRail() {
+    const tree = categoryTree(categories);
+    const group = tree.find((g) => f.cats.some((s) => s === g.slug || g.children.some((k) => k.slug === s)));
+    const chip = (label, on, onclick) => h("button", { type: "button", "aria-pressed": String(on), onclick: () => { onclick(); update(); },
+      class: `shrink-0 px-4 min-h-[44px] rounded-full border text-sm font-medium whitespace-nowrap transition-colors ${on ? "bg-wine border-wine text-white" : "bg-white border-line text-ink active:bg-surface"}` }, label);
+    const items = [chip("Tümü", !f.cats.length, () => { f.cats = []; })];
+    if (group && group.children.length) {
+      items.push(chip(`Tüm ${group.name}`, f.cats.includes(group.slug), () => { f.cats = [group.slug]; }));
+      for (const k of group.children) items.push(chip(k.name, f.cats.includes(k.slug), () => { f.cats = [k.slug]; }));
+    } else {
+      for (const g of tree) items.push(chip(g.name, f.cats.includes(g.slug), () => { f.cats = [g.slug]; expanded.add(g.slug); }));
+    }
+    catRail.replaceChildren(...items);
+    catRail.classList.toggle("hidden", !tree.length);
+    const on = catRail.querySelector('[aria-pressed="true"]');
+    if (on && f.cats.length) catRail.scrollLeft = Math.max(0, on.offsetLeft - 24);
   }
 
   // ---------- Filtre paneli ----------
@@ -156,19 +187,19 @@ export default async function render(root, { query }) {
   function section(id, title, body, { open = true, active = false } = {}) {
     if (openState[id] === undefined) openState[id] = open || active;     // seçim varsa bölüm açık gelir
     return h("details", { class: "group border-b border-line pb-3 mb-3 last:border-0 last:mb-0", open: openState[id], ontoggle: (e) => { openState[id] = e.currentTarget.open; } },
-      h("summary", { class: "flex items-center justify-between py-2 cursor-pointer list-none text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden" },
+      h("summary", { class: "flex items-center justify-between py-3 cursor-pointer list-none text-base lg:text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden" },
         h("span", { class: "inline-flex items-center gap-2" }, title, active ? h("span", { class: "w-2 h-2 rounded-full bg-wine", "aria-label": "seçili" }) : null),
         h("span", { class: "transition-transform group-open:rotate-180 text-muted" }, icon("chevron-down", 16))),
       h("div", { class: "mt-2" }, body));
   }
 
   const check = (label, checked, onChange, { indeterminate = false, cls = "" } = {}) => {
-    const input = h("input", { type: "checkbox", checked, class: "w-4 h-4 accent-wine shrink-0", onchange: (e) => onChange(e.target.checked) });
+    const input = h("input", { type: "checkbox", checked, class: "w-5 h-5 accent-wine shrink-0", onchange: (e) => onChange(e.target.checked) });
     input.indeterminate = indeterminate;
-    return h("label", { class: `flex items-center gap-2.5 min-h-[38px] px-1.5 rounded-lg hover:bg-surface cursor-pointer text-sm text-ink ${cls}` }, input, h("span", { class: checked ? "font-semibold text-wine" : "" }, label));
+    return h("label", { class: `flex items-center gap-2.5 min-h-[44px] px-1.5 rounded-lg hover:bg-surface cursor-pointer text-sm text-ink ${cls}` }, input, h("span", { class: checked ? "font-semibold text-wine" : "" }, label));
   };
   const toggle = (label, hint, checked, onChange) => h("label", { class: "flex items-start gap-2.5 min-h-[44px] px-1.5 py-1.5 rounded-lg hover:bg-surface cursor-pointer" },
-    h("input", { type: "checkbox", checked, class: "w-4 h-4 mt-0.5 accent-wine shrink-0", "aria-label": label, onchange: (e) => onChange(e.target.checked) }),
+    h("input", { type: "checkbox", checked, class: "w-5 h-5 mt-0.5 accent-wine shrink-0", "aria-label": label, onchange: (e) => onChange(e.target.checked) }),
     h("span", { class: "text-sm text-ink" }, h("strong", { class: "font-semibold" }, label), hint ? h("small", { class: "block text-xs text-muted mt-0.5" }, hint) : null));
 
   // Kategori ağacı: ana kategori seçilirse alt türlerinin hepsi dahil; tek tek alt tür de seçilebilir
@@ -252,7 +283,7 @@ export default async function render(root, { query }) {
       h("div", {}, PRICE_PRESETS.map(([lo, hi, label]) =>
         check(label, f.min === lo && f.max === hi, (on) => { f.min = on ? lo : ""; f.max = on ? hi : ""; update(); }))),
       h("div", { class: "grid grid-cols-2 gap-2" }, num("En az", min, (v) => (min = v)), num("En çok", max, (v) => (max = v))),
-      h("button", { type: "button", class: "w-full min-h-[42px] rounded-full border border-line text-sm font-semibold text-wine hover:border-wine", onclick: apply }, "Uygula"));
+      h("button", { type: "button", class: "w-full min-h-[44px] inline-flex items-center justify-center rounded-full border border-line text-sm font-semibold text-wine hover:border-wine", onclick: apply }, "Uygula"));
   }
 
   function renderFilters() {
@@ -262,18 +293,18 @@ export default async function render(root, { query }) {
         h("span", { class: "flex items-center gap-2 flex-1 min-w-0 text-sm" }, icon("search", 18), h("span", { class: "truncate" }, f.q)),
         h("button", { class: "text-sm font-medium text-wine px-3 min-h-[40px]", onclick: () => { f.q = ""; if (headerSearch) headerSearch.value = ""; update(); } }, "Temizle"),
       ) : null,
-      section("kategori", "Kategori", categoryBody(), { active: f.cats.length > 0 }),
-      section("konum", "Konum", locationBody(), { active: !!f.city }),
-      section("fiyat", "Fiyat (TL)", priceBody(), { open: false, active: !!(f.min || f.max) }),
+      section("fiyat", "Fiyat (TL)", priceBody(), { open: true, active: !!(f.min || f.max) }),
       section("teslimat", "Teslimat", h("div", {},
         check("Kargo ile gönderilenler", f.kargo, (on) => { f.kargo = on; update(); }),
-        check("Elden teslim edilenler", f.elden, (on) => { f.elden = on; update(); })), { open: false, active: f.kargo || f.elden }),
+        check("Elden teslim edilenler", f.elden, (on) => { f.elden = on; update(); })), { open: true, active: f.kargo || f.elden }),
       listing ? section("satici", "Satıcı", h("div", {},
         toggle("Güvenli ödeme", "Kartla, iyzico güvencesiyle ödenebilen satıcılar", f.pay, (on) => { f.pay = on; update(); }),
         toggle("Doğrulanmış satıcı", "E-postası ya da telefonu doğrulanmış", f.verified, (on) => { f.verified = on; update(); }),
         toggle("Satıcı puanı 4 ve üzeri", "Alıcıların verdiği ortalama puan", f.rating === 4, (on) => { f.rating = on ? 4 : 0; update(); })),
-        { open: false, active: f.pay || f.verified || !!f.rating }) : null,
-      activeChips().length ? h("button", { type: "button", class: "hidden lg:inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-wine min-h-[40px]", onclick: () => { clearAll(); update(); } }, icon("x", 16), "Tüm filtreleri temizle") : null,
+        { open: true, active: f.pay || f.verified || !!f.rating }) : null,
+      section("kategori", "Kategori", categoryBody(), { open: false, active: f.cats.length > 0 }),
+      section("konum", "Konum", locationBody(), { open: false, active: !!f.city }),
+      activeChips().length ? h("button", { type: "button", class: "hidden lg:inline-flex items-center gap-2 mt-3 text-sm font-medium text-muted hover:text-wine min-h-[40px]", onclick: () => { clearAll(); update(); } }, icon("x", 16), "Tüm filtreleri temizle") : null,
     ];
     filtersEl.replaceChildren(...kids);
     const tree = filtersEl.querySelector(".cat-tree");
@@ -288,9 +319,23 @@ export default async function render(root, { query }) {
   }
 
   // ---------- Ürünler ----------
+  let busy = false;
+  const skeletonGrid = () => h("div", { class: "grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-5", "aria-busy": "true" },
+    h("span", { class: "sr-only" }, "Yükleniyor…"),
+    Array.from({ length: 6 }, () => h("div", { class: "rounded-xl border border-line bg-white overflow-hidden animate-pulse" },
+      h("div", { class: "aspect-[4/5] bg-surface" }),
+      h("div", { class: "p-2.5 space-y-2" }, h("div", { class: "h-3 w-1/3 rounded bg-surface" }), h("div", { class: "h-4 rounded bg-surface" }), h("div", { class: "h-4 w-2/3 rounded bg-surface" }), h("div", { class: "h-6 w-1/2 rounded bg-surface mt-3" })))));
+
+  // Sonsuz kaydırma: listenin sonuna yaklaşınca sıradaki ürünler gelir (düğme yedek olarak durur)
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((en) => {
+    if (en[0].isIntersecting && hasMore && !busy) { const b = moreEl.querySelector("button"); if (b) b.click(); }
+  }, { rootMargin: "400px" }) : null;
+  io?.observe(moreEl);
+
   async function load({ append = false } = {}) {
     const seq = ++loadSeq;
-    if (!append) { resultsEl.replaceChildren(loading()); moreEl.replaceChildren(); }
+    busy = true;
+    if (!append) { resultsEl.replaceChildren(skeletonGrid()); moreEl.replaceChildren(); seeBtn.textContent = "Ürünler yükleniyor…"; }
     let res;
     try {
       res = await listProducts({
@@ -308,8 +353,9 @@ export default async function render(root, { query }) {
     rows = append ? [...rows, ...res.rows] : res.rows;
     hasMore = res.hasMore;
 
-    countEl.textContent = rows.length ? `${rows.length}${hasMore ? "+" : ""} ürün listeleniyor` : "";
-    seeBtn.textContent = rows.length ? `Sonuçları gör (${rows.length}${hasMore ? "+" : ""})` : "Sonuçları gör";
+    countEl.textContent = rows.length ? `${rows.length}${hasMore ? "+" : ""} ürün` : "";
+    seeBtn.textContent = rows.length ? `${rows.length}${hasMore ? "+" : ""} ürünü göster` : "Ürün bulunamadı";
+    busy = false;
     if (!rows.length) {
       track("search_no_result", { category: f.cats.join(",") || null, city: f.city, district: f.district, q: f.q || null });
       resultsEl.replaceChildren(notFound());
@@ -317,7 +363,7 @@ export default async function render(root, { query }) {
       resultsEl.replaceChildren(productGrid(rows, { cols4: false }));
     }
     moreEl.replaceChildren(hasMore
-      ? h("button", { class: "inline-flex items-center gap-2 px-7 min-h-[48px] rounded-full border border-wine text-wine text-base font-semibold hover:bg-wine-soft transition-colors", onclick: (e) => { e.currentTarget.disabled = true; load({ append: true }); } }, h("span", {}, "Daha fazla göster"), icon("chevron-right", 16))
+      ? h("button", { class: "inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 min-h-[48px] rounded-full border border-wine text-wine text-base font-semibold hover:bg-wine-soft transition-colors disabled:opacity-60", onclick: (e) => { e.currentTarget.disabled = true; load({ append: true }); } }, h("span", {}, "Daha fazla göster"), icon("chevron-right", 16))
       : "");
   }
 
@@ -325,20 +371,23 @@ export default async function render(root, { query }) {
   function notFound() {
     const anyFilter = activeChips().length || f.q;
     const input = h("input", { class: "input", placeholder: "Ne arıyordunuz?", value: f.q, "aria-label": "Ne arıyordunuz?" });
-    return h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10 space-y-4" },
+    const reset = () => { clearAll(); f.q = ""; f.sort = defaultSort; if (headerSearch) headerSearch.value = ""; update(); };
+    return h("div", { class: "rounded-2xl bg-surface border border-line p-5 sm:p-10 space-y-4" },
       emptyState("search", "Bu seçimde ürün yok",
-        anyFilter ? "Filtreleri değiştirebilir ya da ne aradığınızı bize yazabilirsiniz." : "Henüz satışta ürün yok. İlk ürünü siz koyun!"),
-      anyFilter ? h("button", { class: "btn btn-secondary", onclick: () => { clearAll(); f.q = ""; f.sort = defaultSort; if (headerSearch) headerSearch.value = ""; update(); } }, "Tüm ürünleri göster") : null,
-      h("div", { class: "input-row" }, input, micButton({ size: "sm", onText: (t) => (input.value = t) })),
-      h("button", { class: "btn btn-primary", onclick: async () => {
-        const q = input.value.trim();
-        if (!q) return;
-        await logSearchRequest(q, f.cats[0] || null, { city: f.city, district: f.district });
-        toast("Not aldık, teşekkürler. Hangi ürünlerin arandığını görmemize yardımcı oluyor.");
-      } }, "Gönder"),
-    );
+        anyFilter ? "Daha çok sonuç için bazı filtreleri kaldırın ya da başka bir şey arayın." : "Henüz satışta ürün yok. İlk ürünü siz koyun!"),
+      anyFilter ? h("button", { class: "w-full min-h-[52px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: reset }, "Filtreleri temizle") : null,
+      h("details", { class: "rounded-xl bg-white border border-line px-4 py-1" },
+        h("summary", { class: "min-h-[48px] flex items-center cursor-pointer text-sm font-semibold text-wine" }, "Aradığınızı bulamadınız mı? Bize yazın"),
+        h("div", { class: "space-y-3 pb-3" },
+          h("div", { class: "input-row" }, input, micButton({ size: "sm", onText: (t) => (input.value = t) })),
+          h("button", { class: "btn btn-primary w-full", onclick: async () => {
+            const q = input.value.trim();
+            if (!q) return;
+            await logSearchRequest(q, f.cats[0] || null, { city: f.city, district: f.district });
+            toast("Not aldık, teşekkürler. Hangi ürünlerin arandığını görmemize yardımcı oluyor.");
+          } }, "Gönder"))));
   }
 
   update();
-  return () => { document.body.style.overflow = ""; };
+  return () => { document.body.style.overflow = ""; window.removeEventListener("resize", fixStickyTop); io?.disconnect(); };
 }

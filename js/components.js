@@ -79,7 +79,7 @@ export function addProductToCart(p) {
 function cartPlusButton(p) {
   return h("button", {
     type: "button", "aria-label": `${p.title}: sepete ekle`, title: "Sepete ekle",
-    class: "w-11 h-11 rounded-lg bg-wine-soft text-wine hover:bg-wine hover:text-white hover:scale-105 hover:shadow-sm active:scale-95 flex items-center justify-center shrink-0 transition-all duration-200 cursor-pointer",
+    class: "w-11 h-11 -mr-1 rounded-full bg-wine-soft text-wine hover:bg-wine hover:text-white hover:scale-105 hover:shadow-sm active:scale-95 flex items-center justify-center shrink-0 transition-all duration-200 cursor-pointer",
     onclick: (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -111,16 +111,18 @@ export function cartButton(p) {
   return btn;
 }
 
-/** Satıcı puanı: 5 yıldız + ortalama + yorum sayısı; puan yoksa "Yeni satıcı". */
+/** Satıcı puanı: 5 yıldız + ortalama + yorum sayısı; puan yoksa "Yeni satıcı". Tek satır, sarmaz. */
 export function sellerStars(rating, reviews, { size = "text-sm" } = {}) {
   const r = Number(rating) || 0, n = Number(reviews) || 0;
-  if (!(r > 0 && n > 0)) return h("div", { class: "flex items-center gap-1.5 text-xs text-muted" }, h("span", { class: `${size} leading-none text-[#D9CDD2]`, "aria-hidden": "true" }, "★★★★★"), "Yeni satıcı");
+  if (!(r > 0 && n > 0)) return h("div", { class: "flex items-center gap-1 text-xs text-muted whitespace-nowrap min-w-0" }, h("span", { class: `${size} leading-none text-[#D9CDD2]`, "aria-hidden": "true" }, "★"), h("span", { class: "truncate" }, "Yeni satıcı"));
   const full = Math.min(5, Math.round(r));
-  return h("div", { class: "flex items-center gap-1.5 text-xs text-muted", "aria-label": `5 üzerinden ${r.toFixed(1)} puan, ${n} değerlendirme` },
-    h("span", { class: `${size} leading-none tracking-tight`, "aria-hidden": "true" },
+  return h("div", { class: "flex items-center gap-1 text-xs text-muted whitespace-nowrap min-w-0", "aria-label": `5 üzerinden ${r.toFixed(1)} puan, ${n} değerlendirme` },
+    h("span", { class: `${size} leading-none tracking-tighter shrink-0`, "aria-hidden": "true" },
       h("span", { class: "text-[#E2A100]" }, "★".repeat(full)), h("span", { class: "text-[#D9CDD2]" }, "★".repeat(5 - full))),
     h("span", { class: "font-semibold text-ink tabular-nums" }, r.toFixed(1).replace(".", ",")), h("span", { class: "tabular-nums" }, `(${n})`));
 }
+
+const DELIVERY_LABEL = { kargo: "Kargo", elden: "Elden", ikisi: "Kargo + Elden" };
 
 export function productCard(p) {
   const url = photoUrl(p.photos?.[0]);
@@ -129,39 +131,44 @@ export function productCard(p) {
   const aiEdited = hasAiNote(p.description);
   const rating = Number(p.seller_rating) || 0, reviews = Number(p.seller_review_count) || 0;
   const place = [p.district, p.city].filter(Boolean)[0] || "";
+  const stock = p.stock != null ? Number(p.stock) : null;
+  const lastOnes = !sold && stock != null && stock > 0 && stock <= 3;
+  const ageDays = (Date.now() - new Date(p.published_at || p.created_at || 0).getTime()) / 864e5;
+  const isNew = !sold && !lastOnes && ageDays >= 0 && ageDays <= 7;
+  const dLabel = DELIVERY_LABEL[p.delivery];
+  const tag = sold ? ["Satıldı", "bg-ink/90 text-white"] : lastOnes ? [stock === 1 ? "Son 1 adet" : `Son ${stock} adet`, "bg-[#9A2E2E] text-white"] : isNew ? ["Yeni", "bg-wine text-white"] : null;
   const goto = (e) => { e.preventDefault(); location.hash = `#/urun/${p.id}`; };
   return h("article", {
-    class: `tw-scope group bg-white rounded-lg border border-line overflow-hidden flex flex-col transition-all duration-300 ease-out ${sold ? "opacity-85 hover:border-[#D5C6CC]" : "hover:-translate-y-1 hover:shadow-[0_12px_28px_-8px_rgba(110,30,57,0.14)] hover:border-wine/35"}`,
+    class: `tw-scope group bg-white rounded-xl border border-line overflow-hidden flex flex-col min-w-0 transition-all duration-300 ease-out ${sold ? "opacity-85" : "hover:shadow-[0_12px_28px_-8px_rgba(110,30,57,0.14)] hover:border-wine/35"}`,
     "data-card-state": sold ? "sold" : own ? "seller-owned" : "default",
   },
-    h("div", { class: "relative aspect-square bg-surface overflow-hidden" },
+    h("div", { class: "relative aspect-[4/5] bg-surface overflow-hidden" },
       h("a", { href: `#/urun/${p.id}`, class: "block w-full h-full", "aria-label": `${p.title} detayını aç` },
         url ? h("img", { src: url, alt: p.title, loading: "lazy", class: `w-full h-full object-cover transition-transform duration-500 ease-out ${sold ? "opacity-55 grayscale-[40%]" : "group-hover:scale-105"}` })
           : categoryPlaceholder(p.category, p.title)),
-      sold ? h("span", { class: "absolute top-3 left-3 px-2.5 py-1 rounded-md bg-ink/90 text-white text-xs font-semibold shadow-xs pointer-events-none" }, "Satıldı") : null,
-      aiEdited && !sold ? h("span", { title: "Bu ürünün görselleri yapay zeka ile düzenlenmiştir.", class: "absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/90 text-wine text-[11px] font-medium shadow-xs pointer-events-none" }, icon("sparkles", 12), "YZ düzenlemeli") : null,
-      own ? null : favButton(p.id, { bare: true, cls: "absolute top-3 right-3 w-11 h-11 rounded-lg bg-white/95 shadow-xs flex items-center justify-center text-ink hover:text-wine hover:bg-white hover:scale-105 hover:shadow-sm active:scale-95 transition-all duration-200 cursor-pointer [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine" })),
-    h("div", { class: "p-4 sm:p-5 flex flex-col flex-1 justify-between gap-4" },
-      h("div", { class: "space-y-1.5 min-w-0" },
-        own ? h("div", { class: "text-xs font-semibold text-wine" }, "Sizin ürününüz")
-          : sold ? h("div", { class: "text-xs font-semibold text-[#9A2E2E]" }, "Satıldı")
-          : place ? h("div", { class: "text-xs text-muted truncate" }, place) : null,
-        h("a", { href: `#/urun/${p.id}`, class: "block w-full", onclick: goto },
-          h("h3", { class: "text-base font-semibold text-ink leading-snug truncate group-hover:text-wine transition-colors" }, p.title)),
-        sellerStars(rating, reviews),
-        h("div", { class: "meta empty:hidden mt-1" })),
-      h("div", { class: "pt-3 border-t border-line/70 flex items-center justify-between gap-3" },
-        h("span", { class: `text-lg font-bold tabular-nums whitespace-nowrap ${sold ? "text-[#8A7B80] line-through" : "text-ink"}` }, formatPrice(p.price)),
-        sold ? h("span", { class: "w-11 h-11 rounded-lg bg-[#F3EFF0] text-[#8A7B80] flex items-center justify-center shrink-0", title: "Satıldı" }, icon("bag", 20))
-          : own ? h("a", { href: `#/urun/${p.id}`, "aria-label": `${p.title}: sizin ürününüz, ilanı görüntüle`, title: "Sizin ürününüz", class: "w-11 h-11 rounded-lg border border-line bg-surface text-wine hover:bg-wine hover:text-white hover:border-wine hover:scale-105 active:scale-95 flex items-center justify-center shrink-0 transition-all duration-200" }, icon("home", 20))
+      tag ? h("span", { class: `absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-semibold shadow-xs pointer-events-none ${tag[1]}` }, tag[0]) : null,
+      dLabel && !sold ? h("span", { class: "absolute bottom-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-white/95 text-ink text-[11px] font-medium shadow-xs pointer-events-none" }, dLabel) : null,
+      aiEdited && !sold ? h("span", { title: "Bu ürünün görselleri yapay zeka ile düzenlenmiştir.", "aria-label": "Yapay zeka ile düzenlenmiş görsel", class: "absolute bottom-2 right-2 w-6 h-6 inline-flex items-center justify-center rounded-full bg-white/95 text-wine shadow-xs pointer-events-none" }, icon("sparkles", 13)) : null,
+      own ? null : favButton(p.id, { bare: true, cls: "absolute top-1 right-1 w-11 h-11 rounded-full flex items-center justify-center text-ink/80 hover:text-wine active:scale-90 transition-all duration-200 cursor-pointer [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_svg]:drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]" })),
+    h("div", { class: "p-2.5 sm:p-4 flex flex-col flex-1 gap-1.5 min-w-0" },
+      own ? h("div", { class: "text-xs font-semibold text-wine" }, "Sizin ürününüz")
+        : place ? h("div", { class: "text-xs text-muted truncate" }, place) : null,
+      h("a", { href: `#/urun/${p.id}`, class: "block", onclick: goto },
+        h("h3", { class: "text-sm sm:text-base font-semibold text-ink leading-snug line-clamp-2 min-h-[2.5rem] sm:min-h-[2.75rem] group-hover:text-wine transition-colors" }, p.title)),
+      sellerStars(rating, reviews),
+      h("div", { class: "meta empty:hidden" }),
+      h("div", { class: "mt-auto pt-1.5 flex items-center justify-between gap-2" },
+        h("span", { class: `text-base sm:text-lg font-bold tabular-nums whitespace-nowrap ${sold ? "text-[#8A7B80] line-through" : "text-wine"}` }, formatPrice(p.price)),
+        sold ? h("span", { class: "w-11 h-11 rounded-full bg-[#F3EFF0] text-[#8A7B80] flex items-center justify-center shrink-0", title: "Satıldı" }, icon("bag", 20))
+          : own ? h("a", { href: `#/urun/${p.id}`, "aria-label": `${p.title}: sizin ürününüz, ilanı görüntüle`, title: "Sizin ürününüz", class: "w-11 h-11 rounded-full border border-line bg-surface text-wine flex items-center justify-center shrink-0 active:scale-95 transition-all" }, icon("home", 20))
           : cartPlusButton(p))),
   );
 }
 
 // Yatay kaydırılan ürün bandı (telefonda parmakla, masaüstünde oklarla)
 export function productRow(items, label = "Ürünler") {
-  const rail = h("div", { class: "tw-scope flex gap-5 overflow-x-auto pb-3 snap-x snap-mandatory no-scrollbar", role: "list", "aria-label": label, tabindex: "0" },
-    items.map((p) => h("div", { class: "w-[240px] sm:w-[280px] shrink-0 snap-start", role: "listitem" }, productCard(p))));
+  const rail = h("div", { class: "tw-scope flex gap-3 sm:gap-5 overflow-x-auto pb-3 snap-x snap-mandatory no-scrollbar", role: "list", "aria-label": label, tabindex: "0" },
+    items.map((p) => h("div", { class: "w-[172px] sm:w-[260px] shrink-0 snap-start", role: "listitem" }, productCard(p))));
   const step = (dir) => rail.scrollBy({ left: dir * rail.clientWidth * 0.9, behavior: "smooth" });
   const btnCls = "tw-scope w-10 h-10 rounded-full border border-line bg-white text-ink flex items-center justify-center hover:border-wine hover:text-wine disabled:opacity-35 disabled:hover:border-line disabled:hover:text-ink transition-colors cursor-pointer";
   const prev = h("button", { type: "button", class: btnCls, "aria-label": "Önceki ürünler", onclick: () => step(-1) }, icon("chevron-left", 20));
@@ -181,7 +188,7 @@ export function productRow(items, label = "Ürünler") {
 
 /** Ürün ızgarası: telefonda 1-2, tablette 3, masaüstünde 4 sütun */
 export const productGrid = (items, { cols4 = true } = {}) =>
-  h("div", { class: `tw-scope grid grid-cols-2 ${cols4 ? "md:grid-cols-3 lg:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-3"} gap-3 sm:gap-5` }, items.map(productCard));
+  h("div", { class: `tw-scope grid grid-cols-2 ${cols4 ? "md:grid-cols-3 lg:grid-cols-4" : "md:grid-cols-2 xl:grid-cols-3"} gap-2.5 sm:gap-5` }, items.map(productCard));
 
 export function breadcrumb(...parts) {
   const out = [];
