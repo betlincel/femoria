@@ -71,11 +71,11 @@ const SLIDES = [
     short: "Komşunun sofrasına el emeği", kicker: "Türkiye’nin kadın emeği mahalle pazarı", title: "Ev mutfağından ve atölyeden komşunun sofrasına",
     text: "Reçeller, el açması mantılar, doğal sabunlar ve örgüler. Paranız teslim onayına kadar güvende, teslimat kapınızda ya da mahallenizde.",
     cta: ["Alışverişe başla", "#/urunler"] },
-  { scene: ["yemek", ["kurutmalik", "hediyelik", "bahce", "bakim"]], short: "Anne eli değmiş lezzetler", kicker: "Mutfaktan taze", title: "Anne eli değmiş gibi ev lezzetleri",
+  { photo: "assets/images/hero-mutfak.svg", alt: "Pencere önünde kavanoz reçeller, taze ekmek ve çilek", short: "Anne eli değmiş lezzetler", kicker: "Mutfaktan taze", title: "Anne eli değmiş gibi ev lezzetleri",
     text: "Katkısız reçeller, turşular, mantılar ve baklavalar. Mahalleden ya da özenli kargoyla kapında.", cta: ["Lezzetlere bak", "#/urunler?kategori=yemek"] },
-  { scene: ["orgu", ["taki", "giyim", "bebek", "ev-susu"]], short: "Her ilmekte emek var", kicker: "Her ilmekte emek var", title: "Her ilmek, her boncuk tek tek elde",
+  { photo: "assets/images/hero-orgu.svg", alt: "Sepette renkli yün yumakları, örgü şişleri ve bebek patiği", short: "Her ilmekte emek var", kicker: "Her ilmekte emek var", title: "Her ilmek, her boncuk tek tek elde",
     text: "Bebek patiğinden hırkaya, doğal taş kolyeden amigurumiye kadar eşi olmayan parçalar.", cta: ["El işlerine bak", "#/urunler?kategori=orgu"] },
-  { scene: ["bakim", ["hediyelik", "bahce", "yemek", "taki"]], short: "Sabun, hediye, el emeği", kicker: "Doğal ve özel", title: "Sabun kokusu, hediye paketi, el emeği",
+  { photo: "assets/images/hero-bakim.svg", alt: "El yapımı sabunlar, lavanta, kolonya ve hediye kutusu", short: "Sabun, hediye, el emeği", kicker: "Doğal ve özel", title: "Sabun kokusu, hediye paketi, el emeği",
     text: "Zeytinyağlı sabunlar, kolonyalar ve sevdiğine özel hazırlanmış hediye setleri.", cta: ["Tezgâha göz at", "#/urunler?kategori=bakim"] },
 ];
 const ORBIT = ["top-[10%] left-[10%] -rotate-6", "top-[14%] right-[10%] rotate-3", "bottom-[12%] left-[16%] rotate-6", "bottom-[10%] right-[14%] -rotate-3"];
@@ -83,7 +83,7 @@ const glyphDisc = (slug, cls, size) => h("span", { class: `absolute flex items-c
   html: categoryGlyphSvg(slug) });
 
 function slideVisual(sl) {
-  if (sl.photo) return h("img", { src: sl.photo, alt: sl.alt || "", class: "w-full h-full object-cover absolute inset-0", loading: "lazy", decoding: "async" });
+  if (sl.photo) return h("img", { src: sl.photo, alt: sl.alt || "", class: `w-full h-full object-cover absolute inset-0 ${sl.photo.endsWith(".svg") ? "object-[50%_85%]" : ""}`, loading: "lazy", decoding: "async" });
   const [main, others] = sl.scene; const { bg } = categoryTint(main);
   return h("div", { class: "absolute inset-0 overflow-hidden", style: { backgroundColor: bg }, "aria-hidden": "true" },
     h("span", { class: "absolute -top-10 -right-10 w-48 h-48 rounded-full bg-white/60" }),
