@@ -26,55 +26,65 @@
     Supabase bağlantısı henüz ayarlanmadı. <code>js/config.js</code> dosyasına proje adresini ve anahtarını yazın.
   </div>
 
-  <header id="site-header" class="tw-scope sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-line">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap lg:flex-nowrap items-center gap-x-3 md:gap-x-6 gap-y-2 py-2.5 lg:py-0 lg:h-[76px]">
-      <a href="#/" class="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0" aria-label="Femoria ana sayfa">
-        <img class="h-6 min-[400px]:h-7 sm:h-8 md:h-11 w-auto transition-transform duration-200 group-hover:scale-105" src="assets/logo/femoria-wordmark.svg" alt="Femoria" height="44">
-      </a>
+  <header id="site-header" class="tw-scope sticky max-md:-top-[52px] md:top-0 z-30 bg-white/95 backdrop-blur border-b border-line">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex flex-wrap lg:flex-nowrap items-center gap-x-3 md:gap-x-6 gap-y-0 md:gap-y-2 pb-2 md:py-2.5 lg:py-0 lg:h-[76px]">
+      <div class="flex items-center gap-1.5 h-[52px] w-full md:contents">
+        <a href="#/" class="group inline-flex items-center gap-2.5 whitespace-nowrap shrink-0" aria-label="Femoria ana sayfa">
+          <img class="h-5 min-[380px]:h-6 sm:h-8 md:h-11 w-auto transition-transform duration-200 group-hover:scale-105" src="assets/logo/femoria-wordmark.svg" alt="Femoria" height="44">
+        </a>
 
-      <div class="flex items-center gap-0 sm:gap-1.5 shrink-0 ml-auto -mr-0.5 lg:order-last">
-        <a id="guide-link" href="#/rehber" data-route="rehber" data-highlight="rehber-top" class="relative inline-flex items-center gap-1.5 px-1.5 sm:px-3 min-h-[44px] md:min-h-[48px] rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Rehber" title="Rehber: Femoria'yı nasıl kullanırım?">
-          <span data-icon="book" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
-          <span class="hidden xl:inline text-sm font-medium whitespace-nowrap">Rehber</span>
-          <span id="guide-dot" class="absolute top-2 left-7 w-2.5 h-2.5 rounded-full bg-wine ring-2 ring-white" aria-label="Yeni başlayanlar için rehber" hidden></span>
-        </a>
-        <a href="#/mesajlar" data-route="mesajlar" data-highlight="nav-mesajlar-top" class="hidden md:flex relative min-w-[48px] min-h-[48px] items-center justify-center rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Mesajlar" title="Mesajlar">
-          <span data-icon="message" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
-          <span id="unread-dot-top" class="absolute top-2 right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-wine text-white text-[11px] font-semibold flex items-center justify-center tabular-nums" hidden></span>
-        </a>
-        <a href="#/favoriler" data-route="favoriler" data-highlight="favoriler" class="relative min-w-[38px] min-h-[44px] sm:min-w-[44px] md:min-w-[48px] md:min-h-[48px] flex items-center justify-center rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Favorilerim" title="Favorilerim">
-          <span data-icon="heart" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
-        </a>
-        <a href="#/sepet" data-route="sepet" data-highlight="sepet" class="relative min-w-[38px] min-h-[44px] sm:min-w-[44px] md:min-w-[48px] md:min-h-[48px] flex items-center justify-center rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Sepetim" title="Sepetim">
-          <span data-icon="bag" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
-          <span id="cart-count" class="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-wine text-white text-[11px] font-semibold flex items-center justify-center tabular-nums" hidden></span>
-        </a>
-        <a id="login-pill" href="#/giris" class="min-h-[44px] px-2.5 sm:px-4 rounded-full border border-line text-sm font-semibold text-ink hover:border-wine hover:text-wine transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5">
-          <span data-icon="user" class="hidden sm:inline-flex [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span><span>Giriş</span>
-        </a>
-        <a id="account-link" href="#/profil" data-route="profil" data-highlight="profil" class="min-w-[38px] min-h-[44px] sm:min-w-[44px] md:min-w-0 md:px-2.5 md:min-h-[48px] flex items-center justify-center gap-2 rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Hesabım" title="Hesabım" hidden>
-          <span id="topbar-avatar" class="w-8 h-8 rounded-full bg-wine-soft border border-[#E2C2CD] text-wine text-xs font-bold flex items-center justify-center shrink-0 overflow-hidden [&_img]:w-full [&_img]:h-full [&_img]:object-cover"></span>
-          <span id="account-label" class="hidden lg:inline text-sm font-medium whitespace-nowrap"></span>
-        </a>
-        <a href="#/sat" data-highlight="nav-sat-top" class="hidden sm:inline-flex items-center gap-1.5 px-5 min-h-[48px] rounded-full bg-wine text-white text-sm font-semibold hover:bg-wine-hover transition-colors whitespace-nowrap shrink-0">
-          <span data-icon="plus" class="[&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span><span>Sat</span>
-        </a>
+        <button type="button" id="place-chip" aria-haspopup="dialog" aria-label="Konum seç" class="md:hidden flex-1 min-w-0 inline-flex items-center gap-1 pl-2 min-[380px]:pl-2.5 pr-2 min-h-[36px] rounded-full bg-wine-soft text-wine text-[13px] font-semibold active:bg-[#f2dce4] transition-colors">
+          <span data-icon="map-pin" class="shrink-0 [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span>
+          <span id="place-label-m" class="truncate">Türkiye</span>
+          <span data-icon="chevron-down" class="hidden min-[390px]:inline-flex shrink-0 [&_svg]:w-3.5 [&_svg]:h-3.5" aria-hidden="true"></span>
+        </button>
+
+        <div class="flex items-center gap-0 sm:gap-1.5 shrink-0 ml-auto md:-mr-0.5 lg:order-last">
+          <a id="guide-link" href="#/rehber" data-route="rehber" data-highlight="rehber-top" class="relative inline-flex items-center justify-center gap-1.5 min-w-[34px] min-[380px]:min-w-[38px] sm:px-3 min-h-[44px] md:min-h-[48px] rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Rehber" title="Rehber: Femoria'yı nasıl kullanırım?">
+            <span data-icon="book" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
+            <span class="hidden xl:inline text-sm font-medium whitespace-nowrap">Rehber</span>
+            <span id="guide-dot" class="absolute top-2.5 right-0.5 min-[380px]:right-1.5 sm:right-auto sm:left-7 w-2.5 h-2.5 rounded-full bg-wine ring-2 ring-white" aria-label="Yeni başlayanlar için rehber" hidden></span>
+          </a>
+          <a href="#/mesajlar" data-route="mesajlar" data-highlight="nav-mesajlar-top" class="hidden md:flex relative min-w-[48px] min-h-[48px] items-center justify-center rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Mesajlar" title="Mesajlar">
+            <span data-icon="message" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
+            <span id="unread-dot-top" class="absolute top-2 right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-wine text-white text-[11px] font-semibold flex items-center justify-center tabular-nums" hidden></span>
+          </a>
+          <a href="#/favoriler" data-route="favoriler" data-highlight="favoriler" class="relative min-w-[34px] min-[380px]:min-w-[38px] min-h-[44px] md:min-w-[48px] md:min-h-[48px] flex items-center justify-center rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Favorilerim" title="Favorilerim">
+            <span data-icon="heart" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
+          </a>
+          <a href="#/sepet" data-route="sepet" data-highlight="sepet" class="hidden md:flex relative min-w-[48px] min-h-[48px] items-center justify-center rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Sepetim" title="Sepetim">
+            <span data-icon="bag" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
+            <span id="cart-count" class="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-wine text-white text-[11px] font-semibold flex items-center justify-center tabular-nums" hidden></span>
+          </a>
+          <a id="login-pill" href="#/giris" class="ml-0.5 min-h-[40px] md:min-h-[44px] px-3 min-[380px]:px-3.5 sm:px-4 rounded-full bg-wine text-white md:bg-transparent md:text-ink md:border md:border-line text-sm font-semibold md:hover:border-wine md:hover:text-wine transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5">
+            <span data-icon="user" class="hidden md:inline-flex [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span><span>Giriş</span>
+          </a>
+          <a id="account-link" href="#/profil" data-route="profil" data-highlight="profil" class="min-w-[38px] min-h-[44px] md:min-w-0 md:px-2.5 md:min-h-[48px] flex items-center justify-center gap-2 rounded-full text-ink hover:bg-surface aria-[current=page]:bg-wine-soft aria-[current=page]:text-wine transition-colors" aria-label="Hesabım" title="Hesabım" hidden>
+            <span id="topbar-avatar" class="w-8 h-8 rounded-full bg-wine-soft border border-[#E2C2CD] text-wine text-xs font-bold flex items-center justify-center shrink-0 overflow-hidden [&_img]:w-full [&_img]:h-full [&_img]:object-cover"></span>
+            <span id="account-label" class="hidden lg:inline text-sm font-medium whitespace-nowrap"></span>
+          </a>
+          <a href="#/sat" data-highlight="nav-sat-top" class="hidden sm:inline-flex items-center gap-1.5 px-5 min-h-[48px] rounded-full bg-wine text-white text-sm font-semibold hover:bg-wine-hover transition-colors whitespace-nowrap shrink-0 md:ml-0">
+            <span data-icon="plus" class="[&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span><span>Sat</span>
+          </a>
+        </div>
       </div>
 
-      <form id="header-search" role="search" class="order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:min-w-0 lg:max-w-2xl flex items-center bg-surface md:bg-white border border-line rounded-full pl-4 pr-1.5 min-h-[46px] md:min-h-[48px] focus-within:border-wine focus-within:ring-2 focus-within:ring-wine/10 transition">
-        <span data-icon="search" class="text-muted shrink-0 mr-2 [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span>
+      <form id="header-search" role="search" class="order-last lg:order-none w-full lg:w-auto lg:flex-1 lg:min-w-0 lg:max-w-2xl flex items-center bg-surface border border-line md:bg-white rounded-full pl-4 pr-1.5 min-h-[48px] focus-within:border-wine focus-within:bg-white focus-within:ring-2 focus-within:ring-wine/10 transition">
+        <span data-icon="search" class="text-wine md:text-muted shrink-0 mr-2.5 [&_svg]:w-5 [&_svg]:h-5 md:[&_svg]:w-4 md:[&_svg]:h-4" aria-hidden="true"></span>
         <label for="q" class="sr-only">Ürün ara</label>
-        <input id="q" name="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Reçel, örgü, doğal sabun ara…" class="flex-1 min-w-0 bg-transparent text-base md:text-sm text-ink placeholder:text-muted/80 focus:outline-none">
+        <input id="q" name="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Reçel, örgü, doğal sabun ara…" class="flex-1 min-w-0 min-h-[44px] bg-transparent text-base md:text-sm text-ink placeholder:text-muted/80 focus:outline-none">
+        <button type="button" id="search-clear" class="hidden shrink-0 w-9 h-9 rounded-full items-center justify-center text-muted hover:text-ink" aria-label="Aramayı temizle"><span data-icon="x" class="[&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span></button>
         <span class="hidden md:block h-5 w-px bg-line mx-2" aria-hidden="true"></span>
         <button type="button" id="place-pill" aria-haspopup="dialog" aria-label="Konum seç" class="hidden md:inline-flex items-center gap-1.5 px-2 min-h-[40px] text-sm text-ink hover:text-wine whitespace-nowrap max-w-[190px] transition-colors">
           <span data-icon="map-pin" class="text-wine shrink-0 [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span>
           <span id="place-label" class="truncate">Tüm Türkiye</span>
           <span data-icon="chevron-down" class="shrink-0 [&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span>
         </button>
-        <button type="submit" class="px-5 min-h-[38px] rounded-full bg-wine text-white text-sm font-medium hover:bg-wine-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer">Ara</button>
+        <button type="submit" class="hidden md:inline-flex items-center px-5 min-h-[38px] rounded-full bg-wine text-white text-sm font-medium hover:bg-wine-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer">Ara</button>
       </form>
     </div>
 
+    <div id="search-suggest" class="absolute left-0 right-0 top-full bg-white border-b border-line shadow-xl z-40 max-h-[70vh] overflow-y-auto" hidden></div>
     <nav id="category-nav" class="hidden md:block border-t border-line/70 bg-white relative" aria-label="Kategoriler">
       <div id="category-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center gap-4 overflow-x-auto no-scrollbar text-[13px] lg:text-sm">
         <button type="button" id="all-cats-btn" aria-expanded="false" aria-controls="cat-mega" class="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 font-semibold text-ink hover:text-wine aria-expanded:text-wine transition-colors cursor-pointer">
@@ -89,8 +99,8 @@
 
   <main id="app" class="app" tabindex="-1" aria-live="polite"></main>
 
-  <footer id="site-footer" class="tw-scope mt-20 bg-surface border-t border-line">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
+  <footer id="site-footer" class="tw-scope mt-10 md:mt-20 bg-surface border-t border-line">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 md:pt-12 pb-8">
       <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-[1.4fr_1fr_1.2fr_1fr_1.2fr] gap-x-6 gap-y-10">
         <div class="col-span-2 md:col-span-4 lg:col-span-1">
           <a href="#/" class="group inline-flex items-center gap-3 whitespace-nowrap" aria-label="Femoria ana sayfa">
@@ -143,20 +153,26 @@
     </div>
   </footer>
 
-  <nav id="bottom-nav" class="tw-scope md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-line h-14 grid grid-cols-4 items-center pb-[env(safe-area-inset-bottom)]" aria-label="Ana menü">
-    <a href="#/" data-route="vitrin" data-highlight="nav-vitrin" class="relative flex flex-col items-center justify-center h-full text-xs font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
-      <span data-icon="home" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span><span class="mt-0.5 leading-none">Vitrin</span>
+  <nav id="bottom-nav" class="tw-scope md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-line h-[calc(64px+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 items-stretch" aria-label="Ana menü">
+    <a href="#/" data-route="vitrin" data-highlight="nav-vitrin" class="relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
+      <span data-icon="home" class="[&_svg]:w-6 [&_svg]:h-6" aria-hidden="true"></span><span class="leading-none">Vitrin</span>
     </a>
-    <a href="#/urunler" data-route="urunler" data-highlight="nav-urunler" class="relative flex flex-col items-center justify-center h-full text-xs font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
-      <span data-icon="grid" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span><span class="mt-0.5 leading-none">Ürünler</span>
+    <a href="#/urunler" data-route="urunler" data-highlight="nav-urunler" class="relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
+      <span data-icon="grid" class="[&_svg]:w-6 [&_svg]:h-6" aria-hidden="true"></span><span class="leading-none">Ürünler</span>
     </a>
-    <a href="#/sat" data-route="sat" data-highlight="nav-sat" class="relative flex flex-col items-center justify-center h-full text-xs font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
-      <span data-icon="plus" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span><span class="mt-0.5 leading-none">Sat</span>
+    <a href="#/sat" data-route="sat" data-highlight="nav-sat" class="relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-semibold text-wine" aria-label="Ürün sat">
+      <span class="-mt-5 w-12 h-12 rounded-full bg-wine text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(110,30,57,0.55)] ring-4 ring-white"><span data-icon="plus" class="[&_svg]:w-6 [&_svg]:h-6" aria-hidden="true"></span></span>
+      <span class="leading-none">Sat</span>
     </a>
-    <a href="#/mesajlar" data-route="mesajlar" data-highlight="nav-mesajlar" class="relative flex flex-col items-center justify-center h-full text-xs font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
-      <span class="relative"><span data-icon="message" class="[&_svg]:w-5 [&_svg]:h-5" aria-hidden="true"></span>
+    <a href="#/mesajlar" data-route="mesajlar" data-highlight="nav-mesajlar" class="relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
+      <span class="relative"><span data-icon="message" class="[&_svg]:w-6 [&_svg]:h-6" aria-hidden="true"></span>
         <span id="unread-dot" class="absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-wine text-white text-[10px] font-semibold flex items-center justify-center tabular-nums" hidden></span></span>
-      <span class="mt-0.5 leading-none">Mesajlar</span>
+      <span class="leading-none">Mesajlar</span>
+    </a>
+    <a href="#/sepet" data-route="sepet" class="relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium text-muted aria-[current=page]:text-wine aria-[current=page]:font-semibold transition-colors">
+      <span class="relative"><span data-icon="bag" class="[&_svg]:w-6 [&_svg]:h-6" aria-hidden="true"></span>
+        <span id="cart-count-nav" class="absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-wine text-white text-[10px] font-semibold flex items-center justify-center tabular-nums" hidden></span></span>
+      <span class="leading-none">Sepet</span>
     </a>
   </nav>
 
