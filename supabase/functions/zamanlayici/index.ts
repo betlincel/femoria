@@ -50,6 +50,19 @@ async function staleCheckouts(log: string[]) {
   }
 }
 
+// 1b) "Ödendi" işaretlenmiş ama siparişleri işlenmemiş ödemeler (işlem yarıda kalmış): kaldığı yerden tamamlanır
+async function stuckPaidCheckouts(log: string[]) {
+  const { data: pending } = await db.from("orders").select("checkout_id").eq("payment_status", "bekliyor")
+    .not("checkout_id", "is", null).lt("created_at", ago(5 * 60e3)).limit(50);
+  const ids = [...new Set((pending ?? []).map((o: Record<string, any>) => o.checkout_id as string))];
+  if (!ids.length) return;
+  const { data: cos } = await db.from("checkouts").select("*").in("id", ids).eq("status", "odendi").limit(20);
+  for (const co of cos ?? []) {
+    try { const r = await finalizeCheckout(db, co); log.push(`ödeme ${co.id}: yarım kalan işlem ${r.ok ? "tamamlandı" : "tamamlanamadı"}`); }
+    catch (e) { log.push(`ödeme ${co.id}: HATA ${(e as Error).message}`); }
+  }
+}
+
 // 2) Kargo süresi
 async function shipDeadline(log: string[]) {
   const base = () => db.from("orders").select("*").eq("payment_status", "odendi").eq("payout_status", "bekliyor")
@@ -140,6 +153,7 @@ Deno.serve(async (req) => {
   });
   if (iyzicoConfigured()) {
     await step("ödemeler", staleCheckouts);
+    await step("yarım ödemeler", stuckPaidCheckouts);
     await step("kargo", shipDeadline);
     await step("onay", autoConfirm);
   } else {

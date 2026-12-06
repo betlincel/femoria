@@ -26,8 +26,13 @@ export async function releaseCheckoutStock(db: Db, checkoutId: string, onlyOrder
 
 /** iyzico ödeme sonucunu (kayıtlı token ile) sorgular ve siparişleri işler. Tekrar çağrılması güvenlidir. */
 export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise<{ ok: boolean; note?: string }> {
-  if (co.status === "odendi") return { ok: true };
-  if (!co.iyzico_token) return { ok: false };
+  if (!co.iyzico_token) return { ok: co.status === "odendi" };
+  if (co.status === "odendi") {
+    // Ödeme kaydı "ödendi" ama bir çökme / zaman aşımı siparişleri işlemeden bıraktıysa kaldığı yerden tamamlanır
+    const { count } = await db.from("orders").select("id", { count: "exact", head: true })
+      .eq("checkout_id", co.id).eq("payment_status", "bekliyor");
+    if (!count) return { ok: true };
+  }
 
   let r: Record<string, any>;
   try {
@@ -59,10 +64,11 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
   }
 
   const now = new Date().toISOString();
-  const { data: marked } = await db.from("checkouts")
+  // Kayıt işaretlenirken ikinci bir çağrı geldiyse ya da önceki çağrı yarıda kaldıysa da siparişler işlenir:
+  // aşağıdaki güncellemeler koşullu ("bekliyor" iken) olduğundan tekrar çalıştırmak güvenlidir (idempotent).
+  await db.from("checkouts")
     .update({ status: "odendi", iyzico_payment_id: String(r.paymentId ?? ""), paid_at: now })
-    .eq("id", co.id).neq("status", "odendi").select("id");
-  if (!marked?.length) return { ok: true }; // başka bir çağrı zaten işledi
+    .eq("id", co.id).neq("status", "odendi");
 
   for (const tx of r.itemTransactions ?? []) {
     const { data: o } = await db.from("orders").update({
