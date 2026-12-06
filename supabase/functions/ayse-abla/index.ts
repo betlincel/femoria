@@ -59,34 +59,36 @@ const MAX_HISTORY = 12;
 // verify_jwt=true olduğundan JWT imzası ağ geçidinde doğrulanmıştır; anonim (anon anahtarı) çağrılar da geçer,
 // bu yüzden kullanıcı varsa kullanıcı, yoksa IP başına sınır uygulanır. Sayaç veritabanında (rate_hit) tutulur,
 // işlev örnekleri arasında paylaşılır; veritabanına ulaşılamazsa örnek belleğindeki sayaca düşülür.
+// IP: Cloudflare'ın eklediği başlık istemci tarafından taklit edilemez; yoksa X-Forwarded-For'un ilk değerine düşülür.
+const clientIp = (req: Request) =>
+  (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip") ?? (req.headers.get("x-forwarded-for") ?? "").split(",")[0]).trim() || "bilinmiyor";
 function caller(req: Request): { key: string; anon: boolean } {
   try {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").split(".")[1];
     const p = JSON.parse(atob(jwt.replace(/-/g, "+").replace(/_/g, "/")));
     if (p?.role === "authenticated" && typeof p.sub === "string") return { key: `u:${p.sub}`, anon: false };
   } catch { /* anonim say */ }
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "bilinmiyor";
-  return { key: `ip:${ip}`, anon: true };
+  return { key: `ip:${clientIp(req)}`, anon: true };
 }
 const LIMITS: Record<string, [number, number]> = { // [dakikada, saatte]
   chat: [10, 120], speak: [40, 600], describe: [6, 40], bio: [6, 40], transcribe: [6, 60], image_edit: [4, 40],
 };
+// Oturumsuz (anonim) çağrıların TÜM kullanıcılar için ortak üst sınırı: IP döndürerek bireysel sınır aşılsa bile
+// yapay zeka faturası sınırlı kalır.
+const ANON_GLOBAL: Record<string, [number, number]> = { chat: [60, 1200], speak: [120, 3000], describe: [20, 300], bio: [20, 300] };
 const hits = new Map<string, number[]>();
 // deno-lint-ignore no-explicit-any
 let rateDb: any = null;
-async function rateLimited(key: string, mode: string): Promise<boolean> {
-  const lim = LIMITS[mode];
+async function rateLimited(key: string, mode: string, lim: [number, number] | undefined = LIMITS[mode]): Promise<boolean> {
   if (!lim) return false;
   try {
     rateDb ??= createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
     const { data, error } = await rateDb.rpc("rate_hit", { p_key: key, p_mode: mode, p_per_min: lim[0], p_per_hour: lim[1] });
     if (!error && typeof data === "boolean") return data;
   } catch { /* veritabanı yok: belleğe düş */ }
-  return rateLimitedMem(key, mode);
+  return rateLimitedMem(key, mode, lim);
 }
-function rateLimitedMem(key: string, mode: string): boolean {
-  const lim = LIMITS[mode];
-  if (!lim) return false;
+function rateLimitedMem(key: string, mode: string, lim: [number, number]): boolean {
   const now = Date.now(), k = `${mode}|${key}`;
   const list = (hits.get(k) ?? []).filter((t) => now - t < 3600e3);
   if (list.length >= lim[1] || list.filter((t) => now - t < 60e3).length >= lim[0]) { hits.set(k, list); return true; }
@@ -401,13 +403,19 @@ Deno.serve(withCors(async (req) => {
   if (Number(req.headers.get("content-length") ?? 0) > 6_000_000) return json({ error: "İstek çok büyük" }, 413);
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const raw = await req.text();   // Content-Length olmayan (parçalı) gövdeler de sınırlanır
+    if (raw.length > 6_000_000) return json({ error: "İstek çok büyük" }, 413);
+    body = JSON.parse(raw);
   } catch {
     return json({ error: "Geçersiz JSON" }, 400);
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Geçersiz JSON" }, 400);
   const mode = String(body.mode ?? "");
-  if (await rateLimited(caller(req).key, mode)) return json({ error: "Çok sık istek gönderdiniz. Biraz bekleyip tekrar deneyin.", fallback: true }, 429);
+  const who = caller(req);
+  if (await rateLimited(who.key, mode)
+      || (who.anon && !!ANON_GLOBAL[mode] && await rateLimited("anon:all", `${mode}:global`, ANON_GLOBAL[mode]))) {
+    return json({ error: "Çok sık istek gönderdiniz. Biraz bekleyip tekrar deneyin.", fallback: true }, 429);
+  }
 
   try {
     switch (body.mode) {

@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://hxikkkdimeykmwzhrvjt.supabase.co; connect-src 'self' https://hxikkkdimeykmwzhrvjt.supabase.co wss://hxikkkdimeykmwzhrvjt.supabase.co https://nominatim.openstreetmap.org data: blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://hxikkkdimeykmwzhrvjt.supabase.co; media-src 'self' blob: data: https://hxikkkdimeykmwzhrvjt.supabase.co; connect-src 'self' https://hxikkkdimeykmwzhrvjt.supabase.co wss://hxikkkdimeykmwzhrvjt.supabase.co https://nominatim.openstreetmap.org data: blob:; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
         },
         {
           "key": "X-Content-Type-Options",
@@ -17,7 +17,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), bluetooth=(), serial=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()"
+          "value": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), bluetooth=(), serial=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=(), midi=(), publickey-credentials-get=(), screen-wake-lock=(), xr-spatial-tracking=(), browsing-topics=(), interest-cohort=()"
         },
         {
           "key": "X-Frame-Options",
@@ -33,7 +33,11 @@
         },
         {
           "key": "Cross-Origin-Opener-Policy",
-          "value": "same-origin-allow-popups"
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
         }
       ]
     },

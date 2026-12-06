@@ -26,6 +26,20 @@ const fail = (msg: string, status = 400) => json({ error: msg }, status);
 const clientIp = (req: Request) => (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "85.34.78.112";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+// Kullanıcı başına hız sınırı (rate_hit: veritabanında, işlev örnekleri arasında paylaşılır). true = sınır aşıldı.
+// Sınırlayıcı çalışmazsa ödeme akışı kilitlenmesin diye reddetmez, yalnız günlüğe yazar.
+const LIMITS: Record<string, [number, number]> = { payout_setup: [3, 10], checkout: [6, 40], confirm: [20, 200], cancel: [10, 60] };
+async function limited(userId: string, mode: string): Promise<boolean> {
+  const lim = LIMITS[mode];
+  if (!lim) return false;
+  try {
+    const { data, error } = await admin().rpc("rate_hit", { p_key: `u:${userId}`, p_mode: `odeme:${mode}`, p_per_min: lim[0], p_per_hour: lim[1] });
+    if (!error && typeof data === "boolean") return data;
+    if (error) console.error("[odeme] rate_hit:", error.message);
+  } catch (e) { console.error("[odeme] rate_hit:", (e as Error).message); }
+  return false;
+}
+
 // ---------- Doğrulamalar ----------
 function validTc(tc: string) {
   if (!/^[1-9]\d{10}$/.test(tc)) return false;
@@ -50,7 +64,7 @@ function normalizeGsm(raw: string) {
 const clean = (v: unknown, max = 200) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 // ---------- Satıcı ödeme hesabı ----------
-async function payoutSetup(user: { id: string; email?: string }, body: Record<string, unknown>) {
+async function payoutSetup(user: { id: string; email?: string; email_confirmed_at?: string | null }, body: Record<string, unknown>) {
   const name = clean(body.name, 60), surname = clean(body.surname, 60), address = clean(body.address, 250);
   const gsm = normalizeGsm(String(body.gsm ?? ""));
   const iban = normalizeIban(String(body.iban ?? ""));
@@ -61,6 +75,8 @@ async function payoutSetup(user: { id: string; email?: string }, body: Record<st
   if (!iban) return fail("IBAN geçerli değil. TR ile başlayan 26 karakterli IBAN'ınızı yazın.");
   if (!validTc(tc)) return fail("T.C. kimlik numarası geçerli değil.");
   if (!user.email) return fail("Hesabınızda e-posta adresi yok.");
+  // Para çıkışı (IBAN) yalnız e-postası onaylı hesaba tanımlanabilir (sahte / ele geçirilmiş hesapla ödeme yönlendirmeyi zorlaştırır)
+  if (!user.email_confirmed_at) return fail("Ödeme hesabı açmak için önce e-posta adresinizi onaylayın.", 403);
 
   const db = admin();
   const { data: existing } = await db.from("payout_accounts").select("sub_merchant_key").eq("user_id", user.id).maybeSingle();
@@ -83,6 +99,12 @@ async function payoutSetup(user: { id: string; email?: string }, body: Record<st
   });
   if (error) throw error;
   await db.from("profiles").update({ payout_ready: true }).eq("id", user.id);
+  // IBAN değişikliği hesap sahibine bildirilir (oturum ele geçirilip ödemeler başka IBAN'a yönlendirilirse fark edilsin)
+  await db.rpc("notify", {
+    p_user: user.id, p_kind: "odeme_hesabi", p_subject: "Ödeme hesabınız güncellendi",
+    p_body: `Ödeme hesabınız (IBAN'ın son 4 hanesi: ${iban.slice(-4)}) ${existing ? "güncellendi" : "tanımlandı"}. Bu işlemi siz yapmadıysanız hemen şifrenizi değiştirin ve bize yazın.`,
+    p_link: "/odeme-hesabi",
+  }).then(() => {}, () => {});
   return json({ ok: true, iban_last4: iban.slice(-4) });
 }
 
@@ -91,10 +113,17 @@ type Item = { product_id: string; qty: number; delivery: "elden" | "kargo" };
 
 async function checkout(req: Request, user: { id: string; email?: string; created_at?: string }, body: Record<string, unknown>) {
   const rawItems = Array.isArray(body.items) ? body.items.slice(0, 30) : [];
-  const items: Item[] = rawItems.map((i: any) => ({
-    product_id: String(i?.product_id ?? ""), qty: Math.min(99, Math.max(1, Math.round(Number(i?.qty) || 1))),
+  const parsed: Item[] = rawItems.map((i: any) => ({
+    product_id: String(i?.product_id ?? "").toLowerCase(), qty: Math.min(99, Math.max(1, Math.round(Number(i?.qty) || 1))),
     delivery: (i?.delivery === "kargo" ? "kargo" : "elden") as Item["delivery"],
   })).filter((i) => /^[0-9a-f-]{36}$/i.test(i.product_id));
+  // Aynı ürün birden çok satırda gelirse birleştirilir (tek teklifle iki satırda indirim alınmasın)
+  const byProduct = new Map<string, Item>();
+  for (const i of parsed) {
+    const e = byProduct.get(i.product_id);
+    if (e) e.qty = Math.min(99, e.qty + i.qty); else byProduct.set(i.product_id, { ...i });
+  }
+  const items: Item[] = [...byProduct.values()];
   if (!items.length) return fail("Sepetiniz boş.");
 
   const a = (body.address ?? {}) as Record<string, unknown>;
@@ -141,7 +170,7 @@ async function checkout(req: Request, user: { id: string; email?: string; create
     }
     if (offer && item.qty !== 1) return fail(`"${p.title}" teklif fiyatıyla yalnız 1 adet alınabilir.`);
     if (Number(p.stock ?? 1) < item.qty) return fail(`"${p.title}" için stokta ${p.stock ?? 0} adet kaldı. Sepetteki adedi azaltın.`);
-    lines.push({ item, p, unit: offer ? Number(offer.amount) : Number(p.price), offerId: offer?.id ?? null });
+    lines.push({ item, p, unit: offer ? Math.min(Number(offer.amount), Number(p.price)) : Number(p.price), offerId: offer?.id ?? null });
   }
   if (lines.some((l) => l.unit <= 0)) return fail("Ücretsiz ürünler online ödemeyle alınamaz; satıcıya yazın.");
   const total = round2(lines.reduce((s, l) => s + round2(l.unit * l.item.qty), 0)); // satır toplamlarının toplamı (iyzico sepetiyle birebir)
@@ -249,6 +278,8 @@ Deno.serve(withCors(async (req) => {
   try { body = await req.json(); } catch { return fail("Geçersiz istek"); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return fail("Geçersiz istek");
 
+  if (await limited(user.id, String(body.mode ?? ""))) return fail("Çok sık işlem yaptınız. Biraz bekleyip tekrar deneyin.", 429);
+
   try {
     switch (body.mode) {
       case "payout_setup": return await payoutSetup(user, body);
@@ -258,7 +289,7 @@ Deno.serve(withCors(async (req) => {
       default: return fail("Bilinmeyen işlem");
     }
   } catch (e) {
-    console.error("[odeme]", body.mode, e);
+    console.error("[odeme]", body.mode, (e as Error)?.message, (e as any)?.iyzico?.errorCode ?? ""); // istek gövdesi / iyzico yanıtı (kişisel veri) günlüğe yazılmaz
     // Yalnız iyzico'nun kullanıcıya uygun hata iletisi gösterilir; veritabanı/iç hata ayrıntısı sızdırılmaz
     const msg = (e as any)?.iyzico?.errorMessage || "Ödeme işlemi şu an yapılamıyor";
     return json({ error: `Ödeme işlemi yapılamadı: ${msg}` }, 502);
