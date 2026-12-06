@@ -63,7 +63,11 @@ const BASE_COLS = "id,title,description,price,category,delivery,photos,status,se
 // "stock" sütunu 20261115000016 migration'ıyla gelir. Henüz çalıştırılmadıysa site stoksuz çalışmaya devam eder.
 let colsPromise = null;
 const productCols = () => (colsPromise ??= isConfigured
-  ? supabase.from("products").select("stock").limit(1).then(({ error }) => (error ? BASE_COLS : `${BASE_COLS},stock`), () => BASE_COLS)
+  ? Promise.all([
+      supabase.from("products").select("stock").limit(1).then(({ error }) => !error, () => false),
+      // old_price / price_dropped_at: 20261206000025 migration'ıyla gelir
+      supabase.from("products").select("old_price,price_dropped_at").limit(1).then(({ error }) => !error, () => false),
+    ]).then(([stock, drop]) => BASE_COLS + (stock ? ",stock" : "") + (drop ? ",old_price,price_dropped_at" : ""))
   : Promise.resolve(BASE_COLS));
 export const hasStock = async () => (await productCols()).includes("stock");
 
@@ -187,7 +191,7 @@ export const priceDropProducts = ({ limit = 16, days = 14 } = {}) => safeRows(as
   if (!isConfigured) return [];
   const since = new Date(Date.now() - days * 864e5).toISOString();
   const table = (await hasListing()) ? "product_listing" : "products";
-  const rows = await supabase.from(table).select(`${await productCols()},old_price,price_dropped_at`).eq("status", "satista")
+  const rows = await supabase.from(table).select(await productCols()).eq("status", "satista")
     .not("old_price", "is", null).gte("price_dropped_at", since).order("price_dropped_at", { ascending: false }).limit(limit * 2).then(ok);
   return (rows || []).filter((p) => Number(p.old_price) > Number(p.price)).slice(0, limit);
 });
