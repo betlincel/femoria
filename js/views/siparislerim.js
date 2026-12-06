@@ -10,6 +10,7 @@ import {
 import { breadcrumb, addProductToCart, emptyBlock } from "../components.js";
 import { removeFromCart } from "../cart.js";
 import { requireAuth, navigate } from "../router.js";
+import { shelf, shelfHost, liveProducts, byCategories, newest } from "../discover.js";
 import { CARGO_NAMES as CARGO, cleanTracking, trackingUrl } from "../shipping.js";
 
 // Adres çubuğundan gelen ?not= metni (sahte uyarı/oltalama bağlantılarına karşı): kısa, bağlantısız, düz metin
@@ -53,9 +54,13 @@ export default async function render(root, { query }) {
   const tabs = h("div", { class: "grid grid-cols-3 gap-1 p-1 rounded-2xl bg-surface border border-line", role: "tablist" });
   const chips = h("div", { class: "flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0", role: "group", "aria-label": "Durum süzgeci" });
   const list = h("div", { class: "space-y-4" });
+  const more = h("div", { class: "pt-4 space-y-8 empty:hidden" });
+  const host = shelfHost(more);
+  let live = null; // ürün kimliği → güncel ürün (tekrar sipariş için); null: henüz yüklenmedi
+  let discSeq = 0;
   root.append(h("div", { class: "tw-scope max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 w-full space-y-4" },
     h("div", { class: "hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Siparişlerim"])),
-    h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink" }, "Siparişlerim"), banner, tabs, chips, list));
+    h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink" }, "Siparişlerim"), banner, tabs, chips, list, more));
 
   let orders = [], filter = "hepsi";
   const drawTabs = () => tabs.replaceChildren(...[["alislarim", "Aldıklarım"], ["satislarim", "Sattıklarım"], ["teklifler", "Teklifler"]].map(([k, l]) =>
@@ -76,8 +81,22 @@ export default async function render(root, { query }) {
     }));
   }
 
+  // Sipariş ya da teklif yokken alıcıya keşif bantları
+  async function fillDiscover(on) {
+    const seq = ++discSeq;
+    if (!on) { host.set([]); return; }
+    const rec = await byCategories([], [], 12);
+    const fresh = await newest(rec.map((p) => p.id), 12);
+    if (seq !== discSeq) return;
+    host.set([
+      shelf("Keşfetmeye başlayın", rec, { sub: "Komşuların en çok beğendiği el emekleri", href: "#/urunler?sirala=onerilen" }),
+      shelf("Yeni eklenenler", fresh, { sub: "Tezgâha bugünlerde konanlar", href: "#/urunler?sirala=yeni" }),
+    ]);
+  }
+
   function drawOrders() {
     const asSeller = tab === "satislarim";
+    fillDiscover(!asSeller && !orders.length);
     const shown = filter === "hepsi" ? orders : orders.filter((o) => stepState(o).key === filter);
     if (!orders.length) {
       list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" },
@@ -97,14 +116,28 @@ export default async function render(root, { query }) {
   async function load() {
     list.replaceChildren(loading());
     try {
-      if (tab === "teklifler") { orders = []; drawChips(); return drawOffers(await myOffers()); }
+      if (tab === "teklifler") { orders = []; drawChips(); const offers = await myOffers(); fillDiscover(!offers.length); return drawOffers(offers); }
       orders = await myPaidOrders(tab === "satislarim" ? "seller" : "buyer");
       drawChips(); drawOrders();
+      loadLive();
     } catch (e) {
       console.error("[Siparişlerim]", e);
       list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyBlock("alert", "Siparişler yüklenemedi", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: B_P, onclick: load }, "Yeniden dene"))));
     }
   }
+
+  // Teslim edilmiş ürünlerin güncel durumu: hâlâ satıştaysa "Tekrar sipariş ver" doğrudan sepete ekler
+  async function loadLive() {
+    if (tab !== "alislarim") return;
+    const ids = [...new Set(orders.filter((o) => o.status === "teslim_edildi" && o.product_id).map((o) => o.product_id))];
+    if (!ids.length) return;
+    const t = tab;
+    const rows = await liveProducts(ids);
+    if (t !== tab) return;
+    live = Object.fromEntries(rows.map((p) => [p.id, p]));
+    drawOrders();
+  }
+  const sellable = (p) => !!p && p.status === "satista" && !(p.stock != null && Number(p.stock) <= 0) && p.seller_id !== state.user?.id;
 
   // ---------- Sipariş kartı ----------
   function stepState(o) {
@@ -175,6 +208,16 @@ export default async function render(root, { query }) {
     if (!asSeller && o.status === "teslim_edildi") {
       if (o.review) secondary.push(reviewView(o.review)); else primary = reviewButton(o);
     }
+    // Teslim edilen siparişte: aynı ürünü yeniden al, satıcının diğer ürünlerine bak
+    let again = null;
+    if (!asSeller && o.status === "teslim_edildi" && o.product_id) {
+      const lp = live?.[o.product_id];
+      again = h("div", { class: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+        lp && sellable(lp)
+          ? h("button", { type: "button", class: B_S, onclick: () => { if (addProductToCart(lp)) navigate("/sepet"); } }, ...withIcon("bag", "Tekrar sipariş ver"))
+          : h("a", { class: B_S, href: `#/urun/${o.product_id}` }, ...withIcon(live && !sellable(lp) ? "search" : "bag", live && !sellable(lp) ? "Ürünü gör (satışta değil)" : "Tekrar sipariş ver")),
+        o.seller_id ? h("a", { class: B_S, href: `#/magaza/${o.seller_id}` }, ...withIcon("user", "Satıcının diğer ürünleri")) : null);
+    }
     if (o.conversation_id) secondary.push(h("a", { class: B_S, href: `#/sohbet/${o.conversation_id}` }, ...withIcon("message", asSeller ? "Alıcıya yaz" : "Satıcıya yaz")));
 
     const addr = asSeller && o.shipping_address && o.delivery === "kargo" && o.status !== "iptal"
@@ -209,6 +252,7 @@ export default async function render(root, { query }) {
           o.payout_status === "onaylandi" ? "Ödemeniz onaylandı; iyzico hesabınıza aktarır." : "Ödeme iyzico'da güvende; alıcı teslim aldığını onaylayınca size geçer.") : null,
         primary,
         editShip,
+        again,
         secondary.length ? h("div", { class: `grid gap-2.5 ${secondary.length > 1 ? "grid-cols-2" : "grid-cols-1"}` }, secondary) : null,
         cancelBtn));
   }
@@ -371,6 +415,7 @@ export default async function render(root, { query }) {
   }
 
   await load();
+  return () => { discSeq++; host.stop(); };
 }
 
 // Ürün sayfasındaki "Teklif ver" penceresi
