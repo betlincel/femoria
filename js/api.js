@@ -63,7 +63,11 @@ const BASE_COLS = "id,title,description,price,category,delivery,photos,status,se
 // "stock" sütunu 20261115000016 migration'ıyla gelir. Henüz çalıştırılmadıysa site stoksuz çalışmaya devam eder.
 let colsPromise = null;
 const productCols = () => (colsPromise ??= isConfigured
-  ? supabase.from("products").select("stock").limit(1).then(({ error }) => (error ? BASE_COLS : `${BASE_COLS},stock`), () => BASE_COLS)
+  ? Promise.all([
+      supabase.from("products").select("stock").limit(1).then(({ error }) => !error, () => false),
+      // old_price / price_dropped_at: 20261206000025 migration'ıyla gelir
+      supabase.from("products").select("old_price,price_dropped_at").limit(1).then(({ error }) => !error, () => false),
+    ]).then(([stock, drop]) => BASE_COLS + (stock ? ",stock" : "") + (drop ? ",old_price,price_dropped_at" : ""))
   : Promise.resolve(BASE_COLS));
 export const hasStock = async () => (await productCols()).includes("stock");
 
@@ -176,6 +180,67 @@ export async function similarProducts(p, limit = 12) {
   const rows = (await listProducts({ category: p.category, sort: "onerilen", limit: limit + 1 })).rows;
   return rows.filter((r) => r.id !== p.id).slice(0, limit);
 }
+
+// ---------- Ana sayfa rafları ----------
+// Her sorgu hata verirse (ağ, eksik migration) boş dizi döner; ana sayfa yine açılır.
+const safeRows = (fn) => Promise.resolve().then(fn).catch(() => []);
+const listed = (opts) => safeRows(async () => (await listProducts(opts)).rows);
+
+/** Fiyatı son 14 günde düşenler. old_price / price_dropped_at sütunları yoksa [] döner. */
+export const priceDropProducts = ({ limit = 16, days = 14 } = {}) => safeRows(async () => {
+  if (!isConfigured) return [];
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const table = (await hasListing()) ? "product_listing" : "products";
+  const rows = await supabase.from(table).select(await productCols()).eq("status", "satista")
+    .not("old_price", "is", null).gte("price_dropped_at", since).order("price_dropped_at", { ascending: false }).limit(limit * 2).then(ok);
+  return (rows || []).filter((p) => Number(p.old_price) > Number(p.price)).slice(0, limit);
+});
+/** Yeni eklenenler */
+export const newestProducts = ({ limit = 16 } = {}) => listed({ sort: "yeni", limit });
+/** En çok satanlar (satış sayısı); satış yoksa ya da görünüm kurulu değilse boş. */
+export const bestSellers = ({ limit = 16 } = {}) => safeRows(async () => {
+  if (!(await hasListing())) return [];
+  return (await listProducts({ sort: "satan", limit })).rows.filter((p) => Number(p.sold_count) > 0);
+});
+/** Bütçe dostu: belirli bir fiyatın altındakiler */
+export const budgetProducts = ({ max = 150, limit = 16 } = {}) => listed({ priceMax: max, sort: "onerilen", limit });
+/** Mahallede çok sevilenler (genel öneri sırası) */
+export const popularProducts = ({ limit = 16 } = {}) => listed({ sort: "onerilen", limit });
+/** Bir ana kategorinin öne çıkanları */
+export const categoryShelfProducts = (category, { limit = 14 } = {}) => listed({ category, sort: "onerilen", limit });
+/**
+ * İstemci tarafı kişiselleştirme: weights = { kategori: puan } (gezilen ve favori ürünlerin kategorileri).
+ * Adaylar o kategorilerden gelir, kategori puanı + genel öneri sırasıyla puanlanır; exclude kimlikleri çıkarılır.
+ */
+export const forYouProducts = ({ weights = {}, exclude = [], limit = 16 } = {}) => safeRows(async () => {
+  const cats = Object.entries(weights).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c]) => c);
+  if (!cats.length) return [];
+  const rows = (await listProducts({ category: cats, sort: "onerilen", limit: 48 })).rows;
+  const skip = new Set(exclude);
+  const top = Math.max(1, ...rows.map((p) => Number(p.rank_score) || 0));
+  return rows.filter((p) => !skip.has(p.id))
+    .map((p) => ({ p, s: (weights[p.category] || weights[groupOfCategory(p.category)] || 0) * 10 + ((Number(p.rank_score) || 0) / top) * 5 + Math.min(3, Number(p.favorite_count) || 0) }))
+    .sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.p);
+});
+const groupOfCategory = (slug) => categoryOf(slug)?.parent || slug;
+/**
+ * "Mahallemizin üreticileri": en çok önerilen ürünlerin satıcıları. [{ id, full_name, avatar_url, city, district, rating, review_count, product_count, photo }]
+ */
+export const topSellers = ({ limit = 12 } = {}) => safeRows(async () => {
+  if (!isConfigured) return [];
+  const rows = (await listProducts({ sort: "onerilen", limit: 120 })).rows;
+  const by = new Map();
+  for (const p of rows) {
+    const s = by.get(p.seller_id) || { id: p.seller_id, rating: Number(p.seller_rating) || 0, review_count: Number(p.seller_review_count) || 0, product_count: 0, photo: null, city: p.city, district: p.district };
+    s.product_count++;
+    s.photo ||= p.photos?.[0] || null;
+    by.set(p.seller_id, s);
+  }
+  const picked = [...by.values()].sort((a, b) => b.review_count - a.review_count || b.product_count - a.product_count).slice(0, limit);
+  if (!picked.length) return [];
+  const profiles = await supabase.from("public_profiles").select("id,full_name,avatar_url").in("id", picked.map((s) => s.id)).then(ok).catch(() => []);
+  return picked.map((s) => ({ ...s, ...(profiles || []).find((x) => x.id === s.id) })).filter((s) => s.full_name);
+});
 
 /** Sepetteki ürünlerin güncel hali (satılan/kaldırılan ürünler dönmez ya da durumuyla döner). */
 export async function getProductsByIds(ids) {

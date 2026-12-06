@@ -9,15 +9,17 @@ import { isConfigured } from "../supabase.js";
 import { breadcrumb, emptyBlock } from "../components.js";
 import { cartItems, setQty, setDeliveryChoice, removeFromCart, refreshItem, clearCart, maxQtyOf } from "../cart.js";
 import { requireAuth, navigate } from "../router.js";
+import { shelf, shelfHost, recentlyViewed, byCategories, bySellers } from "../discover.js";
 
 export default async function render(root) {
   const countEl = h("p", { class: "text-base text-muted tabular-nums m-0" });
   const body = h("div", {}, loading());
+  const more = h("div", { class: "mt-8 sm:mt-10 space-y-8 empty:hidden" });
   const bar = h("div", { class: "tw-scope fixed left-0 right-0 bottom-14 md:bottom-0 z-30 lg:hidden", hidden: true });
   root.append(h("div", { class: "tw-scope max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-32 lg:pb-8 w-full" },
     h("div", { class: "mb-3 hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Sepetim"])),
     h("div", { class: "mb-4 flex items-baseline justify-between gap-3" }, h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink" }, "Sepetim"), countEl),
-    body), bar);
+    body, more), bar);
 
   let fresh = {};        // ürün kimliği → güncel ürün (null: artık yok)
   let info = {};         // satıcı kimliği → { full_name, payout_ready }
@@ -231,10 +233,49 @@ export default async function render(root) {
     ));
   }
 
+  // ---------- Keşif bantları (ilk boyamayı beklemez) ----------
+  const host = shelfHost(more);
+  let disc = null, discKey = null, gone = false, paintedKey = null;
+  function paintMore() {
+    if (!disc || gone) return;
+    const items = cartItems();
+    const inCart = new Set(items.map((i) => i.id));
+    const sig = [...inCart].sort().join(",") + "|" + Object.keys(info).length;
+    if (sig === paintedKey) return; // adet değişince bantlar yeniden çizilip kaydırma sıfırlanmasın
+    paintedKey = sig;
+    const left = (rows) => rows.filter((p) => !inCart.has(p.id));
+    const sellerIds = [...new Set(items.map((i) => i.seller_id).filter(Boolean))];
+    const sname = sellerIds.length === 1 ? info[sellerIds[0]]?.full_name : null;
+    host.set([
+      shelf("Aynı satıcıdan ekleyin", left(disc.same), {
+        sub: sname ? `${sname} tezgâhında sepetinizdekilerin yanına yakışabilecek başka ürünler var.` : "Sepetinizdeki ürünlerin satıcılarının tezgâhındaki diğer ürünler.",
+        href: sellerIds.length === 1 ? `#/magaza/${sellerIds[0]}` : null, hrefLabel: "Tezgâha git" }),
+      shelf("Bunları da beğenebilirsiniz", left(disc.rel), { sub: items.length ? "Sepetinizdeki ürünlere yakın el emekleri" : "Beğeneceğinizi düşündüğümüz el emekleri", href: "#/urunler?sirala=onerilen" }),
+      shelf("Son baktıklarınız", left(disc.recent), { sub: "Daha önce göz attığınız ürünler" }),
+    ]);
+  }
+  async function loadMore() {
+    const items = cartItems();
+    const sellers = [...new Set(items.map((i) => i.seller_id).filter(Boolean))];
+    const key = sellers.sort().join(",");
+    if (key === discKey && disc) return paintMore();
+    discKey = key;
+    const ids = items.map((i) => i.id);
+    const recent = await recentlyViewed(ids, 12);
+    const [same, rel] = await Promise.all([
+      sellers.length ? bySellers(sellers, ids, 12) : [],
+      byCategories([...items.map((i) => i.category), ...recent.map((p) => p.category)], ids, 14),
+    ]);
+    const sameIds = new Set(same.map((p) => p.id));
+    disc = { same, rel: rel.filter((p) => !sameIds.has(p.id)), recent };
+    paintMore();
+  }
+
   const fab = document.getElementById("assistant-fab"); // yapışık çubuğun üstüne binmesin
   if (fab) fab.style.display = "none";
-  const onCart = () => { if (!busy) draw(); };
+  const onCart = () => { if (!busy) { draw(); loadMore().catch(() => {}); } };
   window.addEventListener("femoria:cart", onCart);
   await refresh();
-  return () => { window.removeEventListener("femoria:cart", onCart); bar.remove(); if (fab) fab.style.display = ""; };
+  loadMore().catch(() => {});
+  return () => { gone = true; host.stop(); window.removeEventListener("femoria:cart", onCart); bar.remove(); if (fab) fab.style.display = ""; };
 }

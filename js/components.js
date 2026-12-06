@@ -43,6 +43,15 @@ export const PILL_SECONDARY = `${PILL} border border-line bg-white text-ink hove
 
 const hasPrice = (p) => Number(p?.price) > 0;
 
+/** Taze fiyat düşüşü (14 gün içinde ve eski fiyat şimdikinden yüksek). Sütunlar yoksa null. */
+export function priceDrop(p) {
+  const now = Number(p?.price), old = Number(p?.old_price);
+  if (!(now > 0) || !(old > now) || !p?.price_dropped_at) return null;
+  const at = Date.parse(p.price_dropped_at);
+  if (!Number.isFinite(at) || Date.now() - at > 14 * 864e5) return null;
+  return { old, diff: Math.round((old - now) * 100) / 100, pct: Math.max(1, Math.round((1 - now / old) * 100)) };
+}
+
 export function pageTitle(text, { back } = {}) {
   return h("div", { class: "page-title" },
     back ? h("button", { class: "back-btn", "aria-label": "Geri", onclick: () => (typeof back === "function" ? back() : history.back()) }, icon("chevron-left")) : null,
@@ -172,6 +181,7 @@ export function productCard(p) {
   const ageDays = (Date.now() - new Date(p.published_at || p.created_at || 0).getTime()) / 864e5;
   const isNew = !sold && !lastOnes && ageDays >= 0 && ageDays <= 7;
   const dLabel = DELIVERY_LABEL[p.delivery];
+  const drop = sold ? null : priceDrop(p);
   const tag = sold ? ["Satıldı", "bg-ink/90 text-white"] : lastOnes ? [stock === 1 ? "Son 1 adet" : `Son ${stock} adet`, "bg-[#9A2E2E] text-white"] : isNew ? ["Yeni", "bg-wine text-white"] : null;
   const goto = (e) => { e.preventDefault(); location.hash = `#/urun/${p.id}`; };
   return h("article", {
@@ -193,9 +203,13 @@ export function productCard(p) {
         h("h3", { class: "text-sm sm:text-base font-semibold text-ink leading-snug line-clamp-2 break-words min-h-[2.5rem] sm:min-h-[2.75rem] group-hover:text-wine transition-colors" }, p.title)),
       sellerStars(rating, reviews),
       h("div", { class: "meta empty:hidden" }),
+      drop ? h("div", { class: "inline-flex w-fit max-w-full items-center gap-1 rounded-full bg-[#F8E4EA] px-2 py-0.5 text-[11px] font-semibold text-[#9A2E4F]" },
+        icon("tag", 12), h("span", { class: "truncate" }, `Fiyatı düştü %${drop.pct}`), h("span", { class: "sr-only" }, " indirim")) : null,
       h("div", { class: "mt-auto pt-1.5 flex items-center justify-between gap-2" },
         hasPrice(p)
-          ? h("span", { class: `text-base sm:text-lg font-bold tabular-nums whitespace-nowrap ${sold ? "text-[#6F6267] line-through" : "text-wine"}` }, formatPrice(p.price))
+          ? h("span", { class: "min-w-0 flex flex-wrap items-baseline gap-x-1.5" },
+              h("span", { class: `text-base sm:text-lg font-bold tabular-nums whitespace-nowrap ${sold ? "text-[#6F6267] line-through" : drop ? "text-[#9A2E4F]" : "text-wine"}` }, formatPrice(p.price)),
+              drop ? h("span", { class: "text-xs tabular-nums whitespace-nowrap text-[#6F6267] line-through", "aria-label": `Eski fiyat ${formatPrice(drop.old)}` }, formatPrice(drop.old)) : null)
           : h("span", { class: "text-sm font-medium text-muted" }, "Fiyat sorulur"),
         sold ? h("span", { class: "w-11 h-11 rounded-full bg-[#F3EFF0] text-[#6F6267] flex items-center justify-center shrink-0", title: "Satıldı" }, icon("bag", 20))
           : own ? h("a", { href: `#/urun/${p.id}`, "aria-label": `${p.title}: sizin ürününüz, ilanı görüntüle`, title: "Sizin ürününüz", class: "w-11 h-11 rounded-full border border-line bg-surface text-wine flex items-center justify-center shrink-0 active:scale-95 transition-all" }, icon("home", 20))

@@ -1,9 +1,12 @@
 // Favorilerim — kullanıcının kalple işaretlediği ürünler (en son eklenen önce).
 import { h, loading, emptyState, safeImageUrl, icon } from "../ui.js";
+import { categoryIconName } from "../icons.js";
 import { productGrid, breadcrumb } from "../components.js";
 import { listFavoriteProducts, isFavorite, loadFavorites } from "../favorites.js";
 import { requireAuth } from "../router.js";
-import { myFollowedSellers } from "../api.js";
+import { myFollowedSellers, photoUrl } from "../api.js";
+import { formatPrice } from "../ui.js";
+import { shelf, byCategories, recentlyViewed, newest, isPriceDropped } from "../discover.js";
 
 // tw-scope başlık sıfırlaması yüzünden boş durum başlığını elle biçimle
 function empty(...a) {
@@ -31,14 +34,48 @@ export default async function render(root, { query } = {}) {
     tabsEl, list, followsEl));
   show();
 
+  // Satışta mı? (satıldı / kaldırıldı / stoğu bitti)
+  const onSale = (p) => p.status === "satista" && !(p.stock != null && Number(p.stock) <= 0);
+  let disc = null; // keşif önerileri (favori ürün yokken)
+  const stoppers = [];
   const draw = () => {
+    stoppers.splice(0).forEach((s) => s());
     // Bu sayfada kalbi kaldırılan ürün listeden düşer
     const shown = items.filter((p) => isFavorite(p.id));
-    list.replaceChildren(shown.length
-      ? productGrid(shown)
-      : h("div", { class: "bg-white border border-line rounded-2xl" }, empty("heart", "Henüz favoriniz yok",
-          "Beğendiğiniz ürünlerdeki kalbe dokunun, hepsi burada sizi beklesin.",
-          h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/urunler" }, "Ürünlere göz atın"))));
+    const live = shown.filter(onSale), gone = shown.filter((p) => !onSale(p));
+    const dropped = live.filter(isPriceDropped);
+    const low = live.filter((p) => p.stock != null && Number(p.stock) > 0 && Number(p.stock) <= 3);
+    const parts = [];
+    const dropShelf = shelf("Fiyatı düşen favorileriniz", dropped, { sub: `${dropped.length} favorinizin fiyatı son 30 günde düştü. Kartlarda güncel fiyat yazıyor.` });
+    if (dropShelf.el) { parts.push(dropShelf.el); stoppers.push(dropShelf.stop); }
+    if (low.length) parts.push(h("section", { class: "rounded-2xl border border-line bg-white overflow-hidden", "aria-label": "Stoğu azalanlar" },
+      h("div", { class: "px-4 pt-4 pb-2" },
+        h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Stoğu azalanlar"),
+        h("p", { class: "mt-1 text-sm text-muted m-0" }, "Satıcının elinde 3 ya da daha az adet kalmış favorileriniz.")),
+      h("ul", { class: "list-none m-0 p-0 divide-y divide-line" }, low.map((p) => h("li", {},
+        h("a", { href: `#/urun/${p.id}`, class: "flex items-center gap-3 px-4 min-h-[64px] py-2 active:bg-wine-soft transition-colors" },
+          h("span", { class: "w-11 h-11 rounded-lg overflow-hidden bg-surface border border-line shrink-0 flex items-center justify-center text-muted" },
+            p.photos?.[0] ? h("img", { src: photoUrl(p.photos[0]), alt: "", class: "w-full h-full object-cover" }) : icon(categoryIconName(p.category), 20)),
+          h("span", { class: "flex-1 min-w-0" }, h("strong", { class: "block text-sm font-semibold text-ink truncate" }, p.title),
+            h("span", { class: "block text-sm text-[#9A2E2E] font-medium" }, Number(p.stock) === 1 ? "Son 1 adet" : `Son ${p.stock} adet`)),
+          h("span", { class: "text-sm font-bold text-wine tabular-nums shrink-0" }, formatPrice(p.price))))))));
+    if (live.length) parts.push(productGrid(live));
+    else if (!shown.length) parts.push(h("div", { class: "bg-white border border-line rounded-2xl" }, empty("heart", "Henüz favoriniz yok",
+      "Beğendiğiniz ürünlerdeki kalbe dokunun, hepsi burada sizi beklesin.",
+      h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/urunler" }, "Ürünlere göz atın"))));
+    else parts.push(h("div", { class: "bg-white border border-line rounded-2xl" }, empty("heart", "Favorilerinizin hiçbiri şu an satışta değil",
+      "Aşağıda satılanları görebilir, benzerleri için önerilere göz atabilirsiniz.")));
+    if (gone.length) parts.push(h("section", { class: "space-y-3", "aria-label": "Satılanlar" },
+      h("div", {}, h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Satılanlar"),
+        h("p", { class: "mt-1 text-sm text-muted m-0" }, "Bu ürünler artık satışta değil. İsterseniz satıcının tezgâhına bakın.")),
+      productGrid(gone)));
+    if (!live.length && disc) {
+      const rec = shelf("Beğenebileceğiniz el emekleri", disc.rec, { sub: "Baktığınız ve beğendiğiniz ürünlere yakın öneriler", href: "#/urunler?sirala=onerilen" });
+      const seen = shelf("Son baktıklarınız", disc.recent, { sub: "Daha önce göz attığınız ürünler" });
+      const fresh = shelf("Yeni eklenenler", disc.fresh, { sub: "Tezgâha bugünlerde konanlar", href: "#/urunler?sirala=yeni" });
+      for (const x of [rec, seen, fresh]) if (x.el) { parts.push(x.el); stoppers.push(x.stop); }
+    }
+    list.replaceChildren(h("div", { class: "space-y-8" }, ...parts));
     drawTabs();
   };
   const drawSellers = () => {
@@ -55,6 +92,8 @@ export default async function render(root, { query } = {}) {
     await loadFavorites();
     items = await listFavoriteProducts();
     draw();
+    // Önerileri arka planda getir: favori ürün kalmadıysa listenin altında görünür
+    if (!items.some((p) => isFavorite(p.id) && onSale(p))) loadDisc();
   } catch (e) {
     console.error("[Favoriler]", e);
     list.replaceChildren(h("div", { class: "card" }, empty("alert", "Favoriler yüklenemedi", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", onclick: () => { root.replaceChildren(); render(root, { query }); } }, "Yeniden dene"))));
@@ -63,7 +102,18 @@ export default async function render(root, { query } = {}) {
   // Takip ettiğim satıcılar
   myFollowedSellers().then((r) => { sellers = r; drawSellers(); }).catch(() => { sellers = []; drawSellers(); });
 
-  const onFav = () => draw();
+  async function loadDisc() {
+    if (disc) return;
+    const recent = await recentlyViewed([], 12);
+    const cats = [...items, ...recent].map((p) => p.category);
+    const have = new Set(items.map((p) => p.id));
+    const [rec, fresh] = await Promise.all([byCategories(cats, [...have, ...recent.map((p) => p.id)], 12), newest([...have], 12)]);
+    const recIds = new Set(rec.map((p) => p.id));
+    disc = { rec, recent, fresh: fresh.filter((p) => !recIds.has(p.id)) };
+    if (!destroyed) draw();
+  }
+  let destroyed = false;
+  const onFav = () => { draw(); if (!disc && !items.some((p) => isFavorite(p.id) && onSale(p))) loadDisc(); };
   window.addEventListener("femoria:fav", onFav);
-  return () => window.removeEventListener("femoria:fav", onFav);
+  return () => { destroyed = true; stoppers.splice(0).forEach((s) => s()); window.removeEventListener("femoria:fav", onFav); };
 }

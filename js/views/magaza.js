@@ -5,6 +5,7 @@ import { sellerStore, sellerReviews, setFollow } from "../api.js";
 import { productGrid, breadcrumb, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
 import { requireAuth } from "../router.js";
 import { reportLink } from "../report.js";
+import { shelf, sellerSoldCounts } from "../discover.js";
 
 export const starsText = (rating) => {
   const r = Math.min(5, Math.floor((Number(rating) || 0) + 0.25)); // 4,5 → 4 yıldız (abartma), 4,8 → 5
@@ -59,11 +60,43 @@ export default async function render(root, { params: [id] }) {
       onclick: () => { tab = k; drawTabs(); drawBody(); },
     }, l)));
 
+  // Satış adetleri (arka planda gelir; migration yoksa boş kalır, "çok satan" seçeneği görünmez)
+  let sold = {}, sortKey = "yeni", stopTop = () => {}, gone = false;
+  sellerSoldCounts(id).then((m) => { sold = m; if (!gone && tab === "urunler") drawBody(); });
+  const SORTS = [["yeni", "Yeni"], ["ucuz", "En ucuz"], ["satan", "Çok satan"]];
+  const sortedProducts = () => {
+    const list = [...store.products];
+    const t = (p) => new Date(p.published_at || p.created_at || 0).getTime();
+    if (sortKey === "ucuz") list.sort((a, b) => Number(a.price) - Number(b.price) || t(b) - t(a));
+    else if (sortKey === "satan") list.sort((a, b) => (sold[b.id] || 0) - (sold[a.id] || 0) || t(b) - t(a));
+    else list.sort((a, b) => t(b) - t(a));
+    return list;
+  };
+
   async function drawBody() {
+    stopTop();
     if (tab === "urunler") {
-      body.replaceChildren(store.products.length ? productGrid(store.products) : h("div", { class: "card" },
-        emptyBlock("bag", "Tezgâh şu an boş", mine ? "İlk ürününüzü ekleyerek başlayın." : "Takip ederseniz yeni ürünleri kaçırmazsınız.",
-          mine ? h("a", { class: PILL_PRIMARY, href: "#/sat" }, "Ürün ekle") : null)));
+      if (!store.products.length) {
+        body.replaceChildren(h("div", { class: "card" },
+          emptyBlock("bag", "Tezgâh şu an boş", mine ? "İlk ürününüzü ekleyerek başlayın." : "Takip ederseniz yeni ürünleri kaçırmazsınız.",
+            mine ? h("a", { class: PILL_PRIMARY, href: "#/sat" }, "Ürün ekle") : null)));
+        return;
+      }
+      const hasSold = store.products.some((p) => (sold[p.id] || 0) > 0);
+      const sorts = SORTS.filter(([k]) => k !== "satan" || hasSold);
+      if (!sorts.some(([k]) => k === sortKey)) sortKey = "yeni";
+      // Öne çıkanlar: gerçekten satılmış en çok satan 3 ürün (4 ve daha çok ürün varsa; azsa liste zaten kısa)
+      const top = store.products.length >= 4 ? [...store.products].filter((p) => (sold[p.id] || 0) > 0).sort((a, b) => sold[b.id] - sold[a.id]).slice(0, 3) : [];
+      const topShelf = shelf("Bu mağazadan öne çıkanlar", top, { sub: "En çok satan ürünler" });
+      stopTop = topShelf.stop;
+      body.replaceChildren(
+        ...(topShelf.el ? [h("div", { class: "mb-6" }, topShelf.el)] : []),
+        store.products.length > 1 ? h("div", { class: "flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-3", role: "group", "aria-label": "Sıralama" },
+          h("span", { class: "shrink-0 text-sm text-muted" }, "Sırala:"),
+          sorts.map(([k, l]) => h("button", { type: "button", "aria-pressed": String(sortKey === k),
+            class: `shrink-0 px-4 min-h-[44px] rounded-full border text-sm font-medium whitespace-nowrap transition-colors active:scale-95 ${sortKey === k ? "bg-wine border-wine text-white" : "bg-white border-line text-ink hover:border-wine"}`,
+            onclick: () => { sortKey = k; drawBody(); } }, l))) : null,
+        productGrid(sortedProducts()));
       return;
     }
     body.replaceChildren(loading());
@@ -100,4 +133,5 @@ export default async function render(root, { params: [id] }) {
     h("div", { class: "px-4 md:px-0 mt-1" }, tabs, body)));
   drawTabs();
   drawBody();
+  return () => { gone = true; stopTop(); };
 }

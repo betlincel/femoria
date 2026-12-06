@@ -287,7 +287,7 @@ export default async function render(root, { query = {} } = {}) {
         if (v !== e.target.value) e.target.value = v;
         const n = Number(v.replace(",", "."));
         draft.price = v === "" || Number.isNaN(n) ? null : Math.min(9999999, Math.round(n * 100) / 100); // "1.2.3" gibi geçersiz yazı ücretsiz sayılmaz; kuruş korunur
-        save(); setError("f-price", null); paintEarn();
+        save(); setError("f-price", null); paintEarn(); paintDropTip();
       } });
 
     // Satıcının eline geçecek tutar: online (kartla) satışta komisyon düşer, elden teslimde düşmez
@@ -306,9 +306,18 @@ export default async function render(root, { query = {} } = {}) {
       );
     };
 
+    // Düzenleme: fiyat düşürülürse ürün "Fiyatı düşenler" bandında görünür
+    const dropTip = h("div", { class: "mt-1.5 text-[13px] leading-snug font-semibold text-[#9A2E4F]", "aria-live": "polite", hidden: true });
+    const paintDropTip = () => {
+      const lower = !!editId && original && Number(draft.price) > 0 && Number(draft.price) < Number(original.price);
+      dropTip.hidden = !lower;
+      dropTip.textContent = lower ? "Fiyatı düşürünce ürün 'Fiyatı düşenler' bandında görünür." : "";
+    };
+    paintDropTip();
     const priceHelp = h("span", { id: "price-help" }, "Doğru fiyat daha hızlı satmanıza yardımcı olur.");
     const priceField = field({ id: "f-price", label: "Fiyat (TL)", required: true, control: h("div", { class: "relative" }, price, h("span", { class: "pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-base font-bold text-muted" }, "TL")) });
     priceField.querySelector(".field-error").before(h("div", { class: "mt-1.5 text-[13px] leading-snug text-muted" }, priceHelp));
+    priceField.querySelector(".field-error").before(dropTip);
 
     // Tür: büyük satırlar + arama. Ana kategori seçilince (varsa) alt türler altında açılır.
     const tilesWrap = h("div", { class: "space-y-2" });

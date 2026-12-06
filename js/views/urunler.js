@@ -7,13 +7,14 @@ import { h, loading, emptyState, micButton, toast, icon, withIcon } from "../ui.
 import { getCategories, categoryTree, categoryOf, categoryPath, listProducts, hasListing, logSearchRequest, track } from "../api.js";
 import { productGrid, breadcrumb, setBrowsePlace, useCurrentPlace, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
 import { loadProvinces } from "../tr-locations.js";
+import { shelf, shelfHost, hasPriceDrops, priceDropped, didYouMean, searchHistory, POPULAR_SEARCHES, popularGroups, byCategories, newest } from "../discover.js";
 
 const PAGE = 48;
 
-const SORT_SHORT = { onerilen: "Önerilen", ucuz: "En düşük fiyat", pahali: "En yüksek fiyat", yeni: "En yeniler", satan: "Çok satan", favori: "Favoriler", degerlendirilen: "Çok değerlendirilen" };
+const SORT_SHORT = { onerilen: "Önerilen", ucuz: "En düşük fiyat", pahali: "En yüksek fiyat", yeni: "En yeniler", satan: "Çok satan", favori: "Favoriler", degerlendirilen: "Çok değerlendirilen", dusen: "Fiyatı düşenler" };
 const SORT_LABELS = {
   onerilen: "Önerilen sıralama", ucuz: "En düşük fiyat", pahali: "En yüksek fiyat", yeni: "En yeniler",
-  satan: "En çok satan", favori: "En favoriler", degerlendirilen: "En çok değerlendirilen",
+  satan: "En çok satan", favori: "En favoriler", degerlendirilen: "En çok değerlendirilen", dusen: "Fiyatı düşenler",
 };
 const PRICE_PRESETS = [["", "100", "100 TL'ye kadar"], ["100", "250", "100 – 250 TL"], ["250", "500", "250 – 500 TL"], ["500", "", "500 TL ve üzeri"]];
 
@@ -38,6 +39,9 @@ export default async function render(root, { query }) {
   const sortText = h("span", { class: "truncate" });
   const filterCount = h("span", { class: "hidden min-w-[20px] h-5 px-1 rounded-full bg-wine text-white text-xs font-semibold items-center justify-center tabular-nums" });
   const moreEl = h("div", { class: "text-center pt-6 pb-2" });
+  const endEl = h("div", { class: "space-y-8 empty:hidden mt-6" });   // sonuç sonu önerileri
+  const endHost = shelfHost(endEl);
+  let missStop = () => {};
 
   // Telefonda filtreler alttan açılan tam ekran panel; masaüstünde solda hep açık
   const ASIDE_OPEN = "fixed inset-0 z-[60] bg-black/45 flex items-end lg:static lg:z-auto lg:bg-transparent lg:block lg:col-span-3";
@@ -70,11 +74,11 @@ export default async function render(root, { query }) {
     catRail,
     stickyBar,
     h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-8 items-start" }, filtersAside,
-      h("section", { class: "lg:col-span-9 min-w-0", "aria-label": "Ürünler" }, resultsEl, moreEl))));
+      h("section", { class: "lg:col-span-9 min-w-0", "aria-label": "Ürünler" }, resultsEl, moreEl, endEl))));
 
-  const [categories, provinces, listing] = await Promise.all([getCategories(), loadProvinces().catch(() => []), hasListing()]);
+  const [categories, provinces, listing, drops] = await Promise.all([getCategories(), loadProvinces().catch(() => []), hasListing(), hasPriceDrops()]);
   const known = new Set(categories.map((c) => c.slug));
-  const sortKeys = listing ? ["onerilen", "ucuz", "pahali", "yeni", "satan", "favori", "degerlendirilen"] : ["yeni", "ucuz", "pahali"];
+  const sortKeys = [...(listing ? ["onerilen", "ucuz", "pahali", "yeni", "satan", "favori", "degerlendirilen"] : ["yeni", "ucuz", "pahali"]), ...(drops ? ["dusen"] : [])];
   const defaultSort = sortKeys[0];
 
   const legacySort = query.sirala === "begenilen" ? "favori" : query.sirala;
@@ -335,13 +339,17 @@ export default async function render(root, { query }) {
   async function load({ append = false } = {}) {
     const seq = ++loadSeq;
     busy = true;
+    if (!append) { endHost.set([]); missStop(); }
     if (!append) { resultsEl.replaceChildren(skeletonGrid()); moreEl.replaceChildren(); seeBtn.textContent = "Ürünler yükleniyor…"; }
     let res;
     try {
-      res = await listProducts({
-        city: f.city, district: f.district, category: f.cats, q: f.q, priceMin: f.min, priceMax: f.max, delivery: delivery(),
-        sellerPay: f.pay, sellerVerified: f.verified, minRating: f.rating, sort: f.sort, limit: PAGE, offset: append ? rows.length : 0,
-      });
+      const offset = append ? rows.length : 0;
+      res = f.sort === "dusen"
+        ? await priceDropped({ city: f.city, district: f.district, category: f.cats, q: f.q, priceMin: f.min, priceMax: f.max, delivery: delivery(), limit: PAGE, offset })
+        : await listProducts({
+          city: f.city, district: f.district, category: f.cats, q: f.q, priceMin: f.min, priceMax: f.max, delivery: delivery(),
+          sellerPay: f.pay, sellerVerified: f.verified, minRating: f.rating, sort: f.sort, limit: PAGE, offset,
+        });
     } catch (e) {
       console.error("[Ürünler]", e);
       if (seq !== loadSeq) return;
@@ -362,20 +370,64 @@ export default async function render(root, { query }) {
     } else {
       resultsEl.replaceChildren(productGrid(rows, { cols4: false }));
     }
+    if (rows.length && !hasMore) loadEnd(seq);
     moreEl.replaceChildren(hasMore
       ? h("button", { class: "inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 min-h-[48px] rounded-full border border-wine text-wine text-base font-semibold hover:bg-wine-soft transition-colors disabled:opacity-60", onclick: (e) => { e.currentTarget.disabled = true; load({ append: true }); } }, h("span", {}, "Daha fazla göster"), icon("chevron-right", 16))
       : "");
   }
 
+  // Sonuç sonu: benzer ilgi alanları + yeni gelenler (listeyi bitiren kullanıcı sitede kalsın)
+  async function loadEnd(seq) {
+    const shown = rows.map((p) => p.id);
+    const group = f.cats.length ? categoryTree(categories).find((g) => f.cats.some((c) => c === g.slug || g.children.some((k) => k.slug === c))) : null;
+    const cats = group ? [group.slug] : rows.map((p) => p.category);
+    const rel = await byCategories(cats, shown, 12);
+    const fresh = await newest([...shown, ...rel.map((p) => p.id)], 12);
+    if (seq !== loadSeq) return;
+    endHost.set([
+      shelf("Bunlar da ilginizi çekebilir", rel, { sub: group ? `${group.name} ve yakın tezgâhlardan` : "Baktıklarınıza yakın el emekleri", href: "#/urunler?sirala=onerilen" }),
+      shelf("Daha fazla keşfet", fresh, { sub: "Tezgâha yeni konanlar", href: "#/urunler?sirala=yeni", hrefLabel: "Hepsini gör" }),
+    ]);
+  }
+
   // Bulunamayan aramalar kaydedilir (hangi ürünlerin arandığını görmek için)
   function notFound() {
     const anyFilter = activeChips().length || f.q;
+    const seq = loadSeq;
     const input = h("input", { class: "input flex-1 min-w-0 min-h-[48px] px-4 rounded-xl border border-line bg-white text-base", placeholder: "Ne arıyordunuz?", value: f.q, "aria-label": "Ne arıyordunuz?" });
     const reset = () => { clearAll(); f.q = ""; f.sort = defaultSort; if (headerSearch) headerSearch.value = ""; update(); };
-    return h("div", { class: "rounded-2xl bg-surface border border-line p-5 sm:p-10 space-y-4" },
-      emptyBlock("search", "Bu aramada ürün çıkmadı",
-        anyFilter ? "Birkaç filtreyi kaldırmayı ya da başka bir sözcükle aramayı deneyin." : "Tezgâhlar henüz boş. İlk ürünü siz ekleyebilirsiniz."),
+    const dymEl = h("div", { class: "empty:hidden" });
+    const chipCls = "inline-flex items-center min-h-[44px] px-4 rounded-full bg-white border border-line text-sm font-medium text-ink hover:border-wine hover:text-wine active:bg-wine-soft transition-colors";
+    const history = searchHistory().filter((x) => x.toLocaleLowerCase("tr-TR") !== f.q.toLocaleLowerCase("tr-TR"));
+    const popular = POPULAR_SEARCHES.filter((x) => x.toLocaleLowerCase("tr-TR") !== f.q.toLocaleLowerCase("tr-TR"));
+    const group = (title, chips) => chips.length ? h("div", {}, h("h3", { class: "text-sm font-semibold text-ink mb-2" }, title), h("div", { class: "flex flex-wrap gap-2" }, chips)) : null;
+    const missSlot = h("div", { class: "space-y-6 empty:hidden" });
+    missStop();
+    const mh = shelfHost(missSlot);
+    // Yazım benzeri: yalnız önerilen aramada gerçekten ürün varsa göster
+    const dym = f.q ? didYouMean(f.q) : null;
+    if (dym) {
+      listProducts({ q: dym, limit: 1 }).then((r) => {
+        if (seq !== loadSeq || !r.rows.length || !dymEl.isConnected) return;
+        dymEl.replaceChildren(h("div", { class: "flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 rounded-xl bg-white border border-line p-4" },
+          h("p", { class: "flex-1 text-base text-ink m-0" }, `"${f.q}" için sonuç yok. `, h("strong", { class: "font-semibold" }, `"${dym}"`), " aradınız mı?"),
+          h("button", { type: "button", class: `${PILL_PRIMARY} !min-h-[44px] !px-5 !text-sm`, onclick: () => { f.q = dym; if (headerSearch) headerSearch.value = dym; update(); } }, `"${dym}" için ara`)));
+      }).catch(() => {});
+    }
+    newest([], 12).then((fresh) => { if (seq === loadSeq) mh.set([shelf("Yeni eklenenler", fresh, { sub: "Tezgâha bugünlerde konanlar", href: "#/urunler?sirala=yeni" })]); });
+    missStop = () => mh.stop();
+    return h("div", { class: "space-y-6" },
+    h("div", { class: "rounded-2xl bg-surface border border-line p-5 sm:p-10 space-y-4" },
+      emptyBlock("search", f.sort === "dusen" && !f.q ? "Şu an fiyatı düşen ürün yok" : "Bu aramada ürün çıkmadı",
+        f.sort === "dusen" && !f.q ? "Bir satıcı fiyatı düşürdüğünde burada görünür. Şimdilik diğer ürünlere göz atabilirsiniz."
+          : anyFilter ? "Birkaç filtreyi kaldırmayı ya da başka bir sözcükle aramayı deneyin." : "Tezgâhlar henüz boş. İlk ürünü siz ekleyebilirsiniz."),
+      dymEl,
       anyFilter ? h("button", { class: "w-full min-h-[52px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: reset }, "Filtreleri temizle") : null,
+      anyFilter ? h("div", { class: "space-y-4 pt-1" },
+        h("h2", { class: "font-display text-lg font-semibold text-ink" }, "Şunları aramayı deneyin"),
+        group("Kategoriler", popularGroups(8).map((g) => h("a", { class: chipCls, href: `#/urunler?kategori=${g.slug}` }, g.name))),
+        group("Son aramalarınız", history.map((x) => h("a", { class: chipCls, href: `#/urunler?q=${encodeURIComponent(x)}` }, x))),
+        group("Çok aranan", popular.map((x) => h("a", { class: chipCls, href: `#/urunler?q=${encodeURIComponent(x)}` }, x)))) : null,
       h("details", { class: "rounded-xl bg-white border border-line px-4 py-1" },
         h("summary", { class: "min-h-[48px] flex items-center cursor-pointer text-sm font-semibold text-wine" }, "Aradığınızı bulamadınız mı? Bize söyleyin"),
         h("div", { class: "space-y-3 pb-3" },
@@ -385,9 +437,10 @@ export default async function render(root, { query }) {
             if (!q) return;
             await logSearchRequest(q, f.cats[0] || null, { city: f.city, district: f.district });
             toast("Not aldık, teşekkür ederiz. Hangi ürünlerin arandığını bilmek bize yol gösteriyor.");
-          } }, "Gönder"))));
+          } }, "Gönder")))),
+    missSlot);
   }
 
   update();
-  return () => { document.body.style.overflow = ""; window.removeEventListener("resize", fixStickyTop); io?.disconnect(); };
+  return () => { document.body.style.overflow = ""; window.removeEventListener("resize", fixStickyTop); io?.disconnect(); endHost.stop(); missStop(); };
 }

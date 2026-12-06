@@ -219,9 +219,10 @@ export default async function render(root, { query }) {
         errSlot.replaceChildren();
         if (error) { errSlot.append(errorBox(error)); errSlot.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
         // Supabase, var olan bir e-posta için de hata vermeden döner (identities boş gelir).
+        // Hesap numaralandırmayı önlemek için yeni ve var olan adreste AYNI ekran gösterilir (hangi adresin kayıtlı olduğu sızmaz).
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-          toast("Bu e-posta ile zaten bir hesap var. Giriş yapın.");
-          mode = "signin"; drawTabs(); return signInForm(email.value.trim());
+          track("signup", { method: "email", needs_confirm: true });
+          return checkInbox(email.value.trim());
         }
         track("signup", { method: "email", needs_confirm: !data.session });
         if (!data.session) return checkInbox(email.value.trim());
@@ -253,7 +254,7 @@ export default async function render(root, { query }) {
     body.replaceChildren(
       bigIcon("mail"),
       h("p", { class: "text-center text-[15px] leading-relaxed" }, h("strong", { class: "break-all" }, email), " adresine bir onay bağlantısı gönderdik. Bağlantıya dokununca hesabınız açılır."),
-      h("p", { class: "text-center text-sm text-muted" }, "Birkaç dakika içinde gelmezse “Gereksiz” (spam) klasörüne de bakın."),
+      h("p", { class: "text-center text-sm text-muted" }, "Birkaç dakika içinde gelmezse “Gereksiz” (spam) klasörüne de bakın. Daha önce üye olduysanız e-posta gelmez; giriş yapın ya da “Şifremi unuttum”u kullanın."),
       h("button", { type: "button", class: BTN_SOFT, onclick: async () => {
         if (cooldown) return toast("Lütfen bir dakika bekleyin.");
         const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: authRedirectUrl() } });

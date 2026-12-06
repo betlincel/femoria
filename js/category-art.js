@@ -187,6 +187,14 @@ export function categoryPlaceholder(slug, label = "") {
     h("span", { class: "relative block w-[56%] max-w-[9rem] aspect-square -rotate-3 [&_svg]:w-full [&_svg]:h-full", "aria-hidden": "true", html: GLYPHS[groupOf(slug)] }));
 }
 
+/** Koleksiyon kutusu görseli: kategori renginde zemin, dağınık işaretler ve köşeden taşan büyük çizim. */
+export function collectionArt(slug, { cls = "" } = {}) {
+  const { bg, fg } = categoryTint(slug);
+  return h("span", { class: `absolute inset-0 overflow-hidden ${cls}`, style: { backgroundColor: bg, color: fg }, "aria-hidden": "true" },
+    h("span", { class: "contents", html: PH_MARKS }),
+    h("span", { class: "absolute -right-3 -bottom-3 block w-[56%] sm:w-[46%] lg:w-[50%] aspect-square rotate-6 [&_svg]:w-full [&_svg]:h-full transition-transform duration-300 group-hover:rotate-3 group-hover:scale-105", html: GLYPHS[groupOf(slug)] }));
+}
+
 /** "Tümü" yuvarlağı */
 export function allBadge(size = 56) {
   return h("span", { class: "cat-badge", "aria-hidden": "true", style: { width: `${size}px`, height: `${size}px`, backgroundColor: "#6E1E39", color: "#fff" },
