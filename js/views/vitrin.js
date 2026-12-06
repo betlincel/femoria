@@ -1,14 +1,15 @@
 // Vitrin (Ana sayfa) — Stitch tasarımı: giriş, yuvarlak kategori şeridi, öne çıkan satırlar, iki afiş, güven şeridi,
 // sana özel bölümler, "Tarzını bul", 3 adım, galeri, satıcı bandı ve rehber kartı.
-import { h, emptyState, icon } from "../ui.js";
+import { h, icon, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
 import {
-  latestProducts, followedProducts, recentProducts, recommendedProducts, getCategories, categoryTree, listProducts, photoUrl,
+  followedProducts, recentProducts, getCategories, categoryTree, listProducts, photoUrl,
+  priceDropProducts, newestProducts, bestSellers, budgetProducts, forYouProducts, popularProducts, categoryShelfProducts, topSellers,
 } from "../api.js";
 import { productRow, productCard } from "../components.js";
 import { recentIds } from "../recent.js";
 import { listFavoriteProducts } from "../favorites.js";
-import { categoryBadge, categoryGlyphSvg, categoryTint, allBadge } from "../category-art.js";
+import { categoryBadge, categoryGlyphSvg, categoryTint, allBadge, collectionArt } from "../category-art.js";
 import { getBrowsePlace } from "../components.js";
 import { COMMISSION_RATE } from "../config.js";
 
@@ -38,19 +39,19 @@ let markN = 0;
 const squiggle = (n = markN++, cls = "") => h("span", { class: `block mt-0.5 ${MARK_COLORS[n % MARK_COLORS.length]} ${cls}`, "aria-hidden": "true",
   html: `<svg width="${60 + (n % 3) * 12}" height="8" viewBox="0 0 108 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="${SQUIGGLES[n % SQUIGGLES.length]}"/></svg>` });
 
-// Bölüm başlığı: serif başlık + elle çizilmiş çizgi + alt yazı + sağda "Hepsine bak" (ve oklar)
+// Bölüm başlığı: serif başlık + elle çizilmiş çizgi + alt yazı + sağda "Hepsini gör" (ve oklar)
 function head({ title, sub, href, extra }) {
   return h("div", { class: "flex items-start justify-between gap-3 mb-3 sm:mb-5" },
     h("div", { class: "min-w-0" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, title), squiggle(),
       sub ? h("p", { class: "hidden sm:block mt-1.5 text-base text-muted" }, sub) : null),
     h("div", { class: "flex items-center gap-3 shrink-0 h-7 sm:h-auto" }, extra || null,
-      href ? h("a", { href, class: "inline-flex items-center gap-0.5 text-sm sm:text-base font-semibold text-wine hover:underline whitespace-nowrap min-h-[44px] pl-2 -mr-1" }, "Hepsine bak", icon("chevron-right", 16)) : null));
+      href ? h("a", { href, class: "inline-flex items-center gap-0.5 text-sm sm:text-base font-semibold text-wine hover:underline whitespace-nowrap min-h-[44px] pl-2 -mr-1" }, "Hepsini gör", icon("chevron-right", 16)) : null));
 }
 
 // Yüklenirken gösterilen iskelet satırları
-const skelRow = (n = 3) => h("div", { class: "animate-pulse", "aria-hidden": "true" },
+const skelRow = (n = 4) => h("div", { class: "animate-pulse", "aria-hidden": "true" },
   h("div", { class: "h-6 w-44 rounded-md bg-line mb-4" }),
-  h("div", { class: "flex gap-3 sm:gap-5 overflow-hidden" }, Array.from({ length: n }, () => h("div", { class: "w-[168px] sm:w-[240px] shrink-0" },
+  h("div", { class: "flex gap-3 sm:gap-5 overflow-hidden -mx-4 px-4 sm:mx-0 sm:px-0" }, Array.from({ length: n }, () => h("div", { class: "w-[42vw] min-w-[148px] max-w-[200px] sm:w-[240px] sm:max-w-none shrink-0" },
     h("div", { class: "aspect-square rounded-xl bg-line" }), h("div", { class: "h-3 w-3/4 rounded bg-line mt-3" }), h("div", { class: "h-3 w-1/3 rounded bg-line mt-2" })))));
 const skelCircles = () => h("div", { class: "flex gap-3 overflow-hidden animate-pulse -mx-4 px-4 sm:mx-0 sm:px-0", "aria-hidden": "true" },
   Array.from({ length: 7 }, () => h("div", { class: "flex flex-col items-center gap-2 w-[72px] shrink-0" }, h("div", { class: "w-[60px] h-[60px] rounded-full bg-line" }), h("div", { class: "h-2.5 w-12 rounded bg-line" }))));
@@ -134,12 +135,85 @@ function heroCarousel(stops) {
   return box;
 }
 
+// ---------- Raflar: yatay kaydırmalı ürün bandı, satıcı bandı, koleksiyon kutuları ----------
+const shelfBtn = "tw-scope w-10 h-10 rounded-full border border-line bg-white text-ink flex items-center justify-center hover:border-wine hover:text-wine disabled:opacity-35 disabled:hover:border-line disabled:hover:text-ink transition-colors cursor-pointer";
+// Ürün olmayan raflar için productRow ile aynı yapı: parmakla kaydırma + masaüstünde oklar
+function plainRail(nodes, label, stops) {
+  const rail = h("div", { class: "tw-scope flex gap-3 sm:gap-5 overflow-x-auto pb-3 snap-x snap-mandatory no-scrollbar", role: "list", "aria-label": label, tabindex: "0" }, nodes);
+  const step = (dir) => rail.scrollBy({ left: dir * rail.clientWidth * 0.9, behavior: "smooth" });
+  const prev = h("button", { type: "button", class: shelfBtn, "aria-label": "Öncekiler", onclick: () => step(-1) }, icon("chevron-left", 20));
+  const next = h("button", { type: "button", class: shelfBtn, "aria-label": "Sonrakiler", onclick: () => step(1) }, icon("chevron-right", 20));
+  const arrows = h("div", { class: "tw-scope hidden md:flex items-center gap-2" }, prev, next);
+  const paint = () => { const max = rail.scrollWidth - rail.clientWidth - 2; prev.disabled = rail.scrollLeft <= 2; next.disabled = rail.scrollLeft >= max; arrows.classList.toggle("md:hidden", max <= 0); };
+  rail.addEventListener("scroll", paint, { passive: true });
+  window.addEventListener("resize", paint);
+  stops.push(() => window.removeEventListener("resize", paint));
+  requestAnimationFrame(paint);
+  return { rail, arrows };
+}
+// Telefonda raf ekran kenarına kadar uzanır; üçüncü kart kenardan taşıp kaydırma ipucu verir
+const bleed = (rail) => rail.classList.add("-mx-4", "px-4", "sm:mx-0", "sm:px-0", "scroll-pl-4", "sm:scroll-pl-0");
+function tuneProductRail(rail) {
+  bleed(rail);
+  for (const c of rail.children) { c.classList.remove("w-[172px]"); c.classList.add("w-[42vw]", "min-w-[148px]", "max-w-[200px]"); }
+}
+
+const initial = (name) => (String(name || "?").trim()[0] || "?").toLocaleUpperCase("tr-TR");
+function sellerCard(s) {
+  const photo = photoUrl(s.photo), av = safeImageUrl(s.avatar_url);
+  const rated = s.rating > 0 && s.review_count > 0;
+  return h("a", { href: `#/magaza/${s.id}`, role: "listitem", class: "group w-[42vw] min-w-[148px] max-w-[200px] sm:w-[240px] sm:max-w-none shrink-0 snap-start bg-white rounded-xl border border-line overflow-hidden flex flex-col hover:border-wine/40 transition-colors" },
+    h("div", { class: "aspect-[16/10] bg-surface overflow-hidden" }, photo ? h("img", { src: photo, alt: "", loading: "lazy", decoding: "async", class: "w-full h-full object-cover" }) : null),
+    h("div", { class: "px-3 pb-3 sm:px-4 sm:pb-4 flex flex-col items-center text-center flex-1" },
+      h("span", { class: "-mt-7 w-14 h-14 rounded-full border-[3px] border-white bg-wine-soft text-wine flex items-center justify-center font-display text-xl font-semibold overflow-hidden shrink-0" },
+        av ? h("img", { src: av, alt: "", class: "w-full h-full object-cover", loading: "lazy" }) : initial(s.full_name)),
+      h("h3", { class: "mt-1.5 text-sm sm:text-base font-semibold text-ink leading-snug line-clamp-1 max-w-full group-hover:text-wine" }, s.full_name),
+      h("p", { class: "mt-0.5 text-xs sm:text-sm text-muted flex items-center gap-1 justify-center flex-wrap" },
+        rated ? [h("span", { class: "inline-flex items-center gap-0.5 text-ink font-medium" }, h("span", { class: "text-[#D9A21B] [&_svg]:fill-current" }, icon("star", 13)), s.rating.toFixed(1)), h("span", {}, `(${s.review_count})`), h("span", { "aria-hidden": "true" }, "·")] : null,
+        h("span", {}, `${s.product_count} ürün`)),
+      h("span", { class: "mt-2.5 inline-flex items-center gap-0.5 text-sm font-semibold text-wine" }, "Mağazaya git", icon("chevron-right", 15))));
+}
+
+// Koleksiyon kutuları: kategoriye bağlanır
+const COLLECTIONS = [
+  { title: "Kış sofrası", sub: "Reçel, turşu, salça", art: "yemek", href: "#/urunler?kategori=yemek" },
+  { title: "Bebeğe el emeği", sub: "Patik, battaniye, oyuncak", art: "bebek", href: "#/urunler?kategori=bebek" },
+  { title: "Hediye fikirleri", sub: "Sevdiğinize özel", art: "hediyelik", href: "#/urunler?kategori=hediyelik" },
+  { title: "Doğal bakım", sub: "Sabun, krem, kolonya", art: "bakim", href: "#/urunler?kategori=bakim" },
+];
+const collectionBox = (c, i) => h("a", { href: c.href, class: `group relative overflow-hidden min-h-[124px] sm:min-h-[180px] border border-line p-3.5 sm:p-5 flex flex-col ${["rounded-[16px_20px_16px_18px]", "rounded-[20px_16px_18px_16px]", "rounded-[16px_18px_20px_16px]", "rounded-[18px_16px_16px_20px]"][i % 4]}` },
+  collectionArt(c.art),
+  h("div", { class: "relative max-w-[62%] sm:max-w-[54%]" },
+    h("h3", { class: "font-display text-base sm:text-xl font-semibold text-ink leading-tight" }, c.title),
+    h("p", { class: "mt-1 text-xs sm:text-sm text-ink/70 leading-snug" }, c.sub)),
+  h("span", { class: "relative mt-auto pt-3 inline-flex items-center gap-0.5 text-sm font-semibold text-ink group-hover:text-wine" }, "Göz at", icon("chevron-right", 15)));
+
+// Bantlar arası ince şerit: dürüst, kısa bir güvence ya da çağrı
+const strip = (ico, text, linkText, href, bg) => h("a", { href, class: `flex items-center gap-3 rounded-2xl border border-line px-4 py-3 sm:px-6 sm:py-4 min-h-[56px] ${bg}` },
+  h("span", { class: "text-wine shrink-0" }, icon(ico, 22)),
+  h("p", { class: "flex-1 min-w-0 text-sm sm:text-base font-medium text-ink leading-snug" }, text),
+  h("span", { class: "shrink-0 inline-flex items-center gap-0.5 text-sm font-semibold text-wine whitespace-nowrap" }, h("span", { class: "hidden min-[420px]:inline" }, linkText), icon("chevron-right", 16)));
+
+// Kategori bandı başlıkları
+const CAT_SHELF = {
+  yemek: ["Mutfaktan çıkanlar", "Ev yapımı lezzetler, anne eli değmiş"],
+  orgu: ["Her ilmekte emek", "Bebek örgüsünden hırkaya, el örgüsü parçalar"],
+  taki: ["Takı ve aksesuar", "Doğal taş, boncuk işi, el yapımı"],
+  "ev-susu": ["Eviniz için", "Dantel, seramik, mum ve el emeği süsler"],
+};
+
 export default async function render(root) {
   const stops = [];
-  const slots = Object.fromEntries(["circles", "near", "loved", "fresh", "personal", "recent", "followed", "style", "gallery", "extras"].map((k) => [k, h("div")]));
+  const KEYS = ["drop", "foryou", "near", "fresh", "best", "sellers", "budget", "followed", "recent"];
+  const slots = Object.fromEntries(["circles", "style", "gallery", "extras", "cats", "collections", ...KEYS].map((k) => [k, h("div")]));
+  const secs = Object.fromEntries(KEYS.map((k) => [k, h("section", { class: WRAP + " w-full" }, slots[k])]));
+  const shown = new Set(); // başka bantta gösterilen ürünler: tekrar çıkmasın
 
   slots.circles.replaceChildren(skelCircles());
-  slots.loved.replaceChildren(skelRow());
+  const skeletons = ["drop", "foryou", "near", "fresh", "best", "sellers", "budget"];
+  if (state.user) skeletons.push("followed");
+  if (recentIds().length) skeletons.push("recent");
+  for (const k of KEYS) { if (skeletons.includes(k)) slots[k].replaceChildren(skelRow()); else secs[k].hidden = true; }
   // Telefonda önce kategori daireleri (Trendyol gibi), sonra afiş
   const heroSec = h("section", { class: `${WRAP} -mt-2.5 sm:mt-0 pt-1 sm:pt-8 w-full` }, heroCarousel(stops));
   const circlesSec = h("section", { class: `${WRAP} pt-3 sm:pt-0 w-full`, "aria-label": "Ana kategoriler" }, slots.circles);
@@ -155,10 +229,15 @@ export default async function render(root) {
         trustChip("truck", "Mahalleden, elden"),
         trustChip("repeat", "Kolay iade"))),
 
-    // 3-4. Satırlar
-    h("section", { class: WRAP + " w-full" }, slots.near),
-    h("section", { class: WRAP + " w-full" }, slots.loved),
-    h("section", { class: WRAP + " w-full" }, slots.fresh),
+    // Raflar: fiyatı düşenler, size özel, yakınınızda, güven şeridi, koleksiyonlar, yeni, çok satan, üreticiler, kategoriler, bütçe, takip, son bakılanlar
+    secs.drop, secs.foryou, secs.near,
+    h("section", { class: WRAP + " w-full" }, strip("shield-check", "Teslim alana kadar paranız emanette.", "Nasıl çalışır?", "#/rehber", "bg-[#FDF5E8]")),
+    h("section", { class: WRAP + " w-full" }, slots.collections),
+    secs.fresh, secs.best,
+    h("section", { class: WRAP + " w-full" }, strip("sparkles", "Yeni üretici misiniz? İlan açmak ücretsiz, ilk ilanı Ayşe Abla’yla birlikte hazırlarsınız.", "Tezgâh aç", "#/sat", "bg-[#F9EEF2]")),
+    secs.sellers,
+    slots.cats,
+    secs.budget, secs.followed, secs.recent,
 
     // 5. İki afiş
     h("section", { class: WRAP + " w-full" },
@@ -172,10 +251,6 @@ export default async function render(root) {
             h("p", { class: "mt-1.5 text-sm sm:text-base text-[#4D363E] leading-relaxed" }, `İlan açmak ücretsiz. Sadece kartlı satışta %${PCT} güvenli ödeme payı kesilir; elden nakit satışta hiçbir şey kesilmez.`)),
           h("div", {}, h("a", { href: "#/sat", "data-highlight": "bir-sey-sat", class: "inline-flex items-center gap-2 px-6 min-h-[48px] rounded-full bg-wine text-white font-semibold text-base hover:bg-wine-hover transition-colors" }, h("span", {}, "İlk ilanımı açayım"), icon("arrow-right", 16)))))),
 
-    // 6. Sana özel / gezdiklerin / takip ettiklerin
-    h("section", { class: WRAP + " w-full" }, slots.personal),
-    h("section", { class: WRAP + " w-full" }, slots.recent),
-    h("section", { class: WRAP + " w-full" }, slots.followed),
     slots.extras,
 
     // 7. Güven şeridi
@@ -224,9 +299,9 @@ export default async function render(root) {
 
   // ---------- Kategoriler: yuvarlak şerit + "Tarzını bul" ----------
   let groups = [];
-  const photoOf = {};
   const paintCats = () => {
     if (!groups.length) return;
+    catShelves();
     const TILT = ["-rotate-3", "rotate-2", "-rotate-1", "rotate-3", "-rotate-2", "rotate-1"];
     const circle = (href, badge, name, i) => h("a", { href, class: "group flex flex-col items-center gap-1.5 w-[72px] sm:w-auto sm:min-w-[92px] py-1.5 sm:py-2 sm:px-1 rounded-xl shrink-0 active:opacity-70" },
       h("span", { class: `${TILT[i % TILT.length]} group-active:scale-95 sm:group-hover:-translate-y-0.5 transition-transform duration-200` }, badge),
@@ -261,50 +336,106 @@ export default async function render(root) {
         h("p", { class: "text-[13px] font-medium text-ink truncate py-2 px-0.5" }, x.title)))));
   };
 
-  const addRow = (slot, items, { title, sub, href }) => {
+  // ---------- Raf yardımcıları ----------
+  const hide = (key) => { slots[key].replaceChildren(); secs[key].hidden = true; };
+  // Aynı ürün üst üste çok bantta çıkmasın: yeterli yeni ürün varsa önceki bantlardakiler çıkarılır
+  const unseen = (rows, min = 6) => { const fresh = rows.filter((p) => !shown.has(p.id)); return fresh.length >= min ? fresh : rows; };
+  const shelf = (key, rows, { title, sub, href, dedupe = true, min = 2 }) => {
+    const items = (dedupe ? unseen(rows || []) : rows || []).slice(0, 16);
+    if (items.length < min) return hide(key);
+    items.forEach((p) => shown.add(p.id));
+    secs[key].hidden = false;
     const row = productRow(items, title);
+    tuneProductRail(row.rail);
     stops.push(row.stop);
-    slot.replaceChildren(head({ title, sub, href, extra: row.arrows }), row.rail);
+    slots[key].replaceChildren(head({ title, sub, href, extra: row.arrows }), row.rail);
   };
-  const addGrid = (slot, items, { title, sub, href }) => {
-    slot.replaceChildren(head({ title, sub, href }), h("div", { class: "grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6" }, items.slice(0, 4).map(productCard)));
+  const settled = (p, fn) => p.then((v) => fn(v), () => fn([]));
+
+  // ---------- Koleksiyon kutuları (ağ gerektirmez) ----------
+  slots.collections.replaceChildren(
+    h("div", { class: "mb-3 sm:mb-5" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Sizin için derledik"), squiggle(),
+      h("p", { class: "hidden sm:block mt-1.5 text-base text-muted" }, "Mevsime ve ihtiyaca göre bir araya getirdiğimiz tezgâhlar")),
+    h("div", { class: "grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4" }, COLLECTIONS.map(collectionBox)));
+
+  // ---------- Kategori bantları: ilk 4 ana kategori ----------
+  let catDone = false;
+  const catShelves = () => {
+    if (catDone) return; catDone = true;
+    const top = groups.filter((g) => g.slug !== "diger").slice(0, 4);
+    const wrap = [];
+    top.forEach((g) => {
+      const slot = h("div", { class: "min-h-[40px]" }, skelRow());
+      const sec = h("section", { class: WRAP + " w-full" }, slot);
+      wrap.push(sec);
+      const [title, sub] = CAT_SHELF[g.slug] || [g.name, ""];
+      categoryShelfProducts(g.slug, { limit: 24 }).then((rows) => {
+        const items = unseen(rows).slice(0, 14);
+        if (items.length < 3) return sec.remove();
+        items.forEach((p) => shown.add(p.id));
+        const row = productRow(items, title); tuneProductRail(row.rail); stops.push(row.stop);
+        slot.replaceChildren(head({ title, sub, href: `#/urunler?kategori=${g.slug}`, extra: row.arrows }), row.rail);
+      }, () => sec.remove());
+    });
+    slots.cats.replaceChildren(h("div", { class: "space-y-5 sm:space-y-16" }, wrap));
   };
 
-  // ---------- Yeni gelenler + en çok sevilenler ----------
+
+  // ---------- Veri: bantlar geldikçe dolar ----------
   const place = getBrowsePlace();
   const nearCity = place?.city || state.profile?.city || null;
   const nearDistrict = place?.city ? place.district || null : state.profile?.district || null;
-  const nearP = nearCity ? listProducts({ city: nearCity, district: nearDistrict, sort: "yeni", limit: 12 }).then((r) => r.rows).catch(() => []) : Promise.resolve([]);
-  const [latest, topRows] = await Promise.all([
-    latestProducts({ limit: 16 }).catch(() => []),
-    listProducts({ sort: "favori", limit: 12 }).then((r) => r.rows.filter((p) => Number(p.favorite_count) > 0 || Number(p.sold_count) > 0)).catch(() => []),
-  ]);
-  learn(latest);
-  nearP.then((rows) => {
-    if (rows.length < 2) return;
-    const qs = new URLSearchParams({ il: nearCity }); if (nearDistrict) qs.set("ilce", nearDistrict);
-    addRow(slots.near, rows, { title: "Yakınımdaki ürünler", sub: `${[nearDistrict, nearCity].filter(Boolean).join(", ")} çevresindeki el emekleri`, href: `#/urunler?${qs}` });
+  const recentP = recentProducts(recentIds()).catch(() => []);
+  const favP = state.user ? listFavoriteProducts().catch(() => []) : Promise.resolve([]);
+
+  // Sırayla: yeni ve çok satan raflarda öncelik eklenir; her biri hazır olunca çizilir
+  settled(priceDropProducts({ limit: 16 }), (rows) => shelf("drop", rows, { title: "Fiyatı düşenler", sub: "Son günlerde fiyatını indiren üreticilerden", href: "#/urunler?sirala=yeni", dedupe: false, min: 2 }));
+
+  // Size özel: gezilenler + favoriler → kategori puanı; veri azsa "Mahallede çok sevilenler"
+  Promise.all([recentP, favP]).then(async ([rec, favs]) => {
+    learn(rec);
+    const weights = {};
+    rec.forEach((p, i) => { weights[p.category] = (weights[p.category] || 0) + Math.max(0.3, 1 - i * 0.1); });
+    favs.forEach((p) => { weights[p.category] = (weights[p.category] || 0) + 1.5; });
+    const exclude = [...rec, ...favs].map((p) => p.id);
+    const picks = Object.keys(weights).length ? await forYouProducts({ weights, exclude, limit: 16 }) : [];
+    if (picks.length >= 4) return shelf("foryou", picks, { title: "Senin için seçtiklerimiz", sub: "Baktıklarınıza ve beğendiklerinize yakın el emekleri", href: "#/urunler?sirala=onerilen", dedupe: false });
+    shelf("foryou", await popularProducts({ limit: 16 }), { title: "Mahallede çok sevilenler", sub: "Komşuların en çok baktığı el emekleri", href: "#/urunler?sirala=onerilen", dedupe: false });
+  }).catch(() => hide("foryou"));
+
+  // Son baktıkların
+  recentP.then((rec) => {
+    if (rec.length < 1) return hide("recent");
+    shelf("recent", rec, { title: "Son baktıklarınız", sub: "Kaldığınız yerden devam edin", dedupe: false, min: 1 });
   });
-  if (!latest.length) {
-    slots.loved.replaceChildren(h("div", { class: "rounded-2xl border border-line bg-white p-6" }, emptyState("bag", "Tezgâh henüz boş", "İlk ürünü siz koyun, komşular görsün.", h("a", { class: "btn btn-primary", href: "#/sat" }, "İlk ürünümü koyayım"))));
-  } else if (topRows.length >= 3) {
-    addRow(slots.loved, topRows, { title: "Mahallenin gözdeleri", sub: "Komşuların tekrar tekrar sipariş verdiği el emekleri", href: "#/urunler?sirala=favori" });
-    addRow(slots.fresh, latest, { title: "Tezgâha yeni konanlar", sub: "Bu hafta mutfaktan, atölyeden yeni çıkanlar", href: "#/urunler?sirala=yeni" });
-  } else {
-    addRow(slots.loved, latest, { title: "Tezgâha yeni konanlar", sub: "Bu hafta mutfaktan, atölyeden yeni çıkanlar", href: "#/urunler?sirala=yeni" });
+
+  // Yakınında
+  if (nearCity) {
+    const qs = new URLSearchParams({ il: nearCity }); if (nearDistrict) qs.set("ilce", nearDistrict);
+    settled(listProducts({ city: nearCity, district: nearDistrict, sort: "yeni", limit: 12 }).then((r) => r.rows), (rows) =>
+      shelf("near", rows, { title: "Yakınınızdaki ürünler", sub: `${[nearDistrict, nearCity].filter(Boolean).join(", ")} çevresindeki el emekleri`, href: `#/urunler?${qs}`, dedupe: false }));
+  } else hide("near");
+
+  settled(newestProducts({ limit: 30 }), (rows) => {
+    learn(rows);
+    if (!rows.length) {
+      hide("fresh");
+      return;
+    }
+    shelf("fresh", rows, { title: "Yeni eklenenler", sub: "Bu hafta mutfaktan, atölyeden yeni çıkanlar", href: "#/urunler?sirala=yeni" });
+  });
+  settled(bestSellers({ limit: 30 }), (rows) => shelf("best", rows, { title: "En çok satanlar", sub: "Komşuların tekrar tekrar sipariş verdiği el emekleri", href: "#/urunler?sirala=satan" }));
+  settled(budgetProducts({ max: 150, limit: 30 }), (rows) => shelf("budget", rows, { title: "Bütçe dostu: 150 TL altı", sub: "Küçük harcamalara büyük emek", href: "#/urunler?max=150&sirala=onerilen" }));
+  settled(topSellers({ limit: 12 }), (rows) => {
+    if (rows.length < 3) return hide("sellers");
+    secs.sellers.hidden = false;
+    const { rail, arrows } = plainRail(rows.map(sellerCard), "Mahallemizin üreticileri", stops);
+    bleed(rail);
+    slots.sellers.replaceChildren(head({ title: "Mahallemizin üreticileri", sub: "Tezgâhına uğrayın, ürünlerinin hepsine bakın", href: "#/urunler?sirala=onerilen", extra: arrows }), rail);
+  });
+  if (state.user) {
+    settled(followedProducts(16), (rows) => shelf("followed", rows, { title: "Takip ettiklerinizden", sub: "Takip ettiğiniz tezgâhların yeni ürünleri", href: "#/favoriler", dedupe: false }));
   }
-
-  // ---------- Sana özel: gezdiklerin + beğendiklerine göre öneriler ----------
-  const recentList = await recentProducts(recentIds()).catch(() => []);
-  learn(recentList);
-  if (recentList.length) addGrid(slots.recent, recentList, { title: "Daha önce baktıklarınız" });
-  const favs = state.user ? await listFavoriteProducts().catch(() => []) : [];
-  const forYou = await recommendedProducts({ categories: [...recentList, ...favs].map((p) => p.category), exclude: recentList.map((p) => p.id), limit: 16 }).catch(() => []);
-  learn(forYou);
-  if (forYou.length) addGrid(slots.personal, forYou, { title: "Sizin için ayırdıklarımız", sub: "Beğendiklerinize ve baktıklarınıza yakın el emekleri", href: "#/urunler?sirala=onerilen" });
-
-  const followed = await followedProducts().catch(() => []);
-  if (followed.length) addGrid(slots.followed, followed, { title: "Takip ettiğiniz tezgâhlardan" });
 
   // Cinsiyet seçmemiş (eski) hesaplara bir kerelik hatırlatma
   if (state.user && state.profile && !state.profile.gender) {
