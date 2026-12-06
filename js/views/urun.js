@@ -4,7 +4,7 @@ import { categoryBadge } from "../category-art.js";
 import { state } from "../store.js";
 import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
 import { reportLink } from "../report.js";
-import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart, softImage, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
+import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart, softImage, emptyBlock, PILL_PRIMARY, PILL_SECONDARY, priceDrop } from "../components.js";
 import { inCart } from "../cart.js";
 import { rememberProduct } from "../recent.js";
 import { hasAiNote } from "../ai-images.js";
@@ -81,10 +81,16 @@ export default async function render(root, { params: [id] }) {
     thumbs.length ? h("div", { class: "hidden md:flex items-center gap-3 overflow-x-auto no-scrollbar pb-1" }, ...thumbs) : null);
 
   // ----- Fiyat, başlık, kısa bilgiler -----
+  const drop = sold ? null : priceDrop(p);
   const header = h("div", { class: "px-4 md:px-0 space-y-2.5" },
     h("div", { class: "flex items-end justify-between gap-3" },
       Number(p.price) > 0
-        ? h("span", { class: "text-[1.75rem] leading-none sm:text-4xl font-bold text-wine tabular-nums" }, formatPrice(p.price))
+        ? h("div", { class: "min-w-0 space-y-1" },
+            drop ? h("div", { class: "flex flex-wrap items-center gap-x-2 gap-y-1" },
+              h("span", { class: "inline-flex items-center gap-1 rounded-full bg-[#F8E4EA] px-2.5 py-0.5 text-xs font-semibold text-[#9A2E4F]" }, icon("tag", 13), "Fiyatı düştü"),
+              h("span", { class: "text-base tabular-nums text-[#6F6267] line-through", "aria-label": `Eski fiyat ${formatPrice(drop.old)}` }, formatPrice(drop.old))) : null,
+            h("span", { class: `block text-[1.75rem] leading-none sm:text-4xl font-bold tabular-nums ${drop ? "text-[#9A2E4F]" : "text-wine"}` }, formatPrice(p.price)),
+            drop ? h("div", { class: "text-sm font-semibold text-[#9A2E4F]" }, `${formatPrice(drop.diff)} daha ucuz · %${drop.pct} indirim`) : null)
         : h("span", { class: "text-lg font-semibold text-muted" }, "Fiyat için satıcıya yazın"),
       p.status === "satista" && p.stock != null ? h("span", { class: `text-sm font-semibold pb-0.5 ${p.stock <= 3 ? "text-[#9A5B00]" : "text-muted"}` },
         p.stock === 1 ? "Son 1 adet" : p.stock <= 3 ? `Son ${p.stock} adet` : `Stokta ${p.stock} adet`) : null,
