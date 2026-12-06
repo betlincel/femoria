@@ -9,7 +9,7 @@ import { myFollowedSellers } from "../api.js";
 function empty(...a) {
   const el = emptyState(...a);
   el.querySelector("h3")?.classList.add("font-display", "text-xl", "text-ink", "mb-1");
-  el.querySelector("p")?.classList.add("text-sm", "text-muted", "mb-4");
+  el.querySelector("p")?.classList.add("text-sm", "text-muted", "mb-4", "mx-auto", "max-w-[34ch]");
   return el;
 }
 
@@ -18,14 +18,14 @@ export default async function render(root, { query } = {}) {
   let tab = query?.sekme === "saticilar" ? "saticilar" : "urunler";
   let items = [];
   let sellers = null;
-  const tabsEl = h("div", { class: "grid grid-cols-2 p-1 rounded-xl bg-wine-soft", role: "tablist" });
+  const tabsEl = h("div", { class: "grid grid-cols-2 p-1 rounded-xl bg-wine-soft md:max-w-md", role: "tablist" });
   const list = h("div", {}, loading());
   const followsEl = h("div", { hidden: true });
   const shownCount = () => items.filter((p) => isFavorite(p.id)).length;
   const drawTabs = () => tabsEl.replaceChildren(...[["urunler", `Ürünler${items.length ? ` (${shownCount()})` : ""}`], ["saticilar", `Satıcılar${sellers?.length ? ` (${sellers.length})` : ""}`]].map(([k, l]) =>
     h("button", { type: "button", role: "tab", "aria-selected": String(tab === k), class: `min-h-11 rounded-lg text-sm font-semibold text-center transition-all ${tab === k ? "bg-white text-wine shadow-sm" : "text-muted"}`, onclick: () => { tab = k; show(); } }, l)));
   const show = () => { list.hidden = tab !== "urunler"; followsEl.hidden = tab !== "saticilar"; drawTabs(); };
-  root.append(h("div", { class: "tw-scope space-y-4" },
+  root.append(h("div", { class: "tw-scope space-y-4 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 md:pt-8 pb-[120px] md:pb-8" },
     h("div", { class: "hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Favorilerim"])),
     h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink pt-1" }, "Favorilerim"),
     tabsEl, list, followsEl));

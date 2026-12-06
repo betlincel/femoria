@@ -12,7 +12,7 @@ async function logout() {
   navigate("/");
 }
 
-const GROUP = "mb-2 mt-6 px-1 text-[13px] font-bold uppercase tracking-wide text-muted";
+const GROUP = "scroll-mt-36 mb-2 mt-6 px-1 text-[13px] font-bold uppercase tracking-wide text-muted";
 const CARD = "overflow-hidden rounded-2xl border border-line bg-white";
 const ROW = "flex min-h-[60px] w-full items-center gap-3.5 border-t border-line px-4 py-2.5 text-left first:border-t-0 active:bg-wine-soft";
 
@@ -62,10 +62,12 @@ export default async function render(root, { query }) {
     });
   }
 
-  const wrap = h("div", { class: "tw-scope pb-6" });
+  root.className = "app app-wide"; // masaüstünde sol menü + sağ içerik için geniş kap
+  const wrap = h("div", { class: "tw-scope pb-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12 lg:items-start" });
+  const content = h("div", { class: "min-w-0 md:mx-auto md:max-w-2xl lg:mx-0 lg:w-full" });
   root.append(pageTitle("Ayarlar", { back: true }), wrap);
-  wrap.append(
-    h("div", { class: GROUP }, "Genel"),
+  content.append(
+    h("div", { class: `${GROUP} lg:!mt-0`, id: "genel" }, "Genel"),
     h("div", { class: CARD },
       loggedIn ? hitapRow() : null,
       fontRow(),
@@ -90,7 +92,7 @@ export default async function render(root, { query }) {
         help: state.profile?.kvkk_accepted_at ? `${new Date(state.profile.kvkk_accepted_at).toLocaleDateString("tr-TR")} tarihinde onayladınız` : null }),
     ),
 
-    h("div", { class: GROUP }, "Yardım"),
+    h("div", { class: GROUP, id: "yardim" }, "Yardım"),
     h("div", { class: CARD },
       row({ ico: "book", title: "Kullanım rehberi", tag: "a", href: "#/rehber", trailing: chev() }),
       row({ ico: "message", title: "Destek ve iletişim", tag: "a", href: "#/destek", trailing: chev() }),
@@ -106,6 +108,14 @@ export default async function render(root, { query }) {
       } }),
     ) : null,
   );
+
+  const sideItems = [["genel", "settings", "Genel"], loggedIn ? ["magaza", "bag", "Mağazam"] : null, ["guvenlik", "shield-check", "Güvenlik ve gizlilik"], ["yardim", "message", "Yardım"], loggedIn ? ["hesap", "user", "Hesap"] : null].filter(Boolean);
+  wrap.append(
+    h("nav", { class: "sticky top-36 hidden lg:block", "aria-label": "Ayar bölümleri" },
+      h("ul", { class: "grid gap-1" }, sideItems.map(([id, ico, label]) => h("li", {},
+        h("button", { type: "button", class: "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold text-ink hover:bg-wine-soft hover:text-wine", onclick: () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }) },
+          h("span", { class: "text-wine" }, icon(ico, 20)), label))))),
+    content);
 
   if (query.guvenlik) document.getElementById("guvenlik")?.scrollIntoView({ behavior: "smooth" });
   if (query.hitap) document.getElementById("hitap")?.click();
