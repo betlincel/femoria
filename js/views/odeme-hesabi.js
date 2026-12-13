@@ -5,6 +5,19 @@ import { state } from "../store.js";
 import { myPayoutAccount, setupPayout } from "../api.js";
 import { breadcrumb } from "../components.js";
 import { requireAuth } from "../router.js";
+import { COMMISSION_RATE } from "../config.js";
+
+// Sunucudaki zamanlayıcıyla aynı süreler (siparislerim.js: SHIP_DAYS, CONFIRM_DAYS)
+const SHIP_DAYS = 5, CONFIRM_DAYS = 7;
+const pct = Math.round(COMMISSION_RATE * 100);
+
+// Sunucudan Türkçe bir açıklama geldiyse onu, teknik / yabancı bir hata geldiyse sade bir cümle göster
+function friendly(e) {
+  const m = String(e?.message || "").trim();
+  if (!m || /non-2xx|edge function|failed to fetch|network|load failed|iyzico|jwt|undefined|\[object|status code|timeout/i.test(m) || !/[a-zçğıöşü]/i.test(m))
+    return "Ödeme hesabınız şu an kaydedilemedi. Bilgilerinizi kontrol edip biraz sonra tekrar deneyin.";
+  return m;
+}
 
 export default async function render(root) {
   if (!requireAuth("/odeme-hesabi")) return;
@@ -29,6 +42,8 @@ export default async function render(root) {
   const form = h("form", { class: "rounded-2xl border border-line bg-white p-4 sm:p-6 flex flex-col gap-4", novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     err.hidden = true;
+    const missing = [[f.name.trim() && f.surname.trim(), "Adınızı ve soyadınızı yazın."], [f.gsm.trim(), "Cep telefonu numaranızı yazın."], [f.address.trim(), "Adresinizi yazın."], [f.iban.trim(), "IBAN'ınızı yazın."], [f.identityNumber.trim(), "T.C. kimlik numaranızı yazın."]].find(([ok]) => !ok);
+    if (missing) { err.textContent = missing[1]; err.hidden = false; return; }
     btn.disabled = true;
     btn.replaceChildren("iyzico'ya kaydediliyor…");
     try {
@@ -37,7 +52,7 @@ export default async function render(root) {
       toast(`Ödeme hesabınız hazır. IBAN ••••${r.iban_last4}`);
       draw({ contact_name: `${f.name} ${f.surname}`, iban_last4: r.iban_last4 });
     } catch (e2) {
-      err.textContent = e2.message || "Kaydedilemedi.";
+      err.textContent = friendly(e2);
       err.hidden = false;
       btn.disabled = false;
       btn.replaceChildren(...withIcon("lock", account ? "Bilgilerimi güncelle" : "Ödeme hesabımı bağla"));
@@ -54,14 +69,28 @@ export default async function render(root) {
       h("p", { class: "flex items-start gap-2 m-0" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("lock", 16)), "Satış ödemesi, alıcı ürünü teslim aldığını onaylayınca iyzico tarafından IBAN'ınıza gönderilir.")),
   );
 
+  const li = (ic, t) => h("li", { class: "flex items-start gap-2.5" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon(ic, 18)), h("span", {}, t));
+  const summary = () => h("div", { class: "rounded-2xl bg-wine-soft border border-line p-4 sm:p-6 flex flex-col gap-4" },
+    h("h2", { class: "font-display text-xl font-semibold text-ink m-0 flex items-center gap-2" }, h("span", { class: "text-wine" }, icon("wallet", 22)), "Kartla satış için kısa özet"),
+    h("p", { class: "text-sm text-ink/80 leading-relaxed m-0" }, "Hesabınızı bir kez açarsınız; alıcılar ürünlerinizi doğrudan kartla satın alır, ödeme siparişle birlikte güvenceye alınır."),
+    h("div", {}, h("h3", { class: "text-sm font-semibold text-ink m-0 mb-2" }, "Ne gerekir?"),
+      h("ul", { class: "list-none p-0 m-0 flex flex-col gap-2 text-sm text-ink/90 leading-snug" },
+        li("user", "Ad, soyad, cep telefonu ve adres"),
+        li("wallet", "Kendi adınıza kayıtlı bir IBAN"),
+        li("shield-check", "T.C. kimlik numarası (iyzico yasal olarak kimliği doğrular)"),
+        li("message", "Onaylanmış e-posta adresi"))),
+    h("div", {}, h("h3", { class: "text-sm font-semibold text-ink m-0 mb-2" }, "Para ne zaman geçer?"),
+      h("ul", { class: "list-none p-0 m-0 flex flex-col gap-2 text-sm text-ink/90 leading-snug" },
+        li("package", `Sipariş ödenince ürünü ${SHIP_DAYS} gün içinde göndermeniz gerekir.`),
+        li("check", `Alıcı teslim aldığını onaylayınca para iyzico tarafından IBAN'ınıza aktarılır; onaylamazsa kargoya verdikten ${CONFIRM_DAYS} gün sonra kendiliğinden onaylanır.`),
+        li("receipt", `Her online satıştan %${pct} hizmet bedeli düşülür; elden satışlarda kesinti yoktur.`))));
+
   function draw(acc) {
     body.replaceChildren(h("div", { class: "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,680px)_minmax(0,380px)] lg:items-start lg:gap-10" },
       h("div", { class: "lg:order-2 lg:sticky lg:top-36" }, acc ? h("div", { class: "notice ok m-0" }, icon("check", 20), h("span", {}, h("strong", {}, "Online ödeme alabiliyorsunuz. "),
         `${acc.contact_name || ""} · IBAN ••••${acc.iban_last4 || ""}. Bilgileriniz değiştiyse aşağıdan güncelleyin.`))
-        : h("div", { class: "rounded-2xl bg-wine-soft border border-line p-4 sm:p-6 flex flex-col gap-2" },
-          h("h2", { class: "font-display text-xl font-semibold text-ink m-0 flex items-center gap-2" }, h("span", { class: "text-wine" }, icon("wallet", 22)), "Online ödeme almak için hesabını bağla"),
-          h("p", { class: "text-sm text-ink/80 leading-relaxed m-0" },
-            "Alıcılar ürününüzü kartla öder. Para iyzico güvencesinde bekler; alıcı ürünü teslim aldığını onaylayınca hizmet bedeli düşülerek IBAN'ınıza geçer."))),
+        : summary(),
+      acc ? h("p", { class: "mt-3 text-sm leading-relaxed text-muted m-0" }, `Para, alıcı teslimi onaylayınca iyzico tarafından IBAN'ınıza aktarılır; onaylamazsa kargoya verdikten ${CONFIRM_DAYS} gün sonra kendiliğinden onaylanır.`) : null),
       h("div", { class: "lg:order-1 min-w-0" }, form)));
   }
   draw(account);

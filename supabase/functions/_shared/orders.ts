@@ -22,8 +22,16 @@ export async function releaseCheckoutStock(db: Db, checkoutId: string, onlyOrder
     // Bütün ödeme için: yalnız bir kez (yarış durumunda ikinci çağrı bir şey yapmaz)
     const { data: claimed } = await db.from("checkouts").update({ stock_released: true })
       .eq("id", checkoutId).eq("stock_reserved", true).eq("stock_released", false).select("id");
-    if (!claimed?.length) return;
+    if (claimed?.length) await releaseOrderStock(db, checkoutId);
+    // Sohbet siparişi kartla ödenmek istendi ve ödeme olmadı: sipariş ödemeden ayrılır (iptal EDİLMEZ), yeniden ödenebilir.
+    // Stok yukarıda checkout_id üzerinden geri eklendiği için bağ en sonda kaldırılır.
+    await db.rpc("release_order_pay_by_checkout", { p_checkout_id: checkoutId }).then(() => {}, () => {});
+    return;
   }
+  await releaseOrderStock(db, checkoutId, onlyOrderIds);
+}
+
+async function releaseOrderStock(db: Db, checkoutId: string, onlyOrderIds?: string[]) {
   let q = db.from("orders").select("id,product_id,quantity").eq("checkout_id", checkoutId).is("custom_offer_id", null);
   if (onlyOrderIds) q = q.in("id", onlyOrderIds);
   const { data: rows } = await q;
@@ -37,7 +45,7 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
   if (co.status === "odendi") {
     // Ödeme kaydı "ödendi" ama bir çökme / zaman aşımı siparişleri işlemeden bıraktıysa kaldığı yerden tamamlanır
     const { count } = await db.from("orders").select("id", { count: "exact", head: true })
-      .eq("checkout_id", co.id).eq("payment_status", "bekliyor");
+      .eq("checkout_id", co.id).in("payment_status", ["bekliyor", "yok"]); // "yok": sohbet siparişi kartla ödeniyor
     if (!count) return { ok: true };
   }
 
@@ -79,11 +87,13 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
 
   for (const tx of r.itemTransactions ?? []) {
     const { data: o } = await db.from("orders").update({
-      payment_status: "odendi", payout_status: "bekliyor", status: "anlasildi", seller_agreed: true, agreed_at: now,
+      payment_status: "odendi", payout_status: "bekliyor", status: "anlasildi", buyer_agreed: true, seller_agreed: true, agreed_at: now,
       paid_at: now, shipping_status: "hazirlaniyor", iyzico_tx_id: String(tx.paymentTransactionId),
-    }).eq("id", tx.itemId).eq("checkout_id", co.id).eq("payment_status", "bekliyor").select("*").maybeSingle();
+    }).eq("id", tx.itemId).eq("checkout_id", co.id).in("payment_status", ["bekliyor", "yok"]).select("*").maybeSingle();
     if (!o) continue;
-    await db.from("messages").insert({ conversation_id: o.conversation_id, sender_id: o.buyer_id, kind: "siparis", body: "Sipariş kartı", order_id: o.id });
+    // Sohbet siparişi kartla ödendiyse kartı zaten sohbette var; ikinci kart eklenmez
+    const { count: hasCard } = await db.from("messages").select("id", { count: "exact", head: true }).eq("order_id", o.id).eq("kind", "siparis");
+    if (!hasCard) await db.from("messages").insert({ conversation_id: o.conversation_id, sender_id: o.buyer_id, kind: "siparis", body: "Sipariş kartı", order_id: o.id });
     await note(db, o.conversation_id, o.delivery === "kargo"
       ? "Ödeme alındı. Satıcı ürünü kargoya verip takip numarasını girecek."
       : "Ödeme alındı. Teslimi buradan konuşabilirsiniz; ürünü aldığınızda \"Teslim aldım\" deyin.");

@@ -5,6 +5,7 @@ import { state, saveSettings, updateProfile, signOut } from "../store.js";
 import { pageTitle } from "../components.js";
 import { deleteMyAccount, askAssistant, updateBio } from "../api.js";
 import { navigate } from "../router.js";
+import { payoutBadge } from "../payout-nudge.js";
 
 async function logout() {
   await signOut();
@@ -153,7 +154,7 @@ function storeBlock() {
   });
   return h("div", { class: CARD },
     row({ ico: "bag", title: "Mağaza tanıtımı", help: p.bio ? "Mağaza sayfanızda görünür." : "Kendinizi birkaç kelimeyle anlatın.", tag: "button", type: "button", id: "bio-row", trailing: chev(), onclick: openEditor }),
-    row({ ico: "wallet", title: "Ödeme hesabım", help: p.payout_ready ? "Online ödeme alabiliyorsunuz." : "Online ödeme almak için iyzico'ya bağlanın.", tag: "a", href: "#/odeme-hesabi", trailing: chev() }),
+    row({ ico: "wallet", title: "Ödeme hesabım", help: p.payout_ready ? "Online ödeme alabiliyorsunuz." : h("span", { class: "flex flex-wrap items-center gap-x-2 gap-y-1" }, payoutBadge("Kartla ödeme kapalı"), "Hesabınızı açın"), tag: "a", href: "#/odeme-hesabi", trailing: chev() }),
   );
 }
 

@@ -105,7 +105,7 @@ export default async function render(root, { params: [id] }) {
 
   const online = !!seller.payout_ready;
   const trust = h("section", { class: "mx-4 md:mx-0 rounded-2xl bg-wine-soft border border-[#EBD3DB] p-4 space-y-3", "aria-label": "Güvenli alışveriş" },
-    trustRow("lock", online ? "Kartla güvenli ödeme" : "Ödemeyi teslimde yapın", online ? "Paranız, ürünü teslim aldığınızı onaylayana kadar bekletilir." : "Bu satıcı kartla ödeme almıyor; sepetten sipariş isteği gönderir, ödemeyi teslimde yaparsınız."),
+    trustRow("lock", online ? "Kartla güvenli ödeme" : "Bu satıcı henüz kartla ödeme almıyor", online ? "Paranız, ürünü teslim aldığınızı onaylayana kadar bekletilir." : "Siparişi gönderince satıcıyla sohbet açılır, ödemeyi teslimde yaparsınız."),
     trustRow("shield-check", "Sorun olursa yanınızdayız", "Ürün anlatıldığı gibi çıkmazsa Femoria ekibine yazabilirsiniz."),
     trustRow("user", "Bilgileriniz güvende", "Ev adresinizi ve banka bilgilerinizi sohbette paylaşmayın."));
 

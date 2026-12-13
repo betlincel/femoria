@@ -786,3 +786,17 @@ export function subscribeOffers(conversationId, onChange) {
     .subscribe();
   return () => supabase.removeChannel(ch);
 }
+
+// ---------- Sohbet sipariş kartını kartla öde ----------
+/** Kartla ödeme: istemci yalnız sipariş kimliği ve teslimat adresini gönderir; tutar sunucuda siparişten hesaplanır. */
+export const startOrderCheckout = (orderId, address) =>
+  payFn({ mode: "order_checkout", order_id: orderId, address, return_url: location.origin + location.pathname });
+
+/** Ödeme sayfası için sipariş özeti (yalnız sohbetin tarafı okuyabilir: RLS). Ödeme uygunluğunu sunucu yine kendi denetler. */
+export async function getPayableOrder(orderId) {
+  need();
+  const o = await supabase.from("orders").select("*, products(id,title,photos,category,status,stock)").eq("id", orderId).maybeSingle().then(ok);
+  if (!o) return null;
+  const seller = await supabase.from("public_profiles").select("id,full_name,payout_ready").eq("id", o.seller_id).maybeSingle().then(ok).catch(() => null);
+  return { ...o, seller_name: seller?.full_name || "Satıcı", seller_payout_ready: !!seller?.payout_ready };
+}

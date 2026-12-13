@@ -13,6 +13,7 @@ import { navigate, requireAuth } from "../router.js";
 import { assistantEvent } from "../assistant.js";
 import { pageTitle } from "../components.js";
 import { categoryIconName } from "../icons.js";
+import { payoutHint } from "../payout-nudge.js";
 
 const QUICK = {
   buyer: ["Hâlâ var mı?", "Elden teslim olur mu?", "Fiyatta pazarlık var mı?", "Kargo ücreti ne kadar?"],
@@ -181,6 +182,13 @@ export default async function render(root, { params: [id] }) {
     const statusText = { teklif: "Onay bekliyor", anlasildi: "Anlaşıldı", teslim_edildi: "Teslim edildi", iptal: "İptal edildi" }[o.status];
     const tone = { teklif: "bg-amber-100 text-amber-900", anlasildi: "bg-emerald-100 text-emerald-900", teslim_edildi: "bg-emerald-100 text-emerald-900", iptal: "bg-line text-muted" }[o.status] || "bg-line text-muted";
     const actions = h("div", { class: "mt-3 grid gap-2" });
+    // Kartla ödeme: satıcı ödeme alabiliyorsa, ödenmemiş ve açık (satıcının onayladığı) sipariş kartında
+    const payable = !product.deleted && o.payment_status === "yok" && ["teklif", "anlasildi"].includes(o.status) && o.seller_agreed
+      && ["elden", "kargo"].includes(o.delivery) && Number(o.unit_price) * o.quantity >= 1;
+    const cardPay = role === "buyer"
+      ? (payable && other.payout_ready ? h("a", { class: btnMain, href: `#/odeme?siparis=${o.id}` }, icon("wallet", 20), "Kartla öde") : null)
+      : (o.payment_status === "yok" && ["teklif", "anlasildi"].includes(o.status) && state.profile?.payout_ready
+        ? h("p", { class: "flex gap-2 rounded-xl bg-wine-soft p-3 text-[13px] leading-snug text-ink" }, h("span", { class: "shrink-0 text-wine" }, icon("wallet", 18)), "Alıcı kartla ödeyebilir. Para, teslim onayına kadar güvende bekler.") : null);
     if (o.payment_status === "odendi" || o.payment_status === "iade") {
       // Online ödenmiş sipariş: kargo, teslim onayı ve iade "Siparişlerim"den yönetilir
       actions.append(
@@ -189,12 +197,15 @@ export default async function render(root, { params: [id] }) {
     } else if (o.status === "teklif") {
       if (!iAgreed) actions.append(h("button", { type: "button", class: btnMain, onclick: () => act(agreeOrder, o.id, "order_agreed") }, icon("check", 20), "Anlaştık"));
       else actions.append(h("p", { class: "text-center text-sm text-muted" }, "Karşı tarafın “Anlaştık” demesi bekleniyor."));
+      if (cardPay) actions.prepend(cardPay);
       actions.append(h("button", { type: "button", class: btnGhost, onclick: async () => (await ask("Siparişi iptal edelim mi?", null, "Evet, iptal")) && act(cancelOrder, o.id) }, "İptal et"));
     } else if (o.status === "anlasildi") {
+      if (cardPay) actions.append(cardPay);
       if (o.delivery !== "kargo") actions.append(h("p", { class: "flex gap-2 rounded-xl bg-wine-soft p-3 text-[13px] leading-snug text-ink" }, h("span", { class: "shrink-0 text-wine" }, icon("shield-check", 18)), SAFE_SPOTS));
       actions.append(h("button", { type: "button", class: btnMain, onclick: () => act(markDelivered, o.id, "order_delivered") }, icon("package", 20), role === "buyer" ? "Teslim aldım" : "Teslim ettim"));
     }
     const row = (a, b) => h("div", { class: "flex justify-between gap-4 py-1.5 text-sm" }, h("span", { class: "text-muted" }, a), h("span", { class: "text-right font-semibold text-ink" }, b));
+    if (role === "seller" && o.status === "teklif" && o.payment_status !== "odendi") actions.prepend(...[payoutHint()].filter(Boolean));
     return h("div", { class: "my-1.5 w-full rounded-2xl border border-line bg-white p-4 shadow-sm" },
       h("div", { class: "mb-1 flex items-center justify-between gap-3" },
         h("span", { class: "flex items-center gap-2 font-display text-lg text-wine" }, icon("receipt", 20), "Sipariş kartı"),

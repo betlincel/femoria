@@ -101,7 +101,7 @@ export default async function render(root, { query }) {
     if (!orders.length) {
       list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" },
         asSeller
-          ? emptyBlock("package", "Henüz online satışınız yok", "Kartla ödeme almak için ödeme hesabınızı bağlayın; siparişler burada görünür.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla"))
+          ? emptyBlock("package", "Henüz online satışınız yok", "Kartla ödeme almak için ödeme hesabınızı açın; kartla ödenen siparişler burada görünür. Elden anlaşılan siparişler sohbetinizde durur.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla"))
           : emptyBlock("bag", "Henüz online siparişiniz yok", "Beğendiğiniz ürünleri sepete ekleyip güvenle ödeyebilirsiniz.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere göz atın"))));
       return;
     }
