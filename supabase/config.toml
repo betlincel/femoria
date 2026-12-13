@@ -75,3 +75,7 @@ verify_jwt = false
 
 [functions.bildirim-tercih]
 verify_jwt = false
+
+# Web push gönderici: pg_cron / veritabanı tetikleyicisi çağırır, x-cron-secret başlığıyla korunur (JWT yok)
+[functions.push-gonder]
+verify_jwt = false

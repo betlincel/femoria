@@ -68,3 +68,35 @@ Tercih hem kuyruğa girerken (`notifications_gate` tetikleyicisi) hem gönderim 
 
 - `bildirim-tercih` Supabase'in varsayılan `*.supabase.co` alanında HTML'i metin olarak sunar; bu alanda işlev kapatma sonrası `SITE_URL#/bildirimler?tercih=kapandi` adresine yönlendirir (özel alan adında kendi sade onay sayfasını gösterir).
 - Hız sınırı: IP başına 20/dk-120/sa, kullanıcı başına 5/dk-30/sa; geçersiz/süresi dolmuş jeton ve silinmiş kullanıcı aynı yanıtı verir. Jeton 120 gün geçerlidir.
+
+## 6) Canlı bildirim (uygulama açıkken)
+
+`notifications` tablosu Supabase Realtime yayınına eklenir (`20261206000030_push.sql`; RLS "sahibi görür" sayesinde herkes yalnız kendi satırını alır, istemci ayrıca `user_id` süzgeci kullanır). Yeni bildirimde rozet anında artar, kısa bir toast çıkar (tıklayınca ilgili sayfa; kapatma düğmesi ve Esc), `#/bildirimler` açıksa liste güncellenir. Sohbet o kişiyle açıksa o sohbetin mesaj bildirimi gösterilmez; kısa sürede çok bildirim gelirse tek toast'ta birleşir. Bağlantı kopunca sessizce yeniden bağlanır. Ek kurulum gerekmez (`supabase db push` yeter).
+
+## 7) Web push kurulumu (uygulama kapalıyken telefon/masaüstü bildirimi)
+
+1. **VAPID anahtarı üretin** (bir kez): `npx web-push generate-vapid-keys`. Çıktıdaki *Public Key* herkese açıktır, *Private Key* gizlidir.
+2. **Secret'ları tanımlayın** (değerleri depoya/sohbete yazmayın):
+   ```
+   supabase secrets set VAPID_PUBLIC_KEY=<public-key> VAPID_PRIVATE_KEY=<private-key> VAPID_SUBJECT=mailto:<iletisim-adresi>
+   ```
+   `VAPID_SUBJECT`: `mailto:` adresi ya da `https://` site adresi. Anahtarı sonradan değiştirirseniz mevcut abonelikler çalışmaz (5 hatada kendiliğinden silinir, kullanıcılar yeniden açar).
+3. **Genel anahtarı siteye yazın**: `js/config.js` içinde `PUSH = { vapidPublicKey: "<public-key>" }`. Boş bırakılırsa tüm push arayüzü gizli kalır.
+4. **Yayınlayın**:
+   ```
+   supabase db push                                       # 20261206000030_push.sql
+   supabase functions deploy push-gonder --no-verify-jwt
+   supabase functions deploy zamanlayici --no-verify-jwt  # push adımı eklendi
+   ```
+5. **Anlık gönderim (isteğe bağlı)**: `supabase/cron/push-anlik.sql` dosyasını SQL Editor'de bir kez çalıştırın (gizli değer içermez; Vault'taki `femoria_project_url` ve `femoria_zamanlayici_secret` kayıtlarını çalışma anında okur). Çalıştırmazsanız `zamanlayici` kuyruğu 5 dakikada bir gönderir (en geç 5 dk gecikme).
+
+**Nasıl çalışır:** bildirim eklenince `push_sent_at` boştur; `push-gonder` / `zamanlayici` satırı sahiplenir, tercihi (`notification_push_allowed`: e-postadaki kategori tercihleri; iptal/sorun/ödeme hesabı/ilan her zaman; `hos_geldin` push olmaz; `oneri` yalnız rızayla) denetler ve kullanıcının her cihazına gönderir. E-posta ana anahtarı push'u etkilemez; push'un ana anahtarı cihazın abone olmasıdır. Mesaj bildiriminde metin yoktur ("X size yeni bir mesaj gönderdi"); aynı sohbet için 2 dakikada en çok 1 push. 404/410 dönen abonelik silinir; geçici hatada `fail_count` artar, 5 ardışık hatada silinir. 1 saatten eski bildirim için push gönderilmez. Sonuç `notifications.push_note` sütunundadır (`gonderildi`, `abonelik yok`, `kullanıcı kapattı`, `sınır`, `eskidi`).
+
+**Kullanıcı tarafı:** izin sayfa açılır açılmaz istenmez; yalnız Ayarlar > "Telefona bildirim" anahtarı ya da ilk sohbet/ödemeden sonra bir kez çıkan kart ("Şimdi değil" bir daha sorulmaz). Çıkışta bu cihazın aboneliği bırakılır; aynı cihaza başka hesapla girilirse abonelik o hesaba geçer.
+
+**iPhone/iPad:** web push yalnız **ana ekrana eklenmiş** uygulamada çalışır (Safari > Paylaş > Ana Ekrana Ekle, iOS 16.4+). Tarayıcıda Ayarlar bu açıklamayı gösterir, anahtar kapalı kalır.
+
+**Test:** iki tarayıcı/cihazla giriş yapın, birinde Ayarlar'dan anahtarı açın, diğerinden mesaj yazın; ya da SQL Editor'de `select public.notify('<kullanici-uuid>', 'teklif', 'Deneme', 'Test iletisi', '/urunler');` ve ardından
+`curl -X POST https://<proje>.supabase.co/functions/v1/push-gonder -H "x-cron-secret: <ZAMANLAYICI_SECRET>"` (yanıtta `log`). Olmazsa: `select kind, push_note from notifications order by created_at desc limit 10;` ve `select count(*) from push_subscriptions;`.
+
+**Mobil uygulama (Capacitor):** bu aşama yalnız web. Yerel push için Android'de FCM, iOS'ta APNs gerekir (`@capacitor/push-notifications`, cihaz belirteçlerini ayrı bir tabloda saklayıp aynı kuyruktan FCM/APNs'e göndermek); Web Push abonelikleri Capacitor WebView'inde çalışmaz.

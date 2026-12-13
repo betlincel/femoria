@@ -5,10 +5,13 @@
 //   3) Otomatik onay: kargoya verildikten CONFIRM_DAYS gün sonra, alıcı sorun bildirmediyse ödeme
 //      satıcıya aktarılır (iki gün önce alıcıya hatırlatma).
 //   4) Ödeme hesabı hatırlatması: ürünü yayında, ödeme hesabı kapalı satıcıya bir kez (SQL: remind_payout_setup).
-//   5) E-posta: bildirim kuyruğundaki iletileri gönderir (Resend); kullanıcının kategori tercihine uyar,
+//   5) Web push: kuyruktaki bildirimleri abone cihazlara gönderir (VAPID_* yoksa atlanır; ortak kod _shared/push.ts;
+//      anlık gönderim için ayrıca push-gonder işlevi vardır, bu adım 5 dakikalık güvence).
+//   6) E-posta: bildirim kuyruğundaki iletileri gönderir (Resend); kullanıcının kategori tercihine uyar,
 //      zorunlu (işlemsel) iletiler hariç; tek tıkla kapatma bağlantısı ve List-Unsubscribe başlığı ekler.
 // Gizli değerler: ZAMANLAYICI_SECRET (zorunlu), SITE_URL, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM,
-//                 SHIP_DAYS (varsayılan 5), CONFIRM_DAYS (varsayılan 7) + iyzico anahtarları.
+//                 SHIP_DAYS (varsayılan 5), CONFIRM_DAYS (varsayılan 7) + iyzico anahtarları,
+//                 VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (web push; yoksa push adımı atlanır).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json } from "../_shared/cors.ts";
@@ -16,6 +19,8 @@ import { secretEquals } from "../_shared/secure.ts";
 import { iyzicoConfigured } from "../_shared/iyzico.ts";
 import { approveOrder, finalizeCheckout, refundOrder, releaseCheckoutStock } from "../_shared/orders.ts";
 import { mailConfigured, sendMail, type MailOpts } from "../_shared/mail.ts";
+import { sendPendingPush } from "../_shared/push.ts";
+import { vapidFromEnv } from "../_shared/webpush.ts";
 import { makeUnsubToken, PREF_CATEGORIES, type PrefCategory } from "../_shared/unsub.ts";
 
 const SECRET = Deno.env.get("ZAMANLAYICI_SECRET") ?? "";
@@ -113,7 +118,14 @@ async function payoutNudge(log: string[]) {
   if (Number(data) > 0) log.push(`ödeme hesabı hatırlatması: ${data}`);
 }
 
-// 5) E-postalar
+// 5) Web push (en geç 5 dakikada; anlık gönderimi push-gonder yapar). VAPID yoksa sessizce atlanır.
+async function sendPushes(log: string[]) {
+  const vapid = vapidFromEnv((k) => Deno.env.get(k));
+  if (!vapid) return;
+  log.push(...(await sendPendingPush(db, vapid)));
+}
+
+// 6) E-postalar
 // Tür → kategori: SQL'deki notification_category() ile aynı olmalı
 const categoryOf = (kind: string) =>
   ({ mesaj: "mesaj", teklif: "teklif", ozel_teklif: "teklif", fiyat_dustu: "fiyat", oneri: "oneri", hos_geldin: "hesap", yonetici_sorun: "yonetim" } as Record<string, string>)[kind] ?? "siparis";
@@ -209,6 +221,7 @@ Deno.serve(async (req) => {
     await step("ödemeler", staleCheckouts); // iyzico yoksa yalnız başlatılamamış ödemelerin stoğunu bırakır
   }
   await step("ödeme hesabı hatırlatma", payoutNudge);
+  await step("push", sendPushes);
   await step("e-posta", sendEmails);
   return json({ ok: true, log });
 });

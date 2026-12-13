@@ -6,6 +6,7 @@ import { pageTitle } from "../components.js";
 import { deleteMyAccount, askAssistant, updateBio } from "../api.js";
 import { navigate } from "../router.js";
 import { payoutBadge } from "../payout-nudge.js";
+import { pushEnv, pushVisible, pushIsOn, enablePush, disablePush } from "../push.js";
 
 async function logout() {
   await signOut();
@@ -91,6 +92,31 @@ export default async function render(root, { query }) {
   }
   drawNotif();
 
+  // Telefona bildirim (web push): anahtar boş (PUSH.vapidPublicKey yok) ya da tarayıcı yoksa bu bölüm hiç görünmez
+  const showPush = loggedIn && pushVisible();
+  const pushCard = h("div", { class: CARD, id: "telefon-bildirim" });
+  async function drawPush() {
+    const e = pushEnv();
+    const on = await pushIsOn(state.user?.id);
+    let help = "Uygulama kapalıyken de yeni mesaj ve sipariş haberi telefonunuza düşer. Mesajın içeriği bildirimde görünmez.";
+    let disabled = false;
+    if (e.needsInstall) { help = "Ana ekrana ekleyince çalışır: Safari'de Paylaş düğmesine, sonra \"Ana Ekrana Ekle\"ye dokunun; uygulamayı oradan açıp bu anahtarı açın."; disabled = true; }
+    else if (!e.supported || !e.secure) { help = "Bu tarayıcı telefona bildirim göndermeyi desteklemiyor."; disabled = true; }
+    else if (e.permission === "denied" && !on) { help = "Bildirim izni kapalı. Tarayıcı ayarlarından Femoria için bildirime izin verin, sonra bu anahtarı açın."; disabled = true; }
+    pushCard.replaceChildren(switchRow("bell", "Telefona bildirim gönder", help, "Telefona bildirim gönder", on, async (v) => {
+      if (v) {
+        const r = await enablePush(state.user.id);
+        toast(r.ok ? "Açtım. Yeni mesaj ve siparişlerde haber vereceğim."
+          : r.reason === "reddedildi" ? "Bildirim izni verilmedi. Tarayıcı ayarlarından açabilirsiniz."
+          : r.reason === "kapatildi" ? "İzin penceresi kapandı; tekrar deneyebilirsiniz."
+          : r.reason === "ana-ekran" ? "Önce Femoria'yı ana ekrana ekleyin."
+          : "Bildirim açılamadı, biraz sonra tekrar deneyin.");
+      } else { await disablePush(state.user.id); toast("Kapattım."); }
+      drawPush();
+    }, disabled));
+  }
+  if (showPush) drawPush().catch(() => {});
+
   root.className = "app app-wide"; // masaüstünde sol menü + sağ içerik için geniş kap
   const wrap = h("div", { class: "tw-scope pb-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12 lg:items-start" });
   const content = h("div", { class: "min-w-0 md:mx-auto md:max-w-2xl lg:mx-0 lg:w-full" });
@@ -110,6 +136,9 @@ export default async function render(root, { query }) {
 
     loggedIn ? h("div", { class: GROUP, id: "magaza" }, "Mağazam") : null,
     loggedIn ? storeBlock() : null,
+
+    showPush ? h("div", { class: GROUP, id: "telefon" }, "Telefona bildirim") : null,
+    showPush ? pushCard : null,
 
     loggedIn ? h("div", { class: GROUP, id: "bildirim" }, "E-posta bildirimleri") : null,
     loggedIn ? notifCard : null,

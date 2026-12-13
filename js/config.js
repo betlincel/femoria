@@ -18,3 +18,8 @@ export const LEGAL = { company: "", address: "", email: "", taxNo: "" };
 // Femoria'nın her online satıştan aldığı pay. Edge Function'daki PLATFORM_COMMISSION gizli değeriyle AYNI olmalı;
 // yalnız kazanç ekranında "kesinti" tahmini göstermek için kullanılır (ödeme tutarını etkilemez).
 export const COMMISSION_RATE = 0.10;
+
+// Web push (uygulama kapalıyken telefon/masaüstü bildirimi). VAPID GENEL anahtarı (gizli anahtar DEĞİL) buraya yazılır:
+//   npx web-push generate-vapid-keys  → "Public Key" değeri; "Private Key" yalnız Supabase secret'ı olur (docs/bildirimler.md).
+// Boşsa tüm push arayüzü gizli kalır; canlı (uygulama açıkken) bildirimler yine çalışır.
+export const PUSH = { vapidPublicKey: "" };
