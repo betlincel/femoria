@@ -800,3 +800,24 @@ export async function getPayableOrder(orderId) {
   const seller = await supabase.from("public_profiles").select("id,full_name,payout_ready").eq("id", o.seller_id).maybeSingle().then(ok).catch(() => null);
   return { ...o, seller_name: seller?.full_name || "Satıcı", seller_payout_ready: !!seller?.payout_ready };
 }
+
+// ---------- Bildirim merkezi ----------
+/** Kullanıcının kendi bildirimleri (yeni → eski; RLS yalnız sahibine gösterir). before: bir önceki sayfanın son created_at'i. */
+export async function listNotifications({ limit = 30, before = null } = {}) {
+  need();
+  let q = supabase.from("notifications").select("id,kind,subject,body,link,created_at,read_at").order("created_at", { ascending: false }).limit(limit);
+  if (before) q = q.lt("created_at", before);
+  return (await q.then(ok)) || [];
+}
+/** Okunmamış bildirim sayısı (başlık rozeti). Migration yoksa ya da giriş yoksa null. */
+export async function notificationUnreadCount() {
+  if (!isConfigured || !state.user) return null;
+  const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  return error ? null : count ?? 0;
+}
+/** ids verilmezse (null) hepsini okundu yapar; boş dizi hiçbir şey yapmaz. Yalnız kendi satırları (sunucu denetler). */
+export async function markNotificationsRead(ids = null) {
+  need();
+  if (Array.isArray(ids) && !ids.length) return 0;
+  return supabase.rpc("mark_notifications_read", { p_ids: ids }).then(ok);
+}

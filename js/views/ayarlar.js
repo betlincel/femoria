@@ -29,13 +29,13 @@ function row({ ico, title, help, trailing, tag = "div", danger = false, ...props
 const chev = () => h("span", { class: "shrink-0 text-muted/70" }, icon("chevron-right", 20));
 const valueEl = (text) => h("span", { class: "shrink-0 text-sm font-medium text-muted" }, text);
 
-function toggle(label, checked, onChange) {
-  return h("span", { class: "relative inline-block h-8 w-14 shrink-0" },
-    h("input", { type: "checkbox", checked, role: "switch", "aria-label": label, class: "peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0", onchange: (e) => onChange(e.target.checked) }),
+function toggle(label, checked, onChange, disabled = false) {
+  return h("span", { class: `relative inline-block h-8 w-14 shrink-0 ${disabled ? "opacity-40" : ""}` },
+    h("input", { type: "checkbox", checked, disabled, role: "switch", "aria-label": label, class: "peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0", onchange: (e) => onChange(e.target.checked) }),
     h("span", { class: "absolute inset-0 rounded-full bg-line transition-colors peer-checked:bg-wine peer-focus-visible:ring-2 peer-focus-visible:ring-wine/40" }),
     h("span", { class: "absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform peer-checked:translate-x-6" }));
 }
-const switchRow = (ico, title, help, label, checked, onChange) => row({ ico, title, help, tag: "label", trailing: toggle(label, checked, onChange) });
+const switchRow = (ico, title, help, label, checked, onChange, disabled = false) => row({ ico, title, help, tag: "label", trailing: toggle(label, checked, onChange, disabled) });
 
 const FONT_LABEL = (v) => ({ 1: "Normal", 1.15: "Büyük", 1.3: "Çok büyük" }[Number(v)] || "Normal");
 
@@ -63,6 +63,34 @@ export default async function render(root, { query }) {
     });
   }
 
+  // Kategori bazlı e-posta tercihi (profiles.notification_prefs). Ana anahtar kapalıyken kategoriler pasif görünür.
+  const notifCard = h("div", { class: CARD });
+  const notifNote = h("p", { class: "mt-3 px-1 text-[13px] leading-snug text-muted" },
+    "Bazı e-postalar kapatılamaz: sipariş iptali ve iade, sorun bildirimleri, ödeme hesabınızdaki değişiklikler ve ilanınızla ilgili uyarılar. Hesabınızın ve paranızın güvenliği için gönderilir. ",
+    "Tüm bildirimler her zaman ", h("a", { class: "font-semibold text-wine underline", href: "#/bildirimler" }, "Bildirimler"), " sayfasında da görünür.");
+  const prefOn = (cat) => { const v = state.profile?.notification_prefs?.[cat]; return cat === "oneri" ? v === true : v !== false; };
+  async function setPref(cat, v) {
+    if (v && cat === "oneri" && !(await ask("Öneri e-postalarına izin veriyor musunuz?",
+      "Yeni üreticileri ve size uygun ürünleri ara sıra e-postayla önerelim. Bunlar tanıtım iletisidir; yalnızca onayınızla gönderilir, istediğiniz an buradan ya da e-postadaki bağlantıdan kapatabilirsiniz.",
+      "Evet, izin veriyorum", "Vazgeç"))) return drawNotif();
+    try { await updateProfile({ notification_prefs: { ...(state.profile?.notification_prefs || {}), [cat]: v } }); toast(v ? "Açtım." : "Kapattım."); }
+    catch { toast("Kaydedilemedi, tekrar deneyin."); }
+    drawNotif();
+  }
+  function drawNotif() {
+    const off = state.settings.notifications_enabled === false;
+    const sw = (ico, title, help, cat) => switchRow(ico, title, help, title, !off && prefOn(cat), (v) => setPref(cat, v), off);
+    notifCard.replaceChildren(
+      off ? row({ ico: "bell", title: "E-posta bildirimleri kapalı", help: "Yukarıdaki ana anahtarı açarsanız aşağıdakileri seçebilirsiniz." }) : null,
+      sw("package", "Sipariş, ödeme ve kargo", "Yeni sipariş, ödeme onayı, kargo ve teslim hatırlatmaları.", "siparis"),
+      sw("message", "Yeni mesajlar", "Mesaj aldığınızda haber veririz; aynı sohbet için en fazla yarım saatte bir. Mesajın içeriği e-postaya yazılmaz.", "mesaj"),
+      sw("tag", "Teklifler", "Özel sipariş ve pazarlık tekliflerindeki gelişmeler.", "teklif"),
+      sw("heart", "Favorilerimde fiyat düşüşü", "Favorinizdeki bir ürünün fiyatı düşünce; aynı ürün için 3 günde en fazla bir kez.", "fiyat"),
+      sw("sparkles", "Yeni üreticiler ve öneriler", "İsteğe bağlı tanıtım iletisi. Varsayılan olarak kapalıdır; yalnızca onayınızla gönderilir.", "oneri"),
+    );
+  }
+  drawNotif();
+
   root.className = "app app-wide"; // masaüstünde sol menü + sağ içerik için geniş kap
   const wrap = h("div", { class: "tw-scope pb-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12 lg:items-start" });
   const content = h("div", { class: "min-w-0 md:mx-auto md:max-w-2xl lg:mx-0 lg:w-full" });
@@ -75,13 +103,17 @@ export default async function render(root, { query }) {
       canSpeak ? switchRow("volume", "Ayşe Abla sesli okusun",
         "Kapalıyken de her mesajın yanındaki hoparlöre dokunarak dinleyebilirsiniz.", "Sesli okuma", s.tts_enabled === true,
         (v) => { saveSettings({ tts_enabled: v }); if (v) speak("Sesli okuma açık.", { force: true }); else stopSpeaking(); }) : null,
-      switchRow("bell", "E-posta bildirimleri", "Sipariş, kargo, teklif ve mesajlarda e-posta göndeririz. Kapatırsanız yalnızca sitede görürsünüz.", "Bildirimler", s.notifications_enabled !== false,
-        (v) => saveSettings({ notifications_enabled: v })),
+      switchRow("bell", "E-posta bildirimleri", "Kapatırsanız tanıtım ve bilgilendirme e-postası göndermeyiz; hepsini sitede Bildirimler'de görürsünüz. Sipariş güvenliği için zorunlu e-postalar hariç.", "Bildirimler", s.notifications_enabled !== false,
+        async (v) => { await saveSettings({ notifications_enabled: v }); drawNotif(); }),
       loggedIn ? null : row({ ico: "user", title: "Giriş yap / Üye ol", tag: "a", href: "#/giris", trailing: chev() }),
     ),
 
     loggedIn ? h("div", { class: GROUP, id: "magaza" }, "Mağazam") : null,
     loggedIn ? storeBlock() : null,
+
+    loggedIn ? h("div", { class: GROUP, id: "bildirim" }, "E-posta bildirimleri") : null,
+    loggedIn ? notifCard : null,
+    loggedIn ? notifNote : null,
 
     h("div", { class: GROUP, id: "guvenlik" }, "Güvenlik ve gizlilik"),
     h("div", { class: CARD },
@@ -110,7 +142,7 @@ export default async function render(root, { query }) {
     ) : null,
   );
 
-  const sideItems = [["genel", "settings", "Genel"], loggedIn ? ["magaza", "bag", "Mağazam"] : null, ["guvenlik", "shield-check", "Güvenlik ve gizlilik"], ["yardim", "message", "Yardım"], loggedIn ? ["hesap", "user", "Hesap"] : null].filter(Boolean);
+  const sideItems = [["genel", "settings", "Genel"], loggedIn ? ["magaza", "bag", "Mağazam"] : null, loggedIn ? ["bildirim", "bell", "E-posta bildirimleri"] : null, ["guvenlik", "shield-check", "Güvenlik ve gizlilik"], ["yardim", "message", "Yardım"], loggedIn ? ["hesap", "user", "Hesap"] : null].filter(Boolean);
   wrap.append(
     h("nav", { class: "sticky top-36 hidden lg:block", "aria-label": "Ayar bölümleri" },
       h("ul", { class: "grid gap-1" }, sideItems.map(([id, ico, label]) => h("li", {},
@@ -118,6 +150,7 @@ export default async function render(root, { query }) {
           h("span", { class: "text-wine" }, icon(ico, 20)), label))))),
     content);
 
+  if (query.bolum === "bildirim") setTimeout(() => document.getElementById("bildirim")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
   if (query.guvenlik) document.getElementById("guvenlik")?.scrollIntoView({ behavior: "smooth" });
   if (query.hitap) document.getElementById("hitap")?.click();
   if (query.bolum === "magaza") setTimeout(() => { document.getElementById("magaza")?.scrollIntoView({ behavior: "smooth" }); document.getElementById("bio-row")?.click(); }, 100);

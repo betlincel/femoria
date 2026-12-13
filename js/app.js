@@ -2,7 +2,7 @@
 import { isConfigured } from "./supabase.js";
 import { state, initAuth, onChange, LS } from "./store.js";
 import { route, startRouter, onRoute, navigate } from "./router.js";
-import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree } from "./api.js";
+import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree, notificationUnreadCount } from "./api.js";
 import { initAssistant, assistantEvent } from "./assistant.js";
 import { toast, h, icon, safeImageUrl } from "./ui.js";
 import { iconSVG, ayseAvatarSVG } from "./icons.js";
@@ -24,6 +24,7 @@ route(/^\/yakinimda$/, "urunler", async () => ({
 route(/^\/sat$/, "sat", () => import("./views/sat.js"), "medium");
 route(/^\/mesajlar$/, "mesajlar", () => import("./views/mesajlar.js"), "medium");
 route(/^\/favoriler$/, "favoriler", () => import("./views/favoriler.js"), "bleed");
+route(/^\/bildirimler$/, "bildirimler", () => import("./views/bildirimler.js"), "bleed");
 route(/^\/sepet$/, "sepet", () => import("./views/sepet.js"), "bleed");
 route(/^\/odeme$/, "odeme", () => import("./views/odeme.js"), "bleed");
 route(/^\/siparislerim$/, "siparislerim", () => import("./views/siparislerim.js"), "bleed");
@@ -91,6 +92,7 @@ onChange(() => {
     resetAdminCache();
     loadFavorites();
     refreshUnread();
+    refreshNotifs();
     stopInbox();
     stopInbox = subscribeIncoming((msg) => {
       // Sunucudaki sayıyı yenile; migration yoksa bu oturumdaki yeni mesajları sayar
@@ -121,7 +123,27 @@ async function refreshUnread() {
 window.addEventListener("focus", refreshUnread);
 setInterval(() => { if (!document.hidden) refreshUnread(); }, 45000);
 
+// Bildirim merkezi: okunmamış sayısı (masaüstü başlıktaki çan, hesap simgesindeki nokta, profil satırı)
+function paintNotifs(n) {
+  state.notifUnread = n;
+  document.querySelectorAll("[data-notif-badge]").forEach((el) => {
+    el.textContent = n > 99 ? "99+" : String(n);
+    el.hidden = !n;
+  });
+  const dot = document.getElementById("notif-dot-account");
+  if (dot) dot.hidden = !n;
+}
+async function refreshNotifs() {
+  if (!state.user) return paintNotifs(0);
+  const n = await notificationUnreadCount().catch(() => null);
+  if (n !== null) paintNotifs(n); // migration yoksa (null) rozet gösterilmez
+}
+window.addEventListener("focus", refreshNotifs);
+window.addEventListener("femoria:notifs", refreshNotifs);
+setInterval(() => { if (!document.hidden) refreshNotifs(); }, 60000);
+
 onRoute(({ screen }) => {
+  setTimeout(refreshNotifs, 400);
   setTimeout(refreshUnread, screen === "mesajlar" ? 1200 : 300); // sohbet açılınca okundu işaretlenir, ardından sayı güncellenir
   setTimeout(ensureKvkkConsent, 0); // aydınlatma sayfasından çıkınca onay iste
   // Başlıktaki arama kutusu ürün listesi dışında temizlenir
