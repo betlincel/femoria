@@ -41,6 +41,7 @@ function linkList() {
     state.user ? group("Alışveriş",
       row("#/siparislerim", "package", "Siparişlerim", "Aldıklarınız ve tekliflerim"),
       row("#/favoriler", "heart", "Favorilerim", "Beğendiğiniz ürünler"),
+      row("#/bildirimler", "bell", "Bildirimler", "Sipariş, mesaj ve fiyat haberleri", { badge: h("span", { "data-notif-badge": "", hidden: !state.notifUnread, class: "grid h-[22px] min-w-[22px] place-items-center rounded-full bg-wine px-1.5 text-xs font-semibold text-white tabular-nums" }, String(state.notifUnread || "")) }),
       row("#/favoriler?sekme=saticilar", "users", "Takip ettiklerim", "Takip ettiğiniz satıcılar")) : null,
     state.user ? group("Satış",
       row("#/siparislerim?sekme=satislarim", "receipt", "Satışlarım", "Gelen siparişler"),

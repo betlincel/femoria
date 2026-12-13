@@ -29,3 +29,41 @@ self.addEventListener("fetch", (e) => {
     }
   })());
 });
+
+// ---------- Web push ----------
+// Sunucu (supabase/functions/_shared/push.ts) şifreli bir JSON yollar: { title, body, link, tag, kind }.
+// Mesaj bildirimlerinde metin yoktur (kilit ekranı gizliliği). Bildirim her zaman gösterilir (userVisibleOnly kuralı).
+const GENERIC = { title: "Femoria", body: "Yeni bir bildiriminiz var.", link: null, tag: "femoria", kind: "" };
+
+// Yalnız site içi yol ("/sohbet/ID"): "//", şema ve satır sonu reddedilir; açık yönlendirme olmaz
+const safePath = (l) => (typeof l === "string" && l.length <= 200 && /^\/[\w\-/?=&%.]*$/.test(l) && !l.startsWith("//") ? l : null);
+
+self.addEventListener("push", (e) => {
+  let d = GENERIC;
+  try { const j = e.data ? e.data.json() : null; if (j && typeof j === "object") d = { ...GENERIC, ...j }; } catch { /* bozuk yük: genel bildirim */ }
+  const tag = typeof d.tag === "string" && d.tag ? d.tag.slice(0, 60) : "femoria";
+  e.waitUntil(self.registration.showNotification(String(d.title || GENERIC.title).slice(0, 100), {
+    body: String(d.body || "").slice(0, 160),
+    icon: "assets/icon-192.png",
+    badge: "assets/icon-192.png",
+    tag,                    // aynı etiketli bildirimler tek satırda birleşir
+    renotify: true,         // yenisi gelince yine haber ver
+    lang: "tr",
+    data: { link: safePath(d.link) },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const link = safePath(e.notification.data && e.notification.data.link) || "/bildirimler";
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const mine = wins.find((c) => { try { return new URL(c.url).origin === self.location.origin; } catch { return false; } });
+    if (mine) {
+      try { await mine.focus(); } catch { /* odak verilemedi */ }
+      mine.postMessage({ type: "femoria:go", link }); // sayfa kendi yönlendiricisiyle açar (yeniden yükleme yok)
+      return;
+    }
+    await self.clients.openWindow(new URL("./#" + link, self.registration.scope).href);
+  })());
+});

@@ -1,8 +1,8 @@
 // Femoria — uygulama girişi
 import { isConfigured } from "./supabase.js";
 import { state, initAuth, onChange, LS } from "./store.js";
-import { route, startRouter, onRoute, navigate } from "./router.js";
-import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree } from "./api.js";
+import { route, startRouter, onRoute, navigate, currentScreen } from "./router.js";
+import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree, notificationUnreadCount, subscribeNotifications } from "./api.js";
 import { initAssistant, assistantEvent } from "./assistant.js";
 import { toast, h, icon, safeImageUrl } from "./ui.js";
 import { iconSVG, ayseAvatarSVG } from "./icons.js";
@@ -10,6 +10,7 @@ import { categoryBadge } from "./category-art.js";
 import { ensureKvkkConsent } from "./consent.js";
 import { loadFavorites } from "./favorites.js";
 import { cartCount } from "./cart.js";
+import { pushCardDue, showPushCard, closePushCard, syncPush, dropLocalPush } from "./push.js";
 import { pickBrowsePlace, getBrowsePlace, placeLabel } from "./components.js";
 
 route(/^\/$/, "vitrin", () => import("./views/vitrin.js"), "bleed");
@@ -24,6 +25,7 @@ route(/^\/yakinimda$/, "urunler", async () => ({
 route(/^\/sat$/, "sat", () => import("./views/sat.js"), "medium");
 route(/^\/mesajlar$/, "mesajlar", () => import("./views/mesajlar.js"), "medium");
 route(/^\/favoriler$/, "favoriler", () => import("./views/favoriler.js"), "bleed");
+route(/^\/bildirimler$/, "bildirimler", () => import("./views/bildirimler.js"), "bleed");
 route(/^\/sepet$/, "sepet", () => import("./views/sepet.js"), "bleed");
 route(/^\/odeme$/, "odeme", () => import("./views/odeme.js"), "bleed");
 route(/^\/siparislerim$/, "siparislerim", () => import("./views/siparislerim.js"), "bleed");
@@ -78,6 +80,7 @@ function renderAvatar() {
 
 // Yeni mesaj: alt menüde kırmızı nokta + Ayşe Abla'nın ilk mesaj yardımı
 let stopInbox = () => {};
+let stopNotifs = () => {};
 let lastUserId = null;
 onChange(() => {
   renderAvatar();
@@ -87,10 +90,16 @@ onChange(() => {
     navigate("/sifre-yenile", { replace: true });
   }
   if (state.user?.id !== lastUserId) {
+    const hadUser = !!lastUserId;
     lastUserId = state.user?.id ?? null;
+    // Canlı bildirim akışı + push aboneliği (çıkışta bu cihazın abonelik bağı bırakılır)
+    stopNotifs();
+    stopNotifs = subscribeNotifications({ onInsert: onLiveNotif, onResync: refreshNotifs });
+    if (state.user) syncPush(state.user.id); else if (hadUser) { dropLocalPush(); closePushCard(); }
     resetAdminCache();
     loadFavorites();
     refreshUnread();
+    refreshNotifs();
     stopInbox();
     stopInbox = subscribeIncoming((msg) => {
       // Sunucudaki sayıyı yenile; migration yoksa bu oturumdaki yeni mesajları sayar
@@ -121,7 +130,80 @@ async function refreshUnread() {
 window.addEventListener("focus", refreshUnread);
 setInterval(() => { if (!document.hidden) refreshUnread(); }, 45000);
 
-onRoute(({ screen }) => {
+// Bildirim merkezi: okunmamış sayısı (masaüstü başlıktaki çan, hesap simgesindeki nokta, profil satırı)
+function paintNotifs(n) {
+  state.notifUnread = n;
+  document.querySelectorAll("[data-notif-badge]").forEach((el) => {
+    el.textContent = n > 99 ? "99+" : String(n);
+    el.hidden = !n;
+  });
+  const dot = document.getElementById("notif-dot-account");
+  if (dot) dot.hidden = !n;
+}
+async function refreshNotifs() {
+  if (!state.user) return paintNotifs(0);
+  const n = await notificationUnreadCount().catch(() => null);
+  if (n !== null) paintNotifs(n); // migration yoksa (null) rozet gösterilmez
+}
+window.addEventListener("focus", refreshNotifs);
+window.addEventListener("femoria:notifs", refreshNotifs);
+
+// Canlı bildirim (Supabase Realtime): rozet anında artar, kısa bir toast çıkar, bildirim merkezi açıksa listeye eklenir.
+// Kısa sürede çok bildirim gelirse tek toast'ta birleşir. Sohbet o kişiyle açıksa o sohbetin mesaj bildirimi gösterilmez.
+const SAFE_PATH = /^\/[\w\-/?=&%.]*$/;
+const liveSeen = new Set();
+let liveBuf = [], liveTimer = 0;
+const inThatChat = (n) => n.kind === "mesaj" && !!n.link && location.hash.slice(1).split("?")[0] === n.link;
+function onLiveNotif(n) {
+  if (!n?.id || liveSeen.has(n.id)) return;
+  liveSeen.add(n.id);
+  if (liveSeen.size > 100) liveSeen.delete(liveSeen.values().next().value);
+  window.dispatchEvent(new CustomEvent("femoria:notif-new", { detail: n }));
+  if (inThatChat(n)) { setTimeout(refreshNotifs, 2500); return; } // sohbet zaten açık: rozet ve toast yok (sohbet okunmuş sayılır)
+  paintNotifs((state.notifUnread || 0) + 1);
+  setTimeout(refreshNotifs, 2500); // sunucudaki kesin sayı
+  liveBuf.push(n);
+  if (!liveTimer) liveTimer = setTimeout(flushLive, 1200);
+  if (["mesaj", "teklif", "ozel_teklif", "yeni_siparis", "odeme_onaylandi"].includes(n.kind)) offerPush(7500);
+}
+function flushLive() {
+  const list = liveBuf.filter((n) => !inThatChat(n));
+  liveBuf = []; liveTimer = 0;
+  if (!list.length || document.hidden) return;
+  if (list.length === 1) {
+    const n = list[0];
+    toast(String(n.subject || "Yeni bildiriminiz var").slice(0, 90), 5000, { href: typeof n.link === "string" && SAFE_PATH.test(n.link) && !n.link.startsWith("//") ? n.link : "/bildirimler" });
+  } else toast(`${list.length} yeni bildiriminiz var`, 5000, { href: "/bildirimler" });
+}
+
+// Telefona bildirim izni kartı: yalnız ilk sohbet/siparişten sonra bir kez ve kullanıcı çalışmıyorken
+let offerTimer = 0;
+function offerPush(delay = 1500) {
+  if (!state.user || !pushCardDue()) return;
+  clearTimeout(offerTimer);
+  offerTimer = setTimeout(() => {
+    if (!state.user || document.hidden || ["sat", "odeme"].includes(currentScreen()) || location.hash.startsWith("#/sohbet/")) return;
+    showPushCard(state.user.id, (r) => {
+      if (r.ok) toast("Tamam, haber vereceğiz.");
+      else if (r.reason === "reddedildi") toast("Bildirim izni verilmedi. İsterseniz tarayıcı ayarlarından açabilirsiniz.");
+      else if (r.reason === "hata") toast("Bildirim açılamadı, biraz sonra tekrar deneyin.");
+    });
+  }, delay);
+}
+// Bildirime tıklayınca (uygulama açıksa) servis çalışanı sayfayı odaklar ve gideceği yolu yollar
+navigator.serviceWorker?.addEventListener("message", (e) => {
+  const link = e.data?.type === "femoria:go" ? e.data.link : null;
+  if (typeof link === "string" && SAFE_PATH.test(link) && !link.startsWith("//")) navigate(link);
+});
+setInterval(() => { if (!document.hidden) refreshNotifs(); }, 60000);
+
+let prevPath = "/";
+onRoute(({ screen, path }) => {
+  // Bir sohbet ya da ödeme ekranından çıkıldı: ilk mesaj/sipariş sonrası bildirim iznini nazikçe sor
+  if (/^\/(sohbet\/|odeme$)/.test(prevPath) && !/^\/(sohbet\/|odeme$|sat$)/.test(path)) offerPush();
+  if (/^\/(sohbet\/|odeme$|sat$)/.test(path)) closePushCard();
+  prevPath = path;
+  setTimeout(refreshNotifs, 400);
   setTimeout(refreshUnread, screen === "mesajlar" ? 1200 : 300); // sohbet açılınca okundu işaretlenir, ardından sayı güncellenir
   setTimeout(ensureKvkkConsent, 0); // aydınlatma sayfasından çıkınca onay iste
   // Başlıktaki arama kutusu ürün listesi dışında temizlenir

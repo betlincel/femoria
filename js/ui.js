@@ -164,7 +164,12 @@ function showNextToast() {
   if (!el || !next) { toastBusy = false; return; }
   toastBusy = true;
   toastCurrent = next.msg;
-  el.textContent = next.msg;
+  if (next.href) { // tıklanınca sayfaya götüren, ayrıca kapatılabilen bildirim (canlı bildirimler)
+    el.replaceChildren(h("span", { class: "flex items-center justify-center gap-3" },
+      h("a", { class: "min-w-0 text-left font-medium text-white no-underline", href: `#${next.href}` }, next.msg),
+      h("button", { type: "button", class: "-my-2 -mr-4 grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-xl leading-none text-white/80", "aria-label": "Bildirimi kapat",
+        onclick: (e) => { e.stopPropagation(); hideToast(el); } }, "×")));
+  } else el.textContent = next.msg;
   el.hidden = false;
   el.classList.remove("out");
   el.classList.add("in");
@@ -176,18 +181,20 @@ function showNextToast() {
 }
 
 /** Kısa, sıcak bir bildirim gösterir; art arda gelenler sıraya girer, aynı mesaj tekrarlanmaz. */
-export function toast(msg, ms = 3200) {
+export function toast(msg, ms = 3200, { href = null } = {}) {
   const el = $("#toast");
+  if (typeof href !== "string" || !/^\/[\w\-/?=&%.]*$/.test(href) || href.startsWith("//")) href = null; // yalnız site içi yol
   msg = String(msg ?? "").trim();
   if (!el || !msg) return;
   if (!el.dataset.ready) {
     el.dataset.ready = "1";
     el.setAttribute("aria-live", "polite");
     el.addEventListener("click", () => toastBusy && hideToast(el));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && toastBusy && !el.hidden) hideToast(el); });
   }
   if (toastBusy && msg === toastCurrent) return;
   if (toastQueue.some((q) => q.msg === msg)) return;
-  toastQueue.push({ msg, ms });
+  toastQueue.push({ msg, ms, href });
   if (toastQueue.length > 3) toastQueue.shift();
   if (!toastBusy) showNextToast();
 }

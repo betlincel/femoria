@@ -800,3 +800,83 @@ export async function getPayableOrder(orderId) {
   const seller = await supabase.from("public_profiles").select("id,full_name,payout_ready").eq("id", o.seller_id).maybeSingle().then(ok).catch(() => null);
   return { ...o, seller_name: seller?.full_name || "Satıcı", seller_payout_ready: !!seller?.payout_ready };
 }
+
+// ---------- Bildirim merkezi ----------
+/** Kullanıcının kendi bildirimleri (yeni → eski; RLS yalnız sahibine gösterir). before: bir önceki sayfanın son created_at'i. */
+export async function listNotifications({ limit = 30, before = null, kinds = null } = {}) {
+  need();
+  let q = supabase.from("notifications").select("id,kind,subject,body,link,created_at,read_at").order("created_at", { ascending: false }).limit(limit);
+  if (before) q = q.lt("created_at", before);
+  if (Array.isArray(kinds) && kinds.length) q = q.in("kind", kinds);
+  return (await q.then(ok)) || [];
+}
+/** Okunmamış bildirim sayısı (başlık rozeti). Migration yoksa ya da giriş yoksa null. */
+export async function notificationUnreadCount() {
+  if (!isConfigured || !state.user) return null;
+  const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  return error ? null : count ?? 0;
+}
+/** ids verilmezse (null) hepsini okundu yapar; boş dizi hiçbir şey yapmaz. Yalnız kendi satırları (sunucu denetler). */
+export async function markNotificationsRead(ids = null) {
+  need();
+  if (Array.isArray(ids) && !ids.length) return 0;
+  return supabase.rpc("mark_notifications_read", { p_ids: ids }).then(ok);
+}
+
+// ---------- Canlı bildirim (Realtime) ve push abonelikleri ----------
+/**
+ * Kullanıcının yeni bildirimlerini canlı dinler (notifications INSERT; RLS yalnız kendi satırını yayınlar, filtre de eklenir).
+ * Bağlantı kopunca sessizce yeniden bağlanır (üstel bekleme); yeniden bağlanınca onResync çağrılır (kaçanları saymak için).
+ * Dönen işlev dinlemeyi bırakır.
+ */
+export function subscribeNotifications({ onInsert, onResync } = {}) {
+  if (!isConfigured || !state.user) return () => {};
+  const uid = state.user.id;
+  let ch = null, stopped = false, timer = 0, tries = 0, everUp = false;
+  const drop = () => { if (ch) { const c = ch; ch = null; supabase.removeChannel(c).catch?.(() => {}); } };
+  const retry = () => {
+    if (stopped || timer) return;
+    drop();
+    timer = setTimeout(() => { timer = 0; connect(); }, Math.min(30000, 1500 * 2 ** Math.min(tries++, 5)));
+  };
+  const connect = () => {
+    if (stopped) return;
+    drop();
+    const mine = supabase.channel(`notif-${uid}-${Math.random().toString(36).slice(2, 8)}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${uid}` }, (p) => {
+        if (p?.new?.id) onInsert?.(p.new);
+      })
+      .subscribe((status) => {
+        if (stopped || ch !== mine) return;
+        if (status === "SUBSCRIBED") { tries = 0; if (everUp) onResync?.(); everUp = true; }
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") retry();
+      });
+    ch = mine;
+  };
+  const wake = () => { if (!stopped && !document.hidden && navigator.onLine !== false && !ch) { clearTimeout(timer); timer = 0; connect(); } };
+  window.addEventListener("online", wake);
+  document.addEventListener("visibilitychange", wake);
+  connect();
+  return () => {
+    stopped = true; clearTimeout(timer);
+    window.removeEventListener("online", wake);
+    document.removeEventListener("visibilitychange", wake);
+    drop();
+  };
+}
+
+/** Bu cihazın push aboneliğini hesaba kaydeder (aynı cihaza başka hesapla girilmişse yeni hesaba geçer). */
+export async function savePushSubscription(sub) {
+  need();
+  const j = typeof sub?.toJSON === "function" ? sub.toJSON() : sub;
+  const ua = (typeof navigator !== "undefined" ? navigator.userAgent : "").slice(0, 120);
+  return supabase.rpc("register_push_subscription", {
+    p_endpoint: j?.endpoint, p_p256dh: j?.keys?.p256dh, p_auth: j?.keys?.auth, p_ua: ua,
+  }).then(ok);
+}
+/** Bu cihazın aboneliğini siler (yalnız kendi satırı: RLS). */
+export async function deletePushSubscription(endpoint) {
+  need();
+  if (!endpoint) return;
+  await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint).then(ok);
+}
