@@ -9,6 +9,11 @@
 //       Sohbette satıcının hazırladığı ÖZEL SİPARİŞ teklifiyle ödeme. İstemci yalnız offer_id gönderir; fiyat, kargo ve başlık
 //       custom_offers tablosundan okunur. Teklif tek kullanımlık: ödeme sürerken kilitlenir, başarısızsa serbest kalır.
 //       Teklifle alımda ürün stoğu AZALTILMAZ (kişiye özel üretim; ilan satışta kalır).
+//   { mode: "order_checkout", order_id, address: {...}, return_url }
+//       Sohbetteki SİPARİŞ KARTINI kartla öde. Yeni sipariş açılmaz: mevcut sipariş (payment_status "yok") ödemeye bağlanır.
+//       İstemci yalnız order_id gönderir; tutar orders.unit_price*quantity'den sunucuda hesaplanır. Alıcı, durum, satıcının
+//       "Anlaştık"ı, ürünün satışta olması, stok, satıcının ödeme hesabı ve eşzamanlı ödeme claim_order_pay ile denetlenir.
+//       Ödeme olmazsa sipariş iptal EDİLMEZ; ödemeden ayrılır, yeniden ödenebilir. Başarıda odeme-sonuc aynı siparişi "odendi" yapar.
 //   { mode: "confirm", order_id }  Alıcı ürünü teslim aldı → satıcının parası serbest bırakılır (iyzico onay).
 //   { mode: "cancel",  order_id }  Kargoya verilmeden (alıcı) ya da teslimden önce (satıcı) iptal → para iadesi.
 //
@@ -32,7 +37,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // Kullanıcı başına hız sınırı (rate_hit: veritabanında, işlev örnekleri arasında paylaşılır). true = sınır aşıldı.
 // Sınırlayıcı çalışmazsa ödeme akışı kilitlenmesin diye reddetmez, yalnız günlüğe yazar.
-const LIMITS: Record<string, [number, number]> = { payout_setup: [3, 10], checkout: [6, 40], offer_checkout: [6, 40], confirm: [20, 200], cancel: [10, 60] };
+const LIMITS: Record<string, [number, number]> = { payout_setup: [3, 10], checkout: [6, 40], offer_checkout: [6, 40], order_checkout: [6, 40], confirm: [20, 200], cancel: [10, 60] };
 async function limited(userId: string, mode: string): Promise<boolean> {
   const lim = LIMITS[mode];
   if (!lim) return false;
@@ -341,6 +346,98 @@ async function offerCheckout(req: Request, user: { id: string; email?: string },
   }
 }
 
+// ---------- Sohbet sipariş kartını kartla öde ----------
+async function orderCheckout(req: Request, user: { id: string; email?: string }, body: Record<string, unknown>) {
+  const orderId = String(body.order_id ?? "").toLowerCase();
+  if (!/^[0-9a-f-]{36}$/.test(orderId)) return fail("Sipariş bulunamadı.", 404);
+
+  const a = (body.address ?? {}) as Record<string, unknown>;
+  const addr = {
+    name: clean(a.name, 60), surname: clean(a.surname, 60), phone: normalizeGsm(String(a.phone ?? "")),
+    city: clean(a.city, 40), district: clean(a.district, 60), line: clean(a.line, 250),
+  };
+  if (addr.name.length < 2 || addr.surname.length < 2) return fail("Teslimat için ad ve soyad yazın.");
+  if (!addr.phone) return fail("Cep telefonunuzu 05xx xxx xx xx biçiminde yazın.");
+  if (!addr.city || !addr.district || addr.line.length < 10) return fail("İl, ilçe ve açık adresi yazın.");
+
+  const db = admin();
+  const { count: pending } = await db.from("checkouts").select("id", { count: "exact", head: true })
+    .eq("buyer_id", user.id).eq("status", "bekliyor").gte("created_at", new Date(Date.now() - 45 * 60e3).toISOString());
+  if ((pending ?? 0) >= 5) return fail("Tamamlanmamış çok sayıda ödemeniz var. Biraz bekleyip tekrar deneyin.", 429);
+
+  // Her şey sunucudaki sipariş kaydından okunur; yetki ve uygunluğun asıl denetimi claim_order_pay'dedir (satır kilidiyle)
+  const { data: ord } = await db.from("orders").select("id,buyer_id,seller_id,product_id,quantity,unit_price").eq("id", orderId).maybeSingle();
+  if (!ord || ord.buyer_id !== user.id) return fail("Sipariş bulunamadı.", 404);
+  const { data: acc } = await db.from("payout_accounts").select("sub_merchant_key").eq("user_id", ord.seller_id).maybeSingle();
+  if (!acc?.sub_merchant_key) return fail("Bu satıcı henüz online ödeme almıyor.");
+  const { data: prod } = ord.product_id
+    ? await db.from("products").select("title,category,status,stock").eq("id", ord.product_id).maybeSingle() : { data: null };
+  if (!prod) return fail("Bu ürün satıcı tarafından kaldırıldı.", 409);
+  const total = round2(Number(ord.unit_price) * Number(ord.quantity)); // istemciden hiçbir tutar alınmaz
+  if (!(total >= 1)) return fail("Ücretsiz / 1 TL altı siparişler online ödenemez; satıcıya yazın.");
+  // Stok kuralı sepetle aynı: online ödemede stok ödeme başlarken ayrılır (elden sipariş kartı stok düşmezdi)
+  if (prod.status !== "satista") return fail("Bu ürün artık satışta değil.", 409);
+  if (Number(prod.stock ?? 1) < Number(ord.quantity)) return fail(`Stokta ${prod.stock ?? 0} adet kaldı. Sipariş adedini azaltmak için satıcıyla konuşun.`, 409);
+  const { data: cat } = await db.from("categories").select("name").eq("slug", prod.category).maybeSingle();
+
+  const shipping = { ...addr, country: "Türkiye" };
+  const returnUrl = safeReturnUrl(body.return_url, SITE_URL);
+  const { data: co, error: ce } = await db.from("checkouts")
+    .insert({ buyer_id: user.id, total, shipping_address: shipping, return_url: returnUrl }).select("id").single();
+  if (ce) throw ce;
+  const coId = co.id as string;
+  const abort = async (why: string) => {
+    await db.from("checkouts").update({ status: "basarisiz", error: why.slice(0, 300) }).eq("id", coId);
+    await releaseCheckoutStock(db, coId); // stok geri + siparişi ödemeden ayır (iptal etmez)
+  };
+
+  try {
+    // Siparişi atomik sahiplen: eşzamanlı ikinci ödeme, ödenmiş/iptal sipariş, ürün/satıcı uygunsuzluğu burada elenir
+    const { data: claimed, error: ce0 } = await db.rpc("claim_order_pay", {
+      p_order_id: orderId, p_buyer: user.id, p_checkout_id: coId, p_total: total, p_shipping: shipping,
+    });
+    if (ce0) {
+      const m = String(ce0.message ?? "");
+      await abort(m);
+      if (/^SIPARIS:/.test(m)) return fail(m.replace(/^SIPARIS:\s*/, "") + ".", 409);
+      throw new Error(m);
+    }
+    const o = claimed as Record<string, any>;
+
+    // Stok ayır (ödeme olmazsa releaseCheckoutStock geri ekler)
+    const { error: se } = await db.rpc("reserve_stock", { p_items: [{ product_id: o.product_id, qty: o.quantity }] });
+    if (se) {
+      const stokHatasi = /^STOK:/.test(String(se.message));
+      if (!stokHatasi) console.error("[odeme] reserve_stock", se.message);
+      await abort(String(se.message));
+      return fail((stokHatasi ? String(se.message).replace(/^STOK:\s*/, "") : "Stok ayrılamadı") + ".", 409);
+    }
+    await db.from("checkouts").update({ stock_reserved: true }).eq("id", coId);
+
+    const fullAddress = `${addr.line}, ${addr.district}/${addr.city}`;
+    const iyzAddress = { contactName: `${addr.name} ${addr.surname}`, city: addr.city, country: "Turkey", address: fullAddress };
+    const basketItems = [{
+      id: o.id, name: String(prod.title).slice(0, 100), category1: cat?.name || "El emeği", itemType: "PHYSICAL", price: price(total),
+      subMerchantKey: acc.sub_merchant_key, subMerchantPrice: price(round2(total * (1 - COMMISSION))),
+    }];
+    const r = await iyzico("POST", "/payment/iyzipos/checkoutform/initialize/auth/ecom", {
+      conversationId: coId, price: price(total), paidPrice: price(total), currency: "TRY",
+      basketId: coId, paymentGroup: "PRODUCT", enabledInstallments: [1],
+      callbackUrl: `${SUPABASE_URL}/functions/v1/odeme-sonuc?c=${coId}`,
+      buyer: {
+        id: user.id, name: addr.name, surname: addr.surname, gsmNumber: addr.phone, email: user.email || "alici@femoria.local",
+        identityNumber: "11111111111", registrationAddress: fullAddress, city: addr.city, country: "Turkey", ip: clientIp(req),
+      },
+      shippingAddress: iyzAddress, billingAddress: iyzAddress, basketItems,
+    });
+    await db.from("checkouts").update({ iyzico_token: r.token }).eq("id", coId);
+    return json({ checkout_id: coId, payment_page_url: r.paymentPageUrl, token: r.token });
+  } catch (e) {
+    await abort((e as Error).message); // abort yinelenirse zararsız: stok bir kez, bağ kaldırma idempotent
+    throw e;
+  }
+}
+
 // ---------- Teslim onayı: satıcının parasını serbest bırak ----------
 async function confirm(user: { id: string }, body: Record<string, unknown>) {
   const db = admin();
@@ -381,6 +478,7 @@ Deno.serve(withCors(async (req) => {
       case "payout_setup": return await payoutSetup(user, body);
       case "checkout": return await checkout(req, user, body);
       case "offer_checkout": return await offerCheckout(req, user, body);
+      case "order_checkout": return await orderCheckout(req, user, body);
       case "confirm": return await confirm(user, body);
       case "cancel": return await cancel(req, user, body);
       default: return fail("Bilinmeyen işlem");
