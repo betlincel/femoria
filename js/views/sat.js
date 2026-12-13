@@ -619,6 +619,13 @@ export default async function render(root, { query = {} } = {}) {
     draft.publishAfterLogin = Date.now();
     save();
     if (!requireAuth("/sat")) return; // giriş sonrası buraya dönülür ve otomatik yayınlanır
+    // Ürün satışa çıkmadan önce ödeme hesabı (IBAN) zorunlu: alıcı kartla ödeyebilsin, para size ulaşsın.
+    // Taslak saklı kalır; hesap bağlanınca bu sayfaya dönülür ve ürün kendiliğinden yayınlanır.
+    if (state.profile && !state.profile.payout_ready) {
+      const go = await ask("Önce ödeme hesabınızı bağlayın", "Alıcılar kartla ödeyebilsin ve kazancınız IBAN'ınıza geçebilsin diye ürün yayınlamadan önce ödeme hesabı gerekiyor. Ürününüz saklandı; bağlayınca kaldığınız yerden yayınlanır. Bir iki dakika sürer.", "Ödeme hesabımı bağla", "Şimdi değil");
+      if (!go) { draft.publishAfterLogin = null; save(); return; }
+      return navigate("/odeme-hesabi?next=%2Fsat");
+    }
 
     form.replaceChildren(busyScreen("Vitrine koyuyorum…"));
     try {

@@ -4,7 +4,7 @@ import { h, loading, toast, icon, withIcon } from "../ui.js";
 import { state } from "../store.js";
 import { myPayoutAccount, setupPayout } from "../api.js";
 import { breadcrumb } from "../components.js";
-import { requireAuth } from "../router.js";
+import { navigate, requireAuth } from "../router.js";
 import { COMMISSION_RATE } from "../config.js";
 
 // Sunucudaki zamanlayıcıyla aynı süreler (siparislerim.js: SHIP_DAYS, CONFIRM_DAYS)
@@ -50,6 +50,8 @@ export default async function render(root) {
       const r = await setupPayout({ ...f });
       state.profile && (state.profile.payout_ready = true);
       toast(`Ödeme hesabınız hazır. IBAN ••••${r.iban_last4}`);
+      const next = new URLSearchParams((location.hash.split("?")[1] || "")).get("next");
+      if (next && /^\/[a-z0-9\-/]*$/i.test(next) && !next.startsWith("//")) return navigate(next);
       draw({ contact_name: `${f.name} ${f.surname}`, iban_last4: r.iban_last4 });
     } catch (e2) {
       err.textContent = friendly(e2);
