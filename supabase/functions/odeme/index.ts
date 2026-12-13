@@ -5,6 +5,10 @@
 //       Satıcıyı iyzico'ya "alt üye işyeri" olarak kaydeder (ya da günceller). TC ve tam IBAN saklanmaz.
 //   { mode: "checkout", items: [{ product_id, qty, delivery }], address: { name, surname, phone, city, district, line }, return_url }
 //       Fiyatları sunucuda hesaplar, siparişleri "ödeme bekliyor" açar, iyzico ödeme sayfası adresini döndürür.
+//   { mode: "offer_checkout", offer_id, address: {...}, return_url }
+//       Sohbette satıcının hazırladığı ÖZEL SİPARİŞ teklifiyle ödeme. İstemci yalnız offer_id gönderir; fiyat, kargo ve başlık
+//       custom_offers tablosundan okunur. Teklif tek kullanımlık: ödeme sürerken kilitlenir, başarısızsa serbest kalır.
+//       Teklifle alımda ürün stoğu AZALTILMAZ (kişiye özel üretim; ilan satışta kalır).
 //   { mode: "confirm", order_id }  Alıcı ürünü teslim aldı → satıcının parası serbest bırakılır (iyzico onay).
 //   { mode: "cancel",  order_id }  Kargoya verilmeden (alıcı) ya da teslimden önce (satıcı) iptal → para iadesi.
 //
@@ -28,7 +32,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // Kullanıcı başına hız sınırı (rate_hit: veritabanında, işlev örnekleri arasında paylaşılır). true = sınır aşıldı.
 // Sınırlayıcı çalışmazsa ödeme akışı kilitlenmesin diye reddetmez, yalnız günlüğe yazar.
-const LIMITS: Record<string, [number, number]> = { payout_setup: [3, 10], checkout: [6, 40], confirm: [20, 200], cancel: [10, 60] };
+const LIMITS: Record<string, [number, number]> = { payout_setup: [3, 10], checkout: [6, 40], offer_checkout: [6, 40], confirm: [20, 200], cancel: [10, 60] };
 async function limited(userId: string, mode: string): Promise<boolean> {
   const lim = LIMITS[mode];
   if (!lim) return false;
@@ -245,6 +249,98 @@ async function checkout(req: Request, user: { id: string; email?: string; create
   }
 }
 
+// ---------- Özel sipariş teklifiyle ödeme ----------
+async function offerCheckout(req: Request, user: { id: string; email?: string }, body: Record<string, unknown>) {
+  const offerId = String(body.offer_id ?? "").toLowerCase();
+  if (!/^[0-9a-f-]{36}$/.test(offerId)) return fail("Teklif bulunamadı.", 404);
+
+  const a = (body.address ?? {}) as Record<string, unknown>;
+  const addr = {
+    name: clean(a.name, 60), surname: clean(a.surname, 60), phone: normalizeGsm(String(a.phone ?? "")),
+    city: clean(a.city, 40), district: clean(a.district, 60), line: clean(a.line, 250),
+  };
+  if (addr.name.length < 2 || addr.surname.length < 2) return fail("Teslimat için ad ve soyad yazın.");
+  if (!addr.phone) return fail("Cep telefonu numaranızı 05xx xxx xx xx biçiminde yazın.");
+  if (!addr.city || !addr.district || addr.line.length < 10) return fail("İl, ilçe ve açık adresi yazın.");
+
+  const db = admin();
+  const { count: pending } = await db.from("checkouts").select("id", { count: "exact", head: true })
+    .eq("buyer_id", user.id).eq("status", "bekliyor").gte("created_at", new Date(Date.now() - 45 * 60e3).toISOString());
+  if ((pending ?? 0) >= 5) return fail("Tamamlanmamış çok sayıda ödemeniz var. Biraz bekleyip tekrar deneyin.", 429);
+
+  // Her şey sunucudaki kayıttan okunur; alıcının kendisi mi, satıcı ödeme alabiliyor mu?
+  const { data: offer } = await db.from("custom_offers").select("*").eq("id", offerId).maybeSingle();
+  if (!offer || offer.buyer_id !== user.id) return fail("Teklif bulunamadı.", 404);
+  const { data: acc } = await db.from("payout_accounts").select("sub_merchant_key").eq("user_id", offer.seller_id).maybeSingle();
+  if (!acc?.sub_merchant_key) return fail("Bu satıcı henüz online ödeme almıyor.");
+  const { data: blocked } = await db.rpc("is_blocked_between", { a: user.id, b: offer.seller_id }).then((r) => r, () => ({ data: false }));
+  if (blocked === true) return fail("Bu satıcıyla alışveriş yapamazsınız.");
+  const { data: cv } = await db.from("conversations").select("id,buyer_id,seller_id").eq("id", offer.conversation_id).maybeSingle();
+  if (!cv || cv.buyer_id !== user.id || cv.seller_id !== offer.seller_id) return fail("Teklif bulunamadı.", 404);
+
+  // Teklifi kilitle: bekliyor + süresi dolmamış olmalı (sunucu saati). Hata iletileri "TEKLIF:" ile başlar.
+  const { data: claimed, error: ce0 } = await db.rpc("claim_custom_offer", { p_offer_id: offerId, p_buyer: user.id });
+  if (ce0) {
+    const m = String(ce0.message ?? "");
+    if (/^TEKLIF:/.test(m)) return fail(m.replace(/^TEKLIF:\s*/, "") + ".", 409);
+    throw new Error(m);
+  }
+  const o = claimed as Record<string, any>;
+  const shipFee = o.shipping_mode === "alici" ? Number(o.shipping_fee) : 0;
+  const unit = round2(Number(o.price) + shipFee);
+  const delivery: "elden" | "kargo" = o.shipping_mode === "elden" ? "elden" : "kargo";
+  if (!(unit >= 1)) { await db.rpc("release_custom_offer", { p_offer_id: offerId }); return fail("Teklif tutarı geçersiz."); }
+  const itemTitle = String(o.title).slice(0, 100);
+
+  const shipping = { ...addr, country: "Türkiye" };
+  const returnUrl = safeReturnUrl(body.return_url, SITE_URL);
+  let coId: string | null = null;
+  const basketItems: Record<string, unknown>[] = [];
+  try {
+    const { data: co, error: ce } = await db.from("checkouts")
+      .insert({ buyer_id: user.id, total: unit, shipping_address: shipping, return_url: returnUrl }).select("id").single();
+    if (ce) throw ce;
+    coId = co.id;
+    const { data: cat } = o.product_id ? await db.from("products").select("category").eq("id", o.product_id).maybeSingle() : { data: null };
+    const { data: cats } = await db.from("categories").select("slug,name");
+    const catName = (cats ?? []).find((c: any) => c.slug === cat?.category)?.name || "El emeği";
+    const { data: order, error: oe } = await db.from("orders").insert({
+      conversation_id: o.conversation_id, product_id: o.product_id, buyer_id: user.id, seller_id: o.seller_id,
+      quantity: 1, unit_price: unit, delivery, buyer_agreed: true, status: "teklif", payment_status: "bekliyor",
+      checkout_id: coId, custom_offer_id: o.id, item_title: itemTitle,
+      shipping_address: delivery === "kargo" ? shipping : null, created_by: user.id,
+    }).select("id").single();
+    if (oe) throw oe;
+    basketItems.push({
+      id: order.id, name: itemTitle, category1: catName, itemType: "PHYSICAL", price: price(unit),
+      subMerchantKey: acc.sub_merchant_key, subMerchantPrice: price(round2(unit * (1 - COMMISSION))),
+    });
+
+    const fullAddress = `${addr.line}, ${addr.district}/${addr.city}`;
+    const iyzAddress = { contactName: `${addr.name} ${addr.surname}`, city: addr.city, country: "Turkey", address: fullAddress };
+    const r = await iyzico("POST", "/payment/iyzipos/checkoutform/initialize/auth/ecom", {
+      conversationId: coId, price: price(unit), paidPrice: price(unit), currency: "TRY",
+      basketId: coId, paymentGroup: "PRODUCT", enabledInstallments: [1],
+      callbackUrl: `${SUPABASE_URL}/functions/v1/odeme-sonuc?c=${coId}`,
+      buyer: {
+        id: user.id, name: addr.name, surname: addr.surname, gsmNumber: addr.phone, email: user.email || "alici@femoria.local",
+        identityNumber: "11111111111", registrationAddress: fullAddress, city: addr.city, country: "Turkey", ip: clientIp(req),
+      },
+      shippingAddress: iyzAddress, billingAddress: iyzAddress, basketItems,
+    });
+    await db.from("checkouts").update({ iyzico_token: r.token }).eq("id", coId);
+    return json({ checkout_id: coId, payment_page_url: r.paymentPageUrl, token: r.token });
+  } catch (e) {
+    // Yarım kalan ödeme teklifi kilitli bırakmasın: sipariş iptal, teklif yeniden "bekliyor"
+    if (coId) {
+      await db.from("checkouts").update({ status: "basarisiz", error: String((e as Error).message).slice(0, 300) }).eq("id", coId);
+      await db.from("orders").update({ status: "iptal", payment_status: "basarisiz" }).eq("checkout_id", coId);
+    }
+    await db.rpc("release_custom_offer", { p_offer_id: offerId });
+    throw e;
+  }
+}
+
 // ---------- Teslim onayı: satıcının parasını serbest bırak ----------
 async function confirm(user: { id: string }, body: Record<string, unknown>) {
   const db = admin();
@@ -284,6 +380,7 @@ Deno.serve(withCors(async (req) => {
     switch (body.mode) {
       case "payout_setup": return await payoutSetup(user, body);
       case "checkout": return await checkout(req, user, body);
+      case "offer_checkout": return await offerCheckout(req, user, body);
       case "confirm": return await confirm(user, body);
       case "cancel": return await cancel(req, user, body);
       default: return fail("Bilinmeyen işlem");

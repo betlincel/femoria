@@ -216,7 +216,9 @@ function buyerActions(p) {
     h("div", { class: "hidden md:block" }, cartButton(p)),
     h("div", { class: "grid grid-cols-1 md:grid-cols-2 gap-2.5" },
       h("button", { type: "button", class: `${OUTLINE} border-wine text-wine hover:bg-wine-soft`, "data-highlight": "teklif-ver", onclick: () => offerSheet(p) }, icon("tag", 16), "Teklif ver"),
-      h("div", { class: "hidden md:block" }, h("button", { type: "button", class: `${OUTLINE} w-full border-line text-ink hover:bg-surface`, onclick: () => writeSeller(p) }, icon("message", 16), "Satıcıya yaz"))));
+      h("div", { class: "hidden md:block" }, h("button", { type: "button", class: `${OUTLINE} w-full border-line text-ink hover:bg-surface`, onclick: () => writeSeller(p) }, icon("message", 16), "Satıcıya yaz"))),
+    h("p", { class: "text-[13px] leading-snug text-muted m-0" }, "Farklı renk ya da ölçü mü istiyorsunuz? ",
+      h("button", { type: "button", class: "font-semibold text-wine underline underline-offset-2", onclick: () => writeSeller(p) }, "Özel sipariş için satıcıya yazın"), "; size özel teklif hazırlayabilir."));
 }
 
 // Ekranın altına yapışık satın alma çubuğu (yalnız telefon); alt gezinmenin hemen üstünde

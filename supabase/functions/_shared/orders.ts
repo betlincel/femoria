@@ -9,15 +9,22 @@ type Order = Record<string, any>;
 const note = (db: Db, conversationId: string | null, body: string) =>
   conversationId ? db.rpc("post_system_note", { p_conversation_id: conversationId, p_body: body }) : Promise.resolve();
 
-/** Ödeme olmadıysa / iptal edildiyse bir ödemenin ayırdığı stoğu bir kez geri ekler. */
+/** Başarısız / süresi dolan ödemede özel sipariş teklifinin ödeme kilidini kaldırır (teklif yeniden "bekliyor" olur). */
+export async function releaseCheckoutOffers(db: Db, checkoutId: string) {
+  const { data: rows } = await db.from("orders").select("custom_offer_id").eq("checkout_id", checkoutId).not("custom_offer_id", "is", null);
+  for (const r of rows ?? []) await db.rpc("release_custom_offer", { p_offer_id: r.custom_offer_id }).then(() => {}, () => {});
+}
+
+/** Ödeme olmadıysa / iptal edildiyse bir ödemenin ayırdığı stoğu bir kez geri ekler. Özel teklifli siparişler stok ayırmaz. */
 export async function releaseCheckoutStock(db: Db, checkoutId: string, onlyOrderIds?: string[]) {
   if (!onlyOrderIds) {
+    await releaseCheckoutOffers(db, checkoutId); // yalnız ödeme başarısız / iptalde çağrılır; ödenmiş teklife dokunmaz (SQL tarafı da korur)
     // Bütün ödeme için: yalnız bir kez (yarış durumunda ikinci çağrı bir şey yapmaz)
     const { data: claimed } = await db.from("checkouts").update({ stock_released: true })
       .eq("id", checkoutId).eq("stock_reserved", true).eq("stock_released", false).select("id");
     if (!claimed?.length) return;
   }
-  let q = db.from("orders").select("id,product_id,quantity").eq("checkout_id", checkoutId);
+  let q = db.from("orders").select("id,product_id,quantity").eq("checkout_id", checkoutId).is("custom_offer_id", null);
   if (onlyOrderIds) q = q.in("id", onlyOrderIds);
   const { data: rows } = await q;
   const items = (rows ?? []).filter((r: Order) => r.product_id).map((r: Order) => ({ product_id: r.product_id, qty: r.quantity }));
@@ -82,6 +89,10 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
       : "Ödeme alındı. Teslimi buradan konuşabilirsiniz; ürünü aldığınızda \"Teslim aldım\" deyin.");
     if (o.offer_id) await db.from("offers").update({ status: "kullanildi", updated_at: now }).eq("id", o.offer_id);
   }
+  // Özel sipariş teklifi: ödenen siparişler için "satın alındı" (ayrı süpürme: bir önceki çağrı yarıda kaldıysa da tamamlanır; idempotent)
+  const { data: paidCustom } = await db.from("orders").select("custom_offer_id").eq("checkout_id", co.id)
+    .eq("payment_status", "odendi").not("custom_offer_id", "is", null);
+  for (const r of paidCustom ?? []) await db.rpc("complete_custom_offer", { p_offer_id: r.custom_offer_id });
   return { ok: true };
 }
 
