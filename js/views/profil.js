@@ -4,6 +4,7 @@ import { state, updateProfile, signOut } from "../store.js";
 import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar } from "../api.js";
 import { productCard, badgeChips, productPhoto } from "../components.js";
 import { requireAuth, navigate } from "../router.js";
+import { needsPayout, payoutBadge, payoutBand } from "../payout-nudge.js";
 
 // tw-scope başlık sıfırlaması yüzünden boş durum başlığını elle biçimle
 function empty(...a) {
@@ -23,6 +24,7 @@ function row(href, ico, label, sub, opts = {}) {
     h("span", { class: "flex-1 min-w-0" },
       h("span", { class: `block font-semibold text-[15px] ${opts.danger ? "text-red-700" : "text-ink"}` }, label),
       sub ? h("span", { class: "block text-xs text-muted truncate" }, sub) : null),
+    opts.badge || null,
     opts.danger ? null : h("span", { class: "text-muted/60 shrink-0" }, icon("chevron-right", 18)),
   ];
   return href ? h("a", { class: ROW, href }, ...inner) : h("button", { type: "button", class: ROW, onclick: opts.onclick }, ...inner);
@@ -43,7 +45,7 @@ function linkList() {
     state.user ? group("Satış",
       row("#/siparislerim?sekme=satislarim", "receipt", "Satışlarım", "Gelen siparişler"),
       row("#/kazanc", "wallet", "Kazancım", "Kazanç ve ödemeler"),
-      row("#/odeme-hesabi", "wallet", "Ödeme hesabım", "Online satış için"),
+      row("#/odeme-hesabi", "wallet", "Ödeme hesabım", state.profile?.payout_ready ? "Kartla ödeme alıyorsunuz" : needsPayout() ? null : "Online satış için", needsPayout() ? { badge: payoutBadge("Açın") } : {}),
       row(`#/magaza/${state.user.id}`, "bag", "Mağazamı gör"),
       adminSlot) : null,
     group("Hesap ve yardım",
@@ -134,7 +136,7 @@ export default async function render(root) {
     if (tab === "sattiklarim") {
       const items = await myProducts().catch(() => []);
       tabBody.replaceChildren(...(items.length
-        ? [h("div", { class: "pgrid lg:grid-cols-3" }, items.map((it) => { const c = productCard(it); c.querySelector(".meta").prepend(h("span", { class: `chip ${it.status === "satista" ? "chip-ok" : ""}` }, STATUS[it.status] || it.status)); return c; }))]
+        ? [h("div", { class: "space-y-3" }, payoutBand(), h("div", { class: "pgrid lg:grid-cols-3" }, items.map((it) => { const c = productCard(it); c.querySelector(".meta").prepend(h("span", { class: `chip ${it.status === "satista" ? "chip-ok" : ""}` }, STATUS[it.status] || it.status)); return c; })))]
         : [empty("camera", "Henüz ürün koymadınız", "İlk ürününüzü bugün çekin; gerisini birlikte hallederiz.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/sat" }, "İlk ürünümü koyayım"))]));
     } else {
       const orders = await myPurchases().catch(() => []);

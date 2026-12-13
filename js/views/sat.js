@@ -6,6 +6,7 @@
 // Düzenleme: #/sat?duzenle=<ürün kimliği> aynı formu ürünün bilgileriyle açar ("Değişiklikleri kaydet").
 import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, speak, tidyTitle, tidyText, recompressImage, urlToDataUrl, imageFileProblem } from "../ui.js";
 import { state, LS } from "../store.js";
+import { payoutCard } from "../payout-nudge.js";
 import { COMMISSION_RATE } from "../config.js";
 import { matchCategory, groupSlugOf } from "../categories-data.js";
 import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track, editPhotoWithAI } from "../api.js";
@@ -642,7 +643,8 @@ export default async function render(root, { query = {} } = {}) {
       h("div", { class: "grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center" },
         h("span", { class: "grid h-20 w-20 place-items-center rounded-full bg-wine text-white" }, icon("check", 40)),
         h("h1", { class: HEAD }, first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde."),
-        h("p", { class: "text-muted" }, "Mahallenizdeki komşularınız artık görebilir.")),
+        h("p", { class: "text-muted" }, "Mahallenizdeki komşularınız artık görebilir."),
+        payoutCard()),
       h("div", { class: "shrink-0 space-y-2.5 border-t border-line bg-white px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]" },
         h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: `#/urun/${product.id}` }, "Ürünümü gör"),
         h("button", { type: "button", class: `${PILL} min-h-12 w-full border border-line bg-white text-ink`, onclick: () => { draft = newDraft(); step = 0; save(); track("listing_started"); draw(); } }, "Bir ürün daha koy")),
