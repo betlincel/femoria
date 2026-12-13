@@ -11,6 +11,7 @@ import { navigate, requireAuth } from "../router.js";
 import { assistantEvent } from "../assistant.js";
 import { pageTitle } from "../components.js";
 import { categoryIconName } from "../icons.js";
+import { payoutHint } from "../payout-nudge.js";
 
 const QUICK = {
   buyer: ["Hâlâ var mı?", "Elden teslim olur mu?", "Fiyatta pazarlık var mı?", "Kargo ücreti ne kadar?"],
@@ -165,6 +166,7 @@ export default async function render(root, { params: [id] }) {
       actions.append(h("button", { type: "button", class: btnMain, onclick: () => act(markDelivered, o.id, "order_delivered") }, icon("package", 20), role === "buyer" ? "Teslim aldım" : "Teslim ettim"));
     }
     const row = (a, b) => h("div", { class: "flex justify-between gap-4 py-1.5 text-sm" }, h("span", { class: "text-muted" }, a), h("span", { class: "text-right font-semibold text-ink" }, b));
+    if (role === "seller" && o.status === "teklif" && o.payment_status !== "odendi") actions.prepend(...[payoutHint()].filter(Boolean));
     return h("div", { class: "my-1.5 w-full rounded-2xl border border-line bg-white p-4 shadow-sm" },
       h("div", { class: "mb-1 flex items-center justify-between gap-3" },
         h("span", { class: "flex items-center gap-2 font-display text-lg text-wine" }, icon("receipt", 20), "Sipariş kartı"),

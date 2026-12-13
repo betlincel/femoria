@@ -9,6 +9,7 @@ import { isConfigured } from "../supabase.js";
 import { breadcrumb, emptyBlock } from "../components.js";
 import { cartItems, setQty, setDeliveryChoice, removeFromCart, refreshItem, clearCart, maxQtyOf } from "../cart.js";
 import { requireAuth, navigate } from "../router.js";
+import { remindButton } from "../payout-nudge.js";
 import { shelf, shelfHost, recentlyViewed, byCategories, bySellers } from "../discover.js";
 
 export default async function render(root) {
@@ -97,7 +98,7 @@ export default async function render(root) {
           h("button", { type: "button", class: "w-11 h-11 -mt-2 -mr-2 rounded-full flex items-center justify-center text-muted hover:text-[#9A2E2E] hover:bg-[#FDF0F0] shrink-0", "aria-label": `${it.title} ürününü sepetten çıkar`,
             onclick: () => { removeFromCart(it.id); toast("Ürün sepetten çıkarıldı."); } }, icon("trash", 18))),
         !problem && !payable(it) && Object.keys(info).length
-          ? h("p", { class: "text-sm text-muted m-0" }, "Bu satıcı kartla ödeme almıyor. Sipariş isteği gider, ödemeyi teslimde yaparsınız.") : null,
+          ? h("p", { class: "text-sm text-muted m-0" }, "Bu satıcı henüz kartla ödeme almıyor; ödemeyi teslimde yaparsınız.") : null,
         problem ? h("span", { class: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF0F0] text-[#9A2E2E] text-sm font-medium" }, icon("alert", 14), problem)
           : priceChanged.has(it.id) ? h("span", { class: "inline-flex px-3 py-1 rounded-full bg-wine-soft text-wine text-sm font-medium" }, "Fiyat güncellendi") : null,
         delivery,
@@ -107,6 +108,15 @@ export default async function render(root) {
 
   const row = (label, value, cls = "") => h("div", { class: `flex justify-between gap-3 ${cls}` }, h("span", { class: "text-muted" }, label), h("span", { class: "tabular-nums font-medium text-ink" }, value));
   const primaryBtn = "w-full min-h-[52px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2 disabled:opacity-60";
+
+  // Kartla ödeme almayan satıcıya tek dokunuşla hatırlatma (günde en fazla bir kez; sohbet varsa oraya yazılır)
+  function remindRow(sellerId, list) {
+    const it = list.find((i) => !problemOf(i) && !payable(i));
+    if (!it || !Object.keys(info).length || !sellerId || sellerId === "?") return null;
+    const btn = remindButton({ sellerId, productId: it.id });
+    return h("div", { class: "px-4 py-3 border-t border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-2" },
+      h("span", { class: "text-sm text-muted min-w-0 flex-1 basis-48" }, "Kartla ödemek istiyorsanız satıcıya haber verebilirsiniz."), btn);
+  }
 
   function draw() {
     const items = cartItems();
@@ -144,7 +154,7 @@ export default async function render(root) {
       : offline.length ? h("button", { type: "button", class: cls, disabled: busy, onclick: checkout }, icon("message", 18), busy ? "Gönderiliyor…" : "Siparişi gönder")
       : null;
     const ini = (n) => (n || "K").trim().charAt(0).toLocaleUpperCase("tr-TR");
-    const offlineNote = "Kartla ödeme almayan satıcılara sipariş isteği gider. Satıcı \"Anlaştık\" deyince sipariş kesinleşir, ödemeyi teslimde yaparsınız.";
+    const offlineNote = "Kartla ödeme almayan satıcılarda sipariş sohbetle gider; satıcı \"Anlaştık\" deyince kesinleşir, ödemeyi teslimde yaparsınız.";
 
     body.replaceChildren(h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-start" },
       h("div", { class: "lg:col-span-8 space-y-4 min-w-0" },
@@ -158,6 +168,7 @@ export default async function render(root) {
                 h("div", { class: "text-base font-semibold text-ink truncate" }, info[sellerId]?.full_name || "Komşu")),
               h("span", { class: "text-sm text-muted tabular-nums shrink-0" }, `${list.length} ürün`)),
             h("div", { class: "divide-y divide-line", role: "list" }, list.map(itemRow)),
+            remindRow(sellerId, list),
             list.length > 1 && sub ? h("div", { class: "px-4 py-3 border-t border-line bg-surface/60 flex justify-between text-sm" },
               h("span", { class: "text-muted" }, "Satıcı toplamı"), h("strong", { class: "tabular-nums text-ink" }, formatPrice(sub))) : null);
         }),
