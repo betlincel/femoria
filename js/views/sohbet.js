@@ -6,7 +6,9 @@ import { state } from "../store.js";
 import {
   getConversation, sendMessage, sendVoiceMessage, voiceUrl, transcribeVoice, markRead, subscribeConversation,
   proposeOrder, agreeOrder, cancelOrder, markDelivered, blockUser, reportUser, photoUrl, track, DELIVERY_LABEL,
+  listConversationOffers, subscribeOffers,
 } from "../api.js";
+import { offerCard, offerSheet } from "../offers.js";
 import { navigate, requireAuth } from "../router.js";
 import { assistantEvent } from "../assistant.js";
 import { pageTitle } from "../components.js";
@@ -40,6 +42,8 @@ export default async function render(root, { params: [id] }) {
   const role = conv.iAmBuyer ? "buyer" : "seller";
   const messages = conv.messages;
   const orders = new Map(conv.orders.map((o) => [o.id, o]));
+  // Özel sipariş teklifleri (satıcının hazırladığı); durum sunucu saatine göre gelir
+  let offers = new Map(), offersAt = Date.now();
   // Karşı tarafın en son okuduğu an (okundu işareti için)
   const otherRead = new Date((conv.iAmBuyer ? conv.seller_last_read_at : conv.buyer_last_read_at) || 0).getTime();
   const listEl = h("div", { class: "mx-auto flex w-full max-w-xl flex-col gap-1.5 px-3 py-4", "aria-live": "polite" });
@@ -49,6 +53,13 @@ export default async function render(root, { params: [id] }) {
     id: null, title: conv.product_title || "Kaldırılan ürün", price: conv.product_price,
     category: conv.product_category, photos: [], deleted: true,
   };
+
+  const loadOffers = async () => {
+    const rows = await listConversationOffers(id);
+    offers = new Map(rows.map((o) => [o.id, o])); offersAt = Date.now();
+  };
+  await loadOffers();
+  const openOffer = () => [...offers.values()].find((o) => o.status === "bekliyor" || o.status === "kabul");
 
   const other = conv.other || {};
   const name = other.full_name || "Komşu";
@@ -94,10 +105,24 @@ export default async function render(root, { params: [id] }) {
 
   const chip = "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-wine/30 bg-white px-3.5 text-sm font-semibold text-wine active:bg-wine-soft";
   const quick = h("div", { class: "no-scrollbar flex shrink-0 gap-2 overflow-x-auto bg-white px-3 pb-1 pt-2", role: "group", "aria-label": "Hazır mesajlar" },
+    role === "seller" && !product.deleted ? h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: offerFlow }, icon("tag", 16), "Teklif hazırla") : null,
     product.deleted ? null : h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: orderSheet }, icon("receipt", 16), "Sipariş kartı"),
     QUICK[role].map((q) => h("button", { type: "button", class: chip, onclick: () => send(q, "hazir") }, q)));
 
+  // Platform dışı ödemeyi azaltan nazik uyarı (telefon / IBAN yazılırken; engelleme yok)
+  const hint = h("div", { class: "mx-auto hidden max-w-xl items-start gap-2 px-3 pt-2 text-[13px] leading-snug text-ink", role: "status" },
+    h("span", { class: "mt-0.5 shrink-0 text-wine" }, icon("shield-check", 16)),
+    h("p", { class: "min-w-0 flex-1" }, "Güvenli ödeme için Femoria üzerinden ilerleyin; ",
+      role === "seller" ? "teklif hazırlayabilirsiniz." : "satıcı size sohbetten teklif hazırlayabilir."));
+  const paintHint = () => {
+    const f = shieldCheck(textarea.value);
+    const on = f.includes("iban") || f.includes("telefon");
+    hint.classList.toggle("hidden", !on); hint.classList.toggle("flex", on);
+  };
+  textarea.addEventListener("input", paintHint);
+
   const composer = h("div", { class: "shrink-0 border-t border-line bg-white" },
+    hint,
     quick,
     h("div", { class: "mx-auto flex max-w-xl items-end gap-1 px-2 pt-1 pb-[calc(8px+env(safe-area-inset-bottom))]" }, dictate, recordBtn, h("div", { class: "min-w-0 flex-1" }, textarea), sendBtn));
 
@@ -120,6 +145,11 @@ export default async function render(root, { params: [id] }) {
       read ? h("span", { class: "absolute left-[6px] top-0" }, icon("check", 14)) : null);
   };
   function bubble(m) {
+    if (m.kind === "sistem" && m.custom_offer_id) {
+      const o = offers.get(m.custom_offer_id);
+      return o ? offerCard(o, { role, fetchedAt: offersAt, onChange: refreshOffers })
+        : h("div", { class: "mx-auto my-1 max-w-[85%] rounded-full bg-white px-3 py-1.5 text-center text-xs text-muted shadow-sm" }, "Özel sipariş teklifi");
+    }
     if (m.kind === "sistem") return h("div", { class: "mx-auto my-1 max-w-[85%] rounded-full bg-white px-3 py-1.5 text-center text-xs text-muted shadow-sm" }, m.body);
     if (m.kind === "siparis") return orderCard(orders.get(m.order_id), m);
     const mine = m.sender_id === me;
@@ -170,7 +200,7 @@ export default async function render(root, { params: [id] }) {
         h("span", { class: "flex items-center gap-2 font-display text-lg text-wine" }, icon("receipt", 20), "Sipariş kartı"),
         h("span", { class: `rounded-full px-2.5 py-1 text-xs font-bold ${tone}` }, statusText)),
       h("div", { class: "divide-y divide-line" },
-        row("Ürün", product.title),
+        row("Ürün", o.item_title || product.title),
         row("Adet", String(o.quantity)),
         row("Tutar", `${formatPrice(o.unit_price)} × ${o.quantity} = ${formatPrice(o.unit_price * o.quantity)}`),
         row("Teslim", DELIVERY_LABEL[o.delivery]),
@@ -209,6 +239,7 @@ export default async function render(root, { params: [id] }) {
     if (m.sender_id !== me) markRead(id);
     draw();
     scroller.scrollTop = scroller.scrollHeight;
+    if (m.custom_offer_id && !offers.has(m.custom_offer_id)) refreshOffers(); // yeni teklif kartı geldi
   }
 
   // ---------- Gönderme ----------
@@ -227,9 +258,9 @@ export default async function render(root, { params: [id] }) {
         "Yine de gönder", "Vazgeç");
       if (!goOn) return;
     }
-    textarea.value = ""; fit(); paintSend();
+    textarea.value = ""; fit(); paintSend(); paintHint();
     try { upsert(await sendMessage(id, { body, kind })); }
-    catch (e) { textarea.value = body; fit(); paintSend(); toast(e.message?.includes("row-level") ? "Bu kişiye mesaj gönderilemiyor." : "Gönderilemedi, tekrar dener misiniz?"); }
+    catch (e) { textarea.value = body; fit(); paintSend(); paintHint(); toast(e.message?.includes("row-level") ? "Bu kişiye mesaj gönderilemiyor." : "Gönderilemedi, tekrar dener misiniz?"); }
   }
 
   let recorder = null;
@@ -304,6 +335,21 @@ export default async function render(root, { params: [id] }) {
     ));
   }
 
+  // ---------- Özel sipariş teklifi ----------
+  async function refreshOffers() {
+    try { await loadOffers(); } catch { /* eski görünüm kalır */ }
+    draw();
+  }
+  async function offerFlow() {
+    if (product.deleted) return;
+    if (openOffer()) return toast("Bu sohbette açık bir teklifiniz var. Yenisini hazırlamak için önce onu geri çekin.");
+    if (!state.profile?.payout_ready) {
+      if (await ask("Önce ödeme hesabınızı tanımlayın", "Alıcı teklifi kabul edince ödemeyi size aktarabilmemiz için ödeme hesabınız (IBAN) gerekiyor. Birkaç dakikanızı alır.", "Ödeme hesabına git", "Şimdi değil")) navigate("/odeme-hesabi");
+      return;
+    }
+    offerSheet({ conversationId: id, productTitle: product.title, onCreated: async () => { await refresh(); } });
+  }
+
   // ---------- Kalkan menüsü ----------
   function shieldMenu() {
     sheet("Güvenliğiniz için", (close) => h("div", { class: "stack" },
@@ -330,6 +376,7 @@ export default async function render(root, { params: [id] }) {
     if (!fresh) return;
     messages.splice(0, messages.length, ...fresh.messages);
     fresh.orders.forEach((o) => orders.set(o.id, o));
+    await loadOffers().catch(() => {});
     draw();
     scroller.scrollTop = scroller.scrollHeight;
   }
@@ -342,7 +389,9 @@ export default async function render(root, { params: [id] }) {
     onMessage: upsert,
     onOrder: (o) => { orders.set(o.id, o); draw(); },
   });
+  const unsubOffers = subscribeOffers(id, refreshOffers);
   return () => {
+    if (typeof unsubOffers === "function") unsubOffers();
     vv?.removeEventListener("resize", fitView);
     vv?.removeEventListener("scroll", fitView);
     if (typeof unsub === "function") unsub();

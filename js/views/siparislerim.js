@@ -162,7 +162,7 @@ export default async function render(root, { query }) {
   }
 
   function orderCard(o, asSeller) {
-    const title = o.products?.title || o.conversations?.product_title || "Ürün";
+    const title = o.item_title || o.products?.title || o.conversations?.product_title || "Ürün";
     const photo = o.products?.photos?.[0];
     const st = stepState(o);
     const total = Number(o.unit_price) * o.quantity;
@@ -235,6 +235,7 @@ export default async function render(root, { query }) {
           h("a", { class: "w-20 h-20 rounded-xl overflow-hidden bg-surface border border-line shrink-0 flex items-center justify-center text-muted", href: o.product_id ? `#/urun/${o.product_id}` : null, "aria-hidden": "true", tabindex: "-1" },
             photo ? h("img", { src: photoUrl(photo), alt: "", class: "w-full h-full object-cover" }) : icon(categoryIconName(o.products?.category || o.conversations?.product_category), 26)),
           h("div", { class: "flex-1 min-w-0 space-y-1" },
+            o.custom_offer_id ? h("span", { class: "inline-flex items-center gap-1 rounded-full bg-wine-soft px-2.5 py-0.5 text-xs font-bold text-wine" }, icon("tag", 12), "Özel sipariş") : null,
             h("div", { class: "text-[15px] leading-snug font-semibold text-ink line-clamp-2 break-words" }, title),
             h("div", { class: "text-sm text-muted" }, `${o.quantity} adet · ${o.delivery === "kargo" ? "Kargo" : "Elden teslim"}`),
             h("div", { class: "text-sm text-ink" }, asSeller ? "Alıcı: " : "Satıcı: ", h("strong", { class: "font-semibold" }, o.other_name)),
