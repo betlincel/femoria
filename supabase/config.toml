@@ -72,3 +72,6 @@ verify_jwt = false
 # Zamanlayıcı: pg_cron çağırır, x-cron-secret başlığıyla korunur (JWT yok)
 [functions.zamanlayici]
 verify_jwt = false
+
+[functions.bildirim-tercih]
+verify_jwt = false

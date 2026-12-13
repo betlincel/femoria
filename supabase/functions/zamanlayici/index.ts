@@ -4,7 +4,9 @@
 //      (bir gün önce satıcıya hatırlatma).
 //   3) Otomatik onay: kargoya verildikten CONFIRM_DAYS gün sonra, alıcı sorun bildirmediyse ödeme
 //      satıcıya aktarılır (iki gün önce alıcıya hatırlatma).
-//   4) E-posta: bildirim kuyruğundaki iletileri gönderir (Resend).
+//   4) Ödeme hesabı hatırlatması: ürünü yayında, ödeme hesabı kapalı satıcıya bir kez (SQL: remind_payout_setup).
+//   5) E-posta: bildirim kuyruğundaki iletileri gönderir (Resend); kullanıcının kategori tercihine uyar,
+//      zorunlu (işlemsel) iletiler hariç; tek tıkla kapatma bağlantısı ve List-Unsubscribe başlığı ekler.
 // Gizli değerler: ZAMANLAYICI_SECRET (zorunlu), SITE_URL, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM,
 //                 SHIP_DAYS (varsayılan 5), CONFIRM_DAYS (varsayılan 7) + iyzico anahtarları.
 
@@ -13,7 +15,8 @@ import { json } from "../_shared/cors.ts";
 import { secretEquals } from "../_shared/secure.ts";
 import { iyzicoConfigured } from "../_shared/iyzico.ts";
 import { approveOrder, finalizeCheckout, refundOrder, releaseCheckoutStock } from "../_shared/orders.ts";
-import { mailConfigured, sendMail } from "../_shared/mail.ts";
+import { mailConfigured, sendMail, type MailOpts } from "../_shared/mail.ts";
+import { makeUnsubToken, PREF_CATEGORIES, type PrefCategory } from "../_shared/unsub.ts";
 
 const SECRET = Deno.env.get("ZAMANLAYICI_SECRET") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/#.*$/, "");
@@ -103,39 +106,84 @@ async function autoConfirm(log: string[]) {
   }
 }
 
-// 4) E-postalar
+// 4) Ödeme hesabı hatırlatması (en fazla bir kez; ilk ürününü yayınlayalı 3 gün geçmiş satıcılar)
+async function payoutNudge(log: string[]) {
+  const { data, error } = await db.rpc("remind_payout_setup", { p_limit: 100 });
+  if (error) throw new Error(error.message);
+  if (Number(data) > 0) log.push(`ödeme hesabı hatırlatması: ${data}`);
+}
+
+// 5) E-postalar
+// Tür → kategori: SQL'deki notification_category() ile aynı olmalı
+const categoryOf = (kind: string) =>
+  ({ mesaj: "mesaj", teklif: "teklif", ozel_teklif: "teklif", fiyat_dustu: "fiyat", oneri: "oneri", hos_geldin: "hesap", yonetici_sorun: "yonetim" } as Record<string, string>)[kind] ?? "siparis";
+// Kullanıcı kapatsa da giden işlemsel/güvenlik iletileri: SQL'deki notification_mandatory() ile aynı
+const MANDATORY = new Set(["iptal", "sorun", "odeme_hesabi", "ilan", "yonetici_sorun"]);
+// Doğrulanmamış adrese gönderilmeyenler (başkası adına kayıt yapılıp spam gönderilmesin)
+const NEEDS_VERIFIED = new Set(["hos_geldin", "oneri"]);
+const FN_URL = `${Deno.env.get("SUPABASE_URL") ?? ""}/functions/v1/bildirim-tercih`;
+
+async function mailOptions(n: Record<string, any>): Promise<MailOpts> {
+  const cat = categoryOf(n.kind);
+  const mandatory = MANDATORY.has(n.kind);
+  const opts: MailOpts = { mandatory, commercial: cat === "oneri" };
+  if (SITE_URL) opts.prefsUrl = `${SITE_URL}#/ayarlar?bolum=bildirim`;
+  if (n.kind === "hos_geldin" && SITE_URL) {
+    opts.actions = [{ label: "Alışverişe başla", url: `${SITE_URL}#/urunler` }, { label: "Mağazamı aç", url: `${SITE_URL}#/sat` }];
+  }
+  if (!mandatory && n.user_id && PREF_CATEGORIES.includes(cat as PrefCategory) && Deno.env.get("SUPABASE_URL")) {
+    const t = await makeUnsubToken(SECRET, n.user_id, cat as PrefCategory);
+    if (t) opts.unsubUrl = `${FN_URL}?t=${t}`;
+  }
+  return opts;
+}
+
 async function sendEmails(log: string[]) {
   if (!mailConfigured()) { log.push("e-posta: RESEND_API_KEY yok, gönderilmedi"); return; }
   // 3 günden eski gönderilmemiş bildirimler artık gönderilmez
   await db.from("notifications").update({ sent_at: new Date().toISOString(), error: "eskidi" }).is("sent_at", null).lt("created_at", ago(3 * DAY));
-  const { data: list } = await db.from("notifications").select("*").is("sent_at", null).lt("attempts", 5).order("created_at").limit(40);
-  const emailOf = new Map<string, string | null>();
+  const { data: list } = await db.from("notifications").select("*").is("sent_at", null).lt("attempts", 5).order("created_at").limit(120);
+  let sent = 0; // doğrulama bekleyenler sırayı tıkamasın: 120 satır taranır, en fazla 40 gönderilir
+  const userOf = new Map<string, { email: string | null; verified: boolean }>();
+  const allowedOf = new Map<string, boolean>();
   for (const n of list ?? []) {
+    if (sent >= 40) break;
     let to: string | null = null, skip: string | null = null;
     if (!n.user_id) {
       to = ADMIN_EMAIL || null;
       if (!to) skip = "ADMIN_EMAIL yok";
     } else {
-      const { data: prof } = await db.from("profiles").select("notifications_enabled").eq("id", n.user_id).maybeSingle();
-      if (prof && prof.notifications_enabled === false) skip = "kullanıcı kapattı";
+      // Kategori tercihi gönderim anında yeniden denetlenir (kuyruğa girdikten sonra kapatmış olabilir)
+      const key = `${n.user_id}:${n.kind}`;
+      if (!allowedOf.has(key)) {
+        const { data: ok, error } = await db.rpc("notification_email_allowed", { p_user: n.user_id, p_kind: n.kind });
+        if (error) { // 0029 henüz uygulanmadıysa eski kural: yalnız ana anahtar
+          const { data: prof } = await db.from("profiles").select("notifications_enabled").eq("id", n.user_id).maybeSingle();
+          allowedOf.set(key, !(prof && prof.notifications_enabled === false) || MANDATORY.has(n.kind));
+        } else allowedOf.set(key, ok === true);
+      }
+      if (!allowedOf.get(key)) skip = "kullanıcı kapattı";
       else {
-        if (!emailOf.has(n.user_id)) {
+        if (!userOf.has(n.user_id)) {
           const { data } = await db.auth.admin.getUserById(n.user_id);
-          emailOf.set(n.user_id, data?.user?.email ?? null);
+          userOf.set(n.user_id, { email: data?.user?.email ?? null, verified: !!data?.user?.email_confirmed_at });
         }
-        to = emailOf.get(n.user_id) ?? null;
+        const u = userOf.get(n.user_id)!;
+        to = u.email;
         if (!to) skip = "e-posta adresi yok";
+        else if (NEEDS_VERIFIED.has(n.kind) && !u.verified) continue; // doğrulanınca gider; 3 gün içinde doğrulanmazsa eskir
       }
     }
     if (skip) { await db.from("notifications").update({ sent_at: new Date().toISOString(), error: skip }).eq("id", n.id); continue; }
     try {
-      await sendMail(to!, n.subject, n.body, n.link && SITE_URL ? `${SITE_URL}#${n.link}` : SITE_URL || null);
+      await sendMail(to!, n.subject, n.body, n.link && SITE_URL ? `${SITE_URL}#${n.link}` : SITE_URL || null, await mailOptions(n));
       await db.from("notifications").update({ sent_at: new Date().toISOString(), attempts: n.attempts + 1, error: null }).eq("id", n.id);
       log.push(`e-posta ${n.kind}`);
     } catch (e) {
       await db.from("notifications").update({ attempts: n.attempts + 1, error: String((e as Error).message).slice(0, 300) }).eq("id", n.id);
       log.push(`e-posta ${n.id}: HATA ${(e as Error).message}`);
     }
+    sent++;
     await new Promise((r) => setTimeout(r, 600)); // Resend hız sınırı
   }
 }
@@ -150,6 +198,7 @@ Deno.serve(async (req) => {
     const { data: freed } = await db.rpc("release_stale_payout_claims");
     if (Number(freed) > 0) l.push(`takılı ödeme kilidi serbest bırakıldı: ${freed}`);
     await db.rpc("purge_rate_hits");
+    await db.rpc("purge_old_notifications"); // 120 günden eski, gönderilmiş bildirimler (0029 yoksa sessizce atlanır)
   });
   if (iyzicoConfigured()) {
     await step("ödemeler", staleCheckouts);
@@ -159,6 +208,7 @@ Deno.serve(async (req) => {
   } else {
     await step("ödemeler", staleCheckouts); // iyzico yoksa yalnız başlatılamamış ödemelerin stoğunu bırakır
   }
+  await step("ödeme hesabı hatırlatma", payoutNudge);
   await step("e-posta", sendEmails);
   return json({ ok: true, log });
 });
