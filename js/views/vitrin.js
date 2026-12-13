@@ -205,7 +205,7 @@ const CAT_SHELF = {
 export default async function render(root) {
   const stops = [];
   const KEYS = ["drop", "foryou", "near", "fresh", "best", "sellers", "budget", "followed", "recent"];
-  const slots = Object.fromEntries(["circles", "style", "gallery", "extras", "cats", "collections", ...KEYS].map((k) => [k, h("div")]));
+  const slots = Object.fromEntries(["circles", "style", "gallery", "extras", "cats", "collections", "yazilar", ...KEYS].map((k) => [k, h("div")]));
   const secs = Object.fromEntries(KEYS.map((k) => [k, h("section", { class: WRAP + " w-full" }, slots[k])]));
   const shown = new Set(); // başka bantta gösterilen ürünler: tekrar çıkmasın
 
@@ -295,7 +295,20 @@ export default async function render(root) {
           h("div", {}, h("h3", { class: "font-display text-xl font-semibold text-ink" }, "Femoria nasıl kullanılır?"),
             h("p", { class: "mt-1 text-base text-muted" }, "Sesli anlatımlı adım adım rehber, komisyon tablosu ve sık sorulanlar."))),
         h("a", { href: "#/rehber", "data-highlight": "rehber", class: "px-6 min-h-[48px] rounded-full border border-wine text-wine text-base font-semibold hover:bg-wine-soft transition-colors whitespace-nowrap shrink-0 inline-flex items-center" }, "Rehberi aç"))),
+
+    // 12. Satmak isteyenler için yazılar (en sonda; gevşek yüklenir)
+    h("section", { class: WRAP + " w-full", "aria-label": "Satmak isteyenler için yazılar" }, slots.yazilar),
   ));
+
+  // ---------- Satmak isteyenler için yazılar: yazı verisi ve kart, ana sayfa açıldıktan sonra yüklenir ----------
+  Promise.all([import("../yazilar-data.js"), import("./yazilar.js")]).then(([data, view]) => {
+    const picks = ["el-isi-urun-fiyati-nasil-hesaplanir", "evde-urun-fotografi-nasil-cekilir", "evde-el-isi-satmaya-nereden-baslanir"].map(data.bySlug).filter(Boolean);
+    if (picks.length < 2) return;
+    slots.yazilar.replaceChildren(
+      head({ title: "Satmak isteyenler için", sub: "Fiyat, fotoğraf ve güvenli satış üzerine kısa yazılar", href: "#/yazilar" }),
+      h("div", { class: "grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4" }, picks.map((a) => view.articleCard(a))),
+      h("a", { href: "#/fiyat-hesaplayici", class: "mt-3 inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-wine sm:mt-4" }, "Fiyat hesaplayıcıyı dene", icon("chevron-right", 16)));
+  }).catch(() => {});
 
   // ---------- Kategoriler: yuvarlak şerit + "Tarzını bul" ----------
   let groups = [];

@@ -56,3 +56,10 @@
   .cat-ph-disc { position: relative; width: 5.5rem; height: 5.5rem; border-radius: 9999px; background: rgb(255 255 255 / .95); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 4px rgb(255 255 255 / .6); }
   .cat-ph-disc svg { width: 2.5rem; height: 2.5rem; }
 }
+
+/* Yazılar: yazdırırken üst çubuk, alt menü, altbilgi ve yardımcı öğeler gizlenir */
+@media print {
+  body[data-screen="yazilar"] #site-header, body[data-screen="yazilar"] #site-footer, body[data-screen="yazilar"] #bottom-nav,
+  body[data-screen="yazilar"] #route-bar { display: none !important; }
+  body[data-screen="yazilar"] .app { max-width: none; padding: 0; }
+}

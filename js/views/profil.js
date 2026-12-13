@@ -49,6 +49,7 @@ function linkList() {
     group("Hesap ve yardım",
       state.user ? row("#/ayarlar", "settings", "Ayarlar") : null,
       row("#/rehber", "book", "Femoria'yı nasıl kullanırım?"),
+      row("#/yazilar", "sparkles", "Yazılar ve ipuçları", "Satış, fiyat ve fotoğraf rehberleri"),
       row("#/destek", "message", "Yardım ve destek"),
       state.user ? row(null, "logout", "Çıkış yap", null, { danger: true, onclick: async () => { await signOut(); toast("Çıkış yaptınız."); navigate("/"); } }) : null),
   );
