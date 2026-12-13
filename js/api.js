@@ -748,3 +748,41 @@ export async function editPhotoWithAI({ image, action, style = null, custom = ""
   if (!data?.image) throw new Error("Yapay zeka görsel döndürmedi. Tekrar deneyin.");
   return data.image;
 }
+
+// =====================================================================
+// Özel sipariş / teklif akışı (migration 20261206000027). Tablo: custom_offers
+// (public.offers alıcı pazarlığıdır; bunlar satıcının sohbette hazırladığı teklifler)
+// =====================================================================
+export async function createOffer(conversationId, { title, description = "", price, shippingMode = "dahil", shippingFee = 0, readyDays, validDays }) {
+  need();
+  return supabase.rpc("create_offer", {
+    p_conversation_id: conversationId, p_title: title, p_description: description, p_price: price,
+    p_shipping_mode: shippingMode, p_shipping_fee: shippingMode === "alici" ? shippingFee : 0, p_ready_days: readyDays, p_valid_days: validDays,
+  }).then(ok);
+}
+export const withdrawOffer = (offerId) => supabase.rpc("withdraw_offer", { p_offer_id: offerId }).then(ok);
+export const rejectOffer = (offerId) => supabase.rpc("reject_offer", { p_offer_id: offerId }).then(ok);
+
+/** Sohbetin teklifleri (durum sunucu saatine göre hesaplı; yeni → eski). Migration yoksa boş liste. */
+export async function listConversationOffers(conversationId) {
+  if (!isConfigured) return [];
+  const { data, error } = await supabase.rpc("list_custom_offers", { p_conversation_id: conversationId });
+  return error ? [] : data || [];
+}
+export async function getCustomOffer(offerId) {
+  need();
+  const rows = await supabase.rpc("list_custom_offers", { p_offer_id: offerId }).then(ok);
+  return rows?.[0] || null;
+}
+/** Teklifle ödeme: istemci yalnız teklif kimliği ve teslimat adresini gönderir; fiyat sunucuda okunur. */
+export const startOfferCheckout = (offerId, address) =>
+  payFn({ mode: "offer_checkout", offer_id: offerId, address, return_url: location.origin + location.pathname });
+
+/** Sohbetteki teklif değişikliklerini dinler (yeni teklif, geri çekme, ret, satın alma) */
+export function subscribeOffers(conversationId, onChange) {
+  if (!isConfigured) return () => {};
+  const ch = supabase.channel(`offers-${conversationId}-${Math.random().toString(36).slice(2, 8)}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "custom_offers", filter: `conversation_id=eq.${conversationId}` }, () => onChange())
+    .subscribe();
+  return () => supabase.removeChannel(ch);
+}

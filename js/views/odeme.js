@@ -4,7 +4,8 @@
 import { h, loading, emptyState, toast, icon, withIcon, formatPrice, safePaymentUrl } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
-import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCheckout, track } from "../api.js";
+import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCheckout, startOfferCheckout, getCustomOffer, track } from "../api.js";
+import { offerTotal, shippingText, leftText } from "../offers.js";
 import { breadcrumb, emptyBlock } from "../components.js";
 import { cartItems } from "../cart.js";
 import { requireAuth } from "../router.js";
@@ -12,36 +13,47 @@ import { loadProvinces } from "../tr-locations.js";
 
 const FIELD = "w-full min-h-[52px] px-4 rounded-xl border border-line bg-white text-base text-ink focus:outline-none focus:border-wine focus-visible:ring-2 focus-visible:ring-wine/25 disabled:opacity-60";
 
-export default async function render(root) {
-  if (!requireAuth("/odeme")) return;
+export default async function render(root, { query = {} } = {}) {
+  const offerId = /^[0-9a-f-]{36}$/i.test(query.teklif || "") ? query.teklif : null; // özel sipariş teklifiyle ödeme
+  if (!requireAuth(offerId ? `/odeme?teklif=${offerId}` : "/odeme")) return;
   const body = h("div", {}, loading());
   const bar = h("div", { class: "tw-scope fixed left-0 right-0 bottom-14 md:bottom-0 z-30 lg:hidden", hidden: true });
   const fab = document.getElementById("assistant-fab"); // yapışık çubuğun üstüne binmesin
   // Adım göstergesi: Sepet → Teslimat → Ödeme
   const stepper = h("ol", { class: "list-none p-0 m-0 mb-5 flex items-center gap-2 text-sm", "aria-label": "Ödeme adımları" },
-    [["Sepet", "done"], ["Teslimat", "now"], ["Ödeme", "next"]].map(([l, st], i) => h("li", { class: "flex items-center gap-2 flex-1 min-w-0", "aria-current": st === "now" ? "step" : null },
+    [[offerId ? "Teklif" : "Sepet", "done"], ["Teslimat", "now"], ["Ödeme", "next"]].map(([l, st], i) => h("li", { class: "flex items-center gap-2 flex-1 min-w-0", "aria-current": st === "now" ? "step" : null },
       h("span", { class: `w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${st === "next" ? "bg-surface border border-line text-muted" : "bg-wine text-white"}` }, st === "done" ? icon("check", 14) : String(i + 1)),
       h("span", { class: `font-medium truncate ${st === "next" ? "text-muted" : "text-ink"}` }, l),
       i < 2 ? h("span", { class: `flex-1 h-0.5 rounded-full ${st === "next" ? "bg-line" : "bg-wine"}` }) : null)));
   root.append(h("div", { class: "tw-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-36 lg:pb-8 w-full" },
-    h("div", { class: "mb-3 hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Sepetim", "#/sepet"], ["Ödeme"])),
+    h("div", { class: "mb-3 hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], offerId ? ["Mesajlarım", "#/mesajlar"] : ["Sepetim", "#/sepet"], ["Ödeme"])),
     h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink mb-4" }, "Ödeme"),
     stepper,
     body), bar);
 
   // Sepetteki ürünlerin güncel hali; yalnız online ödeme alan satıcıların ürünleri
-  const cart = cartItems();
+  const cart = offerId ? [] : cartItems();
   const ids = cart.map((i) => i.id);
-  let fresh = [], info = {}, offers = {}, provinces = [];
+  let fresh = [], info = {}, offers = {}, provinces = [], custom = null;
   try {
+    if (offerId) {
+      // Özel sipariş: fiyat/kargo sunucudaki teklif kaydından gelir (ödemede sunucu yine kendi kaydını okur)
+      custom = await getCustomOffer(offerId);
+      [fresh, provinces] = await Promise.all([custom?.product_id ? getProductsByIds([custom.product_id]) : [], loadProvinces().catch(() => [])]);
+    } else {
     [fresh, provinces] = await Promise.all([getProductsByIds(ids), loadProvinces().catch(() => [])]);
     [info, offers] = await Promise.all([sellerInfo([...new Set(fresh.map((p) => p.seller_id))]), acceptedOffers(ids)]);
+    }
   } catch (e) {
     console.error("[Ödeme]", e);
     body.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6" }, emptyBlock("alert", "Bilgiler alınamadı", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: "inline-flex items-center justify-center px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: () => location.reload() }, "Yeniden dene"))));
     return;
   }
-  const lines = cart.map((it) => {
+  const customLine = custom && custom.buyer_id === state.user.id && custom.status === "bekliyor" ? (() => {
+    const p = fresh[0] || { id: custom.product_id, photos: [], category: null, title: custom.title };
+    return { p: { ...p, title: custom.title }, qty: 1, delivery: custom.shipping_mode === "elden" ? "elden" : "kargo", unit: offerTotal(custom), custom: true };
+  })() : null;
+  const lines = offerId ? (customLine ? [customLine] : []) : cart.map((it) => {
     const p = fresh.find((x) => x.id === it.id);
     if (!p || p.status !== "satista" || p.seller_id === state.user.id || !info[p.seller_id]?.payout_ready) return null;
     const delivery = p.delivery === "ikisi" ? it.choice || "elden" : p.delivery;
@@ -50,6 +62,14 @@ export default async function render(root) {
     return { p, qty, delivery, unit };
   }).filter(Boolean);
 
+  if (!lines.length && offerId) {
+    const why = !custom || custom.buyer_id !== state.user.id ? "Bu teklif bulunamadı."
+      : { satin_alindi: "Bu teklif zaten satın alınmış.", suresi_doldu: "Bu teklifin süresi doldu. Satıcıdan yeni bir teklif isteyebilirsiniz.", geri_cekildi: "Satıcı bu teklifi geri çekti.", reddedildi: "Bu teklifi daha önce kabul etmediniz.", kabul: "Bu teklif için bir ödeme zaten başlatılmış. Yarım kaldıysa birkaç dakika sonra tekrar deneyin." }[custom.status] || "Bu teklif şu an ödemeye uygun değil.";
+    body.replaceChildren(h("div", { class: "max-w-2xl mx-auto rounded-2xl bg-surface border border-line p-6 sm:p-10" }, emptyBlock("alert", "Teklif ödemeye açık değil", why,
+      h("a", { class: "inline-flex items-center justify-center px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", href: custom?.conversation_id && custom.buyer_id === state.user.id ? `#/sohbet/${custom.conversation_id}` : "#/mesajlar" }, "Sohbete dön"))));
+    stepper.style.display = "none";
+    return;
+  }
   if (!lines.length) {
     body.replaceChildren(h("div", { class: "max-w-2xl mx-auto rounded-2xl bg-surface border border-line p-6 sm:p-10" }, emptyBlock("cart", "Kartla ödenecek ürün yok",
       "Sepetinizdeki ürünlerin satıcıları kartla ödeme almıyor ya da ürünler artık satışta değil.",
@@ -106,8 +126,9 @@ export default async function render(root) {
     payBtn.disabled = true; barBtn.disabled = true;
     payBtn.replaceChildren("Güvenli ödeme sayfası açılıyor…"); barBtn.replaceChildren("Açılıyor…");
     try {
-      const res = await startCheckout(lines.map((l) => ({ product_id: l.p.id, qty: l.qty, delivery: l.delivery })), f);
-      LS.set("pending_checkout", { id: res.checkout_id, products: lines.map((l) => l.p.id), at: Date.now() });
+      const res = offerId ? await startOfferCheckout(offerId, f)
+        : await startCheckout(lines.map((l) => ({ product_id: l.p.id, qty: l.qty, delivery: l.delivery })), f);
+      LS.set("pending_checkout", { id: res.checkout_id, products: offerId ? [] : lines.map((l) => l.p.id), at: Date.now() }); // teklifle ödemede sepet ürünleri düşmez
       track("checkout_started", { items: lines.length, total });
       const payUrl = safePaymentUrl(res.payment_page_url); // yalnız iyzico'ya (https) yönlendir
       if (!payUrl) throw new Error("Ödeme sayfası açılamadı. Lütfen yeniden deneyin.");
@@ -153,13 +174,15 @@ export default async function render(root) {
       h("span", { class: "w-14 h-14 rounded-xl overflow-hidden bg-surface border border-line shrink-0 flex items-center justify-center text-muted", "aria-hidden": "true" },
         l.p.photos?.[0] ? h("img", { src: photoUrl(l.p.photos[0]), alt: "", class: "w-full h-full object-cover" }) : icon(categoryIconName(l.p.category), 20)),
       h("span", { class: "flex-1 min-w-0 text-sm" }, h("strong", { class: "block font-semibold text-ink truncate" }, l.p.title),
-        h("span", { class: "text-muted" }, `${l.qty} adet · ${l.delivery === "kargo" ? "Kargo" : "Elden teslim"}${offers[l.p.id] ? " · teklif fiyatı" : ""}`)),
-      h("strong", { class: "font-semibold text-ink tabular-nums shrink-0" }, formatPrice(l.unit * l.qty))))),
+        h("span", { class: "text-muted" }, `${l.qty} adet · ${l.delivery === "kargo" ? "Kargo" : "Elden teslim"}${l.custom ? " · özel sipariş" : ""}${offers[l.p.id] ? " · teklif fiyatı" : ""}`)),
+      h("strong", { class: "font-semibold text-ink tabular-nums shrink-0" }, formatPrice(l.custom ? custom.price : l.unit * l.qty))))),
     h("div", { class: "pt-3 border-t border-line space-y-2 text-base" },
-      sumRow("Kargo", hasCargo ? "Satıcıdan, fiyata dahil" : "—"),
+      offerId ? sumRow("Kargo", shippingText(custom)) : sumRow("Kargo", hasCargo ? "Satıcıdan, fiyata dahil" : "—"),
+      offerId ? sumRow("Hazırlık", `${custom.ready_days} gün`) : null,
+      offerId ? sumRow("Teklif geçerliliği", `${leftText(custom.seconds_left)} kaldı`) : null,
       h("div", { class: "pt-3 border-t border-line flex justify-between items-baseline" },
         h("span", { class: "text-lg font-semibold text-ink" }, "Ödenecek tutar"), h("span", { class: "text-2xl font-bold text-wine tabular-nums" }, formatPrice(total)))),
-    cart.length > lines.length ? h("p", { class: "text-sm text-muted m-0" },
+    !offerId && cart.length > lines.length ? h("p", { class: "text-sm text-muted m-0" },
       "Sepetinizdeki diğer ürünlerin satıcıları kartla ödeme almıyor; onlar sepette kalır.") : null,
   ));
   bar.hidden = false; if (fab) fab.style.display = "none";
