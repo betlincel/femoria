@@ -185,14 +185,14 @@ export function productCard(p) {
   const tag = sold ? ["Satıldı", "bg-ink/90 text-white"] : lastOnes ? [stock === 1 ? "Son 1 adet" : `Son ${stock} adet`, "bg-[#9A2E2E] text-white"] : isNew ? ["Yeni", "bg-wine text-white"] : null;
   const goto = (e) => { e.preventDefault(); location.hash = `#/urun/${p.id}`; };
   return h("article", {
-    class: `tw-scope group bg-white rounded-xl border border-line overflow-hidden flex flex-col min-w-0 transition-all duration-300 ease-out motion-reduce:transition-none ${sold ? "opacity-90" : "hover:shadow-[0_12px_28px_-8px_rgba(110,30,57,0.14)] hover:border-wine/35"}`,
+    class: `tw-scope group bg-white rounded-none border border-line overflow-hidden flex flex-col min-w-0 transition-all duration-300 ease-out motion-reduce:transition-none ${sold ? "opacity-90" : "hover:shadow-[0_12px_28px_-8px_rgba(110,30,57,0.14)] hover:border-wine/35"}`,
     "data-card-state": sold ? "sold" : own ? "seller-owned" : "default",
   },
     h("div", { class: "relative aspect-[4/5] bg-surface overflow-hidden" },
       h("a", { href: `#/urun/${p.id}`, class: "block w-full h-full active:opacity-90 transition-opacity", "aria-label": `${p.title} detayını aç` },
         url ? softImage(h("img", { src: url, alt: p.title, loading: "lazy", decoding: "async", class: `w-full h-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none ${sold ? "opacity-55 grayscale-[40%]" : "group-hover:scale-105"}` }))
           : categoryPlaceholder(p.category, p.title)),
-      tag ? h("span", { class: `absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-semibold shadow-xs pointer-events-none ${tag[1]}` }, tag[0]) : null,
+      tag ? h("span", { class: `absolute top-2 left-2 px-2 py-0.5 rounded-none text-[11px] font-semibold shadow-xs pointer-events-none ${tag[1]}` }, tag[0]) : null,
       dLabel && !sold ? h("span", { class: "absolute bottom-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-white/95 text-ink text-[11px] font-medium shadow-xs pointer-events-none" }, dLabel) : null,
       aiEdited && !sold ? h("span", { title: "Bu ürünün görselleri yapay zeka ile düzenlenmiştir.", "aria-label": "Yapay zeka ile düzenlenmiş görsel", class: "absolute bottom-2 right-2 w-6 h-6 inline-flex items-center justify-center rounded-full bg-white/95 text-wine shadow-xs pointer-events-none" }, icon("sparkles", 13)) : null,
       own ? null : favButton(p.id, { bare: true, cls: "absolute top-1 right-1 w-11 h-11 rounded-full flex items-center justify-center text-ink/80 hover:text-wine active:scale-90 transition-all duration-200 cursor-pointer [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_svg]:drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]" })),

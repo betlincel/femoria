@@ -41,7 +41,7 @@ function head({ title, sub, href, extra }) {
 const skelRow = (n = 4) => h("div", { class: "animate-pulse", "aria-hidden": "true" },
   h("div", { class: "h-6 w-44 rounded-md bg-line mb-4" }),
   h("div", { class: "flex gap-3 sm:gap-5 overflow-hidden -mx-4 px-4 sm:mx-0 sm:px-0" }, Array.from({ length: n }, () => h("div", { class: "w-[42vw] min-w-[148px] max-w-[200px] sm:w-[240px] sm:max-w-none shrink-0" },
-    h("div", { class: "aspect-square rounded-xl bg-line" }), h("div", { class: "h-3 w-3/4 rounded bg-line mt-3" }), h("div", { class: "h-3 w-1/3 rounded bg-line mt-2" })))));
+    h("div", { class: "aspect-square rounded-none bg-line" }), h("div", { class: "h-3 w-3/4 rounded bg-line mt-3" }), h("div", { class: "h-3 w-1/3 rounded bg-line mt-2" })))));
 const skelCircles = () => h("div", { class: "flex gap-3 overflow-hidden animate-pulse -mx-4 px-4 sm:mx-0 sm:px-0", "aria-hidden": "true" },
   Array.from({ length: 7 }, () => h("div", { class: "flex flex-col items-center gap-2 w-[84px] shrink-0" }, h("div", { class: "w-[78px] h-[60px] bg-line" }), h("div", { class: "h-2.5 w-12 rounded bg-line" }))));
 
