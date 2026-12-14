@@ -79,3 +79,7 @@ verify_jwt = false
 # Web push gönderici: pg_cron / veritabanı tetikleyicisi çağırır, x-cron-secret başlığıyla korunur (JWT yok)
 [functions.push-gonder]
 verify_jwt = false
+
+# Ürün denetimi (yapay zekâ): yalnız giriş yapmış satıcı; işlev içinde çağıranın ürünün sahibi olduğu da denetlenir
+[functions.urun-denetim]
+verify_jwt = true

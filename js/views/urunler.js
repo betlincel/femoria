@@ -172,7 +172,7 @@ export default async function render(root, { query }) {
     const tree = categoryTree(categories);
     const group = tree.find((g) => f.cats.some((s) => s === g.slug || g.children.some((k) => k.slug === s)));
     const chip = (label, on, onclick) => h("button", { type: "button", "aria-pressed": String(on), onclick: () => { onclick(); update(); },
-      class: `shrink-0 px-4 min-h-[44px] rounded-full border text-sm font-medium whitespace-nowrap transition-all active:scale-95 ${on ? "bg-wine border-wine text-white" : "bg-white border-line text-ink active:bg-surface"}` }, label);
+      class: `shrink-0 px-4 min-h-[44px] rounded-[2px] border text-sm font-medium whitespace-nowrap transition-all active:scale-95 ${on ? "bg-wine border-wine text-white" : "bg-white border-line text-ink active:bg-surface"}` }, label);
     const items = [chip("Tümü", !f.cats.length, () => { f.cats = []; })];
     if (group && group.children.length) {
       items.push(chip(`Tüm ${group.name}`, f.cats.includes(group.slug), () => { f.cats = [group.slug]; }));

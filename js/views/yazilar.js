@@ -28,7 +28,7 @@ function setMeta(title, description) {
 export function articleCard(a, { compact = false } = {}) {
   return h("a", { href: `#/yazilar/${a.slug}`, class: "group flex h-full flex-col rounded-2xl border border-line bg-white p-4 sm:p-5 transition-colors hover:border-wine/40 active:bg-wine-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine" },
     h("div", { class: "mb-3 flex items-center gap-2" },
-      h("span", { class: "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-wine-soft text-wine" }, icon(catIcon(a.category), 18)),
+      h("span", { class: "grid h-9 w-9 shrink-0 place-items-center rounded-[2px] bg-wine-soft text-wine" }, icon(catIcon(a.category), 18)),
       h("span", { class: "text-xs font-semibold text-wine" }, a.category)),
     h("h3", { class: "font-display text-lg font-semibold leading-snug text-ink group-hover:text-wine" }, a.title),
     compact ? null : h("p", { class: "mt-2 line-clamp-3 text-sm leading-relaxed text-muted" }, a.summary),
@@ -124,7 +124,7 @@ function listPage(root, query) {
   const countEl = h("p", { class: "text-sm text-muted", "aria-live": "polite" });
 
   const chip = (label) => h("button", { type: "button", "aria-pressed": String(cat === label),
-    class: `min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors ${cat === label ? "border-wine bg-wine text-white" : "border-line bg-white text-ink hover:border-wine"}`,
+    class: `min-h-11 shrink-0 whitespace-nowrap rounded-[2px] border px-4 text-sm font-semibold transition-colors ${cat === label ? "border-wine bg-wine text-white" : "border-line bg-white text-ink hover:border-wine"}`,
     onclick: () => { cat = label; paint(); } }, label);
 
   const matches = (a) => {

@@ -1,11 +1,13 @@
 // "Femoria'yı Nasıl Kullanırım?" rehberi — kullanıcıya yazılmış, komşu diliyle.
 // Yapı: Başlangıç → Alışveriş yapıyorum → Satış yapıyorum → Güvenlik → Sık sorulan sorular.
 // Eski bağlantılar için #satmak, #bulmak ve #mesajlasmak çapaları korunur.
-import { h, speak, withIcon, canSpeak, stopSpeaking } from "../ui.js";
+import { h, icon, speak, withIcon, canSpeak, stopSpeaking } from "../ui.js";
 import { iconSVG } from "../icons.js";
 import { pageTitle } from "../components.js";
 import { docLayout } from "./aydinlatma.js";
 import { track } from "../api.js";
+import { articleCard } from "./yazilar.js";
+import { bySlug } from "../yazilar-data.js";
 import { assistantEvent } from "../assistant.js";
 import { COMMISSION_RATE } from "../config.js";
 
@@ -205,6 +207,21 @@ const NAV = [
 // Okunur tipografi: ~60 karakterlik satır, 16px yazı, rahat satır aralığı (eski .guide biçimlerinin üstüne)
 const ARTICLE = "guide mx-auto lg:mx-0 lg:max-w-[68ch] text-base leading-7 text-ink [&_h2]:leading-tight [&_h3]:mb-1.5 [&_h3]:mt-7 [&_h3]:text-[1.1rem] [&_h3]:font-bold [&_h3]:leading-snug [&_h3]:text-wine [&_li]:leading-7 [&_p]:my-3 [&_a:not(.btn)]:font-semibold [&_a:not(.btn)]:text-wine [&_a:not(.btn)]:underline [&_details]:rounded-xl [&_details]:overflow-hidden [&_section]:mt-8 [&_section]:border-t [&_section]:border-line [&_section]:pt-2 [&_.tip]:rounded-2xl";
 
+// Satmak isteyenler için yazılar: ana sayfadaki bant buraya taşındı
+const PICKS = ["el-isi-urun-fiyati-nasil-hesaplanir", "evde-urun-fotografi-nasil-cekilir", "evde-el-isi-satmaya-nereden-baslanir"];
+function articlesSection() {
+  const picks = PICKS.map(bySlug).filter(Boolean);
+  if (!picks.length) return null;
+  return h("section", { class: "tw-scope mx-auto my-5 max-w-[60ch] lg:mx-0 lg:max-w-none", "aria-labelledby": "rehber-yazilar" },
+    h("div", { class: "mb-3 flex items-end justify-between gap-3" },
+      h("div", { class: "min-w-0" },
+        h("h2", { id: "rehber-yazilar", class: "font-display text-xl font-semibold text-ink" }, "Yazılar ve ipuçları"),
+        h("p", { class: "mt-1 text-sm text-muted" }, "Fiyat, fotoğraf ve güvenli satış üzerine kısa yazılar")),
+      h("a", { href: "#/yazilar", class: "inline-flex min-h-[44px] shrink-0 items-center gap-0.5 whitespace-nowrap text-sm font-semibold text-wine hover:underline" }, "Tüm yazılar", icon("chevron-right", 16))),
+    h("div", { class: "grid grid-cols-1 gap-3 md:grid-cols-2" }, picks.map((a) => articleCard(a))),
+    h("a", { href: "#/fiyat-hesaplayici", class: "mt-2 inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-wine" }, "Fiyat hesaplayıcıyı dene", icon("chevron-right", 16)));
+}
+
 export default async function render(root) {
   track("guide_opened");
   const article = h("article", { class: ARTICLE, html: GUIDE });
@@ -216,6 +233,7 @@ export default async function render(root) {
       h("nav", { class: "guide-nav no-scrollbar mx-auto flex max-w-[60ch] flex-nowrap gap-2 overflow-x-auto pb-1 lg:hidden", "aria-label": "Rehber bölümleri" },
         NAV.map(([id, ico, label]) => h("button", { type: "button", class: "guide-chip shrink-0 whitespace-nowrap", onclick: () => jump(id) }, ...withIcon(ico, label)))),
       canSpeak ? h("button", { class: "btn btn-secondary my-3", onclick: () => speak(article.innerText, { force: true }) }, withIcon("volume", "Sesli dinle")) : null,
+      articlesSection(),
     ],
     tail: [h("div", { class: "mt-8 grid max-w-[60ch] gap-3 md:grid-cols-2" },
       h("a", { class: "btn btn-primary btn-xl", href: "#/sat" }, withIcon("camera", "İlk ürünümü koyayım")),

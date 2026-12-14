@@ -159,12 +159,12 @@ export const categoryGlyphSvg = (slug) => GLYPHS[groupOf(slug)];
 export const categoryArtSvg = categoryGlyphSvg;
 export const categoryColors = (slug) => { const [bg, fg] = TINTS[groupOf(slug)]; return [bg, fg]; };
 
-/** Yuvarlak, düz zeminli kategori resmi. size: piksel (varsayılan 56). Resim dairenin %80'ini kaplar. */
-export function categoryBadge(slug, { size = 56, cls = "" } = {}) {
+/** Dikdörtgen, keskin köşeli, düz zeminli kategori resmi. size: yükseklik (piksel); wide: genişlik 1,3 kat. Çizim kutuya sığar (kırpılmaz). */
+export function categoryBadge(slug, { size = 56, wide = false, cls = "" } = {}) {
   const { bg, fg } = categoryTint(slug);
   return h("span", {
-    class: `cat-badge [&_svg]:w-[82%] [&_svg]:h-[82%] ${cls}`, "aria-hidden": "true",
-    style: { width: `${size}px`, height: `${size}px`, backgroundColor: bg, color: fg },
+    class: `cat-badge [&_svg]:w-[78%] [&_svg]:h-[78%] ${cls}`, "aria-hidden": "true",
+    style: { width: `${wide ? Math.round(size * 1.3) : size}px`, height: `${size}px`, backgroundColor: bg, color: fg },
     html: GLYPHS[groupOf(slug)],
   });
 }
@@ -173,9 +173,7 @@ export function categoryBadge(slug, { size = 56, cls = "" } = {}) {
 const PH_MARKS = '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" class="absolute inset-0 w-full h-full" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
   + '<path d="M14 18c.5 3 1.8 4.4 4.6 4.8-2.8.5-4.1 1.8-4.6 4.6-.5-2.8-1.8-4.1-4.6-4.6 2.8-.4 4.1-1.8 4.6-4.8Z" fill="currentColor" fill-opacity=".35" stroke="none"/>'
   + '<path d="M80 12c.4 2.4 1.4 3.4 3.6 3.8-2.2.4-3.2 1.4-3.6 3.6-.4-2.2-1.4-3.2-3.6-3.6 2.2-.4 3.2-1.4 3.6-3.8Z" fill="currentColor" fill-opacity=".3" stroke="none"/>'
-  + '<path d="M82 78c3 1 5.4 1 8 0M12 80c2.6 1.4 5 1.6 8 .4" stroke-width="1.6" stroke-opacity=".3"/>'
   + '<circle cx="88" cy="46" r="1.6" fill="currentColor" fill-opacity=".3" stroke="none"/><circle cx="9" cy="52" r="1.3" fill="currentColor" fill-opacity=".3" stroke="none"/>'
-  + '<path d="M16 92c20-3 46 2 70-1" stroke-width="1.2" stroke-opacity=".18" stroke-dasharray="1 5"/>'
   + "</svg>";
 const PH_BLOB = '<svg viewBox="0 0 100 100" class="absolute left-1/2 top-1/2 w-[78%] -translate-x-1/2 -translate-y-1/2" aria-hidden="true" focusable="false"><path d="M50 8C72 6 93 24 92 48C91 72 74 93 49 92C25 91 7 74 8 49C9 27 28 10 50 8Z" fill="#fff" fill-opacity=".62"/></svg>';
 
@@ -195,8 +193,8 @@ export function collectionArt(slug, { cls = "" } = {}) {
     h("span", { class: "absolute -right-3 -bottom-3 block w-[56%] sm:w-[46%] lg:w-[50%] aspect-square rotate-6 [&_svg]:w-full [&_svg]:h-full transition-transform duration-300 group-hover:rotate-3 group-hover:scale-105", html: GLYPHS[groupOf(slug)] }));
 }
 
-/** "Tümü" yuvarlağı */
-export function allBadge(size = 56) {
-  return h("span", { class: "cat-badge", "aria-hidden": "true", style: { width: `${size}px`, height: `${size}px`, backgroundColor: "#6E1E39", color: "#fff" },
+/** "Tümü" kutusu */
+export function allBadge(size = 56, { wide = false } = {}) {
+  return h("span", { class: "cat-badge", "aria-hidden": "true", style: { width: `${wide ? Math.round(size * 1.3) : size}px`, height: `${size}px`, backgroundColor: "#6E1E39", color: "#fff" },
     html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>' });
 }
