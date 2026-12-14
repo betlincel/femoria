@@ -72,3 +72,7 @@ verify_jwt = false
 # Zamanlayıcı: pg_cron çağırır, x-cron-secret başlığıyla korunur (JWT yok)
 [functions.zamanlayici]
 verify_jwt = false
+
+# Ürün denetimi (yapay zekâ): yalnız giriş yapmış satıcı; işlev içinde çağıranın ürünün sahibi olduğu da denetlenir
+[functions.urun-denetim]
+verify_jwt = true

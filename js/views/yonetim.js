@@ -4,11 +4,20 @@ import { h, loading, emptyState, formatPrice, toast, ask, icon } from "../ui.js"
 import { pageTitle } from "../components.js";
 import { requireAuth } from "../router.js";
 import { LS } from "../store.js";
-import { isAdmin, adminOverview, adminDisputes, adminCloseDispute, adminReports, adminDismissReport, adminProducts, adminRemoveProduct, adminOrders, photoUrl } from "../api.js";
+import { isAdmin, adminOverview, adminDisputes, adminCloseDispute, adminReports, adminDismissReport, adminProducts, adminRemoveProduct, adminOrders, adminModerationQueue, adminModerationRecent, adminModerateProduct, photoUrl } from "../api.js";
 
-const TABS = [["ozet", "Özet"], ["sorunlar", "Sorunlar"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"]];
+const TABS = [["ozet", "Özet"], ["inceleme", "Ürün incelemesi"], ["sorunlar", "Sorunlar"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"]];
 const date = (d) => new Date(d).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const errMsg = (e) => e?.message || "İşlem yapılamadı.";
+const REJECT_PRESETS = [
+  "Fotoğraflarda ürününüz net görünmüyor. Ürünün kendisini gösteren fotoğraflar ekleyebilirsiniz.",
+  "İlanda telefon, IBAN, sosyal medya ya da başka site yönlendirmesi olmamalı.",
+  "Bu ürün Femoria'da satılamıyor (silah, tütün, alkol, ilaç ya da canlı hayvan gibi).",
+  "Başlık ve açıklama ürünle uyuşmuyor. Ürününüzü adı ve kısa bir açıklamayla anlatabilirsiniz.",
+  "İlan, Femoria'nın el emeği ürün kurallarına uygun görünmüyor.",
+];
+const AI_DECISION = { uygun: "uygun", uygunsuz: "uygunsuz", emin_degil: "emin değil" };
+const LOG_LABEL = { onay: "Onaylandı", ret: "Reddedildi", elle: "Elle incelemeye" };
 
 export default async function render(root, { query }) {
   if (!requireAuth("/yonetim")) return;
@@ -41,6 +50,68 @@ export default async function render(root, { query }) {
 }
 
 const VIEWS = {
+  async inceleme(reload) {
+    const [queue, recent] = await Promise.all([adminModerationQueue(), adminModerationRecent()]);
+    const thumbs = (photos) => h("div", { class: "flex flex-wrap gap-2", "data-photos": "" }, ...(photos?.length
+      ? photos.slice(0, 4).map((ph) => h("a", { href: photoUrl(ph), target: "_blank", rel: "noopener", "aria-label": "Fotoğrafı büyük aç" },
+        h("img", { src: photoUrl(ph), alt: "", loading: "lazy", class: "h-24 w-24 rounded-lg border border-line object-cover" })))
+      : [h("span", { class: "small muted" }, "Fotoğraf yok")]));
+
+    const queueCard = (p) => {
+      const select = h("select", { class: "input", "aria-label": "Ret nedeni" }, ...REJECT_PRESETS.map((t) => h("option", { value: t }, t)));
+      const custom = h("input", { class: "input", type: "text", maxlength: "300", placeholder: "İsterseniz kendi nedeninizi yazın", "aria-label": "Kendi ret nedeniniz" });
+      const done = async (decision, reason) => {
+        try { await adminModerateProduct(p.id, decision, reason); toast(decision === "onayla" ? "Ürün yayına alındı, satıcıya bildirim gitti." : "Ürün reddedildi, satıcıya bildirim gitti."); reload(); }
+        catch (e) { toast(errMsg(e)); }
+      };
+      return h("div", { class: "card stack", "data-queue-item": p.id },
+        h("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px" } }, h("strong", {}, p.title), h("strong", {}, formatPrice(p.price))),
+        h("div", { class: "small muted" }, `${p.seller_name || "—"} · ${p.category} · ${date(p.submitted_at)}`),
+        h("div", {}, p.manual ? h("span", { class: "chip chip-warn" }, "Sizin kararınızı bekliyor") : h("span", { class: "chip" }, "Yapay zekâ sırasında"),
+          p.ai_decision ? [" ", h("span", { class: "chip" }, `yapay zekâ: ${AI_DECISION[p.ai_decision] || p.ai_decision}`)] : null,
+          ...(p.ai_flagged || []).map((f) => [" ", h("span", { class: "chip chip-warn" }, String(f).replace(/_/g, " "))]),
+          p.ai_suggested_category ? [" ", h("span", { class: "chip" }, `önerilen tür: ${p.ai_suggested_category}`)] : null),
+        thumbs(p.photos),
+        p.description ? h("p", { style: { margin: 0, whiteSpace: "pre-line", overflowWrap: "anywhere" } }, p.description) : h("p", { class: "small muted" }, "Açıklama yok"),
+        (p.ai_reasons?.length || p.ai_error) ? h("div", { class: "small", "data-ai-note": "" }, h("strong", {}, "Yapay zekâ notu: "),
+          (p.ai_reasons || []).join(" · ") || (p.ai_error ? `Hata: ${p.ai_error}` : "")) : null,
+        h("div", { class: "stack" }, select, custom),
+        h("div", { class: "btn-row" },
+          h("button", { type: "button", class: "btn btn-primary", onclick: () => done("onayla", null) }, "Onayla"),
+          h("button", { type: "button", class: "btn btn-danger", onclick: () => done("reddet", custom.value.trim() || select.value) }, "Reddet")));
+    };
+
+    const logCard = (x) => {
+      const rejected = x.status === "reddedildi", live = x.status === "satista" || x.status === "satildi";
+      return h("div", { class: "card stack", "data-log-item": x.id },
+        h("div", { style: { display: "flex", gap: "10px", alignItems: "center" } },
+          x.photos?.[0] ? h("img", { src: photoUrl(x.photos[0]), alt: "", loading: "lazy", class: "h-14 w-14 shrink-0 rounded-lg border border-line object-cover" }) : null,
+          h("div", { style: { flex: "1", minWidth: 0 } }, h("a", { href: `#/urun/${x.id}` }, h("strong", {}, x.title)),
+            h("div", { class: "small muted" }, `${x.seller_name || "—"} · ${date(x.created_at)}`))),
+        h("div", {}, h("span", { class: `chip ${x.decision === "ret" ? "chip-warn" : x.decision === "onay" ? "chip-ok" : ""}` }, LOG_LABEL[x.decision] || x.decision),
+          x.status && !((x.decision === "onay" && live) || (x.decision === "ret" && rejected)) ? [" ", h("span", { class: "chip" }, `şimdiki durum: ${x.status}`)] : null),
+        (x.reason || x.ai_reasons?.length) ? h("p", { class: "small", style: { margin: 0 } }, x.reason || (x.ai_reasons || []).join(" · ")) : null,
+        rejected ? h("div", { class: "btn-row" }, h("button", { type: "button", class: "btn btn-secondary", onclick: async () => {
+          try { await adminModerateProduct(x.id, "onayla"); toast("Ret geri alındı, ürün yayında."); reload(); } catch (e) { toast(errMsg(e)); }
+        } }, "Geri al ve onayla")) : null,
+        live ? h("div", { class: "btn-row" }, h("button", { type: "button", class: "btn btn-danger", onclick: async () => {
+          const reason = window.prompt("Satıcıya gösterilecek neden:", REJECT_PRESETS[4]);
+          if (reason === null) return;
+          try { await adminModerateProduct(x.id, "reddet", reason); toast("Ürün yayından alındı."); reload(); } catch (e) { toast(errMsg(e)); }
+        } }, "Yayından al (reddet)")) : null);
+    };
+
+    const stat = (n, l) => h("div", { class: "stat" }, h("div", { class: "num" }, n), h("div", { class: "lbl" }, l));
+    return [
+      h("h2", {}, `Bekleyen ürünler (${queue.length})`),
+      ...(queue.length ? queue.map(queueCard) : [h("div", { class: "card" }, emptyState("check", "İncelenecek ürün yok", "Yapay zekâ emin olamadığı ürünleri buraya bırakır."))]),
+      h("h2", {}, "Son otomatik kararlar"),
+      h("div", { class: "stats admin-stats md:grid-cols-3" }, stat(recent.approved, "otomatik onay"), stat(recent.rejected, "otomatik ret"), stat(recent.manual, "elle incelemeye düşen")),
+      h("p", { class: "small muted" }, "Son 50 yapay zekâ kararı. Yanlış reddedilen ürünü geri alabilir, yanlış onaylananı yayından alabilirsiniz."),
+      ...(recent.items.length ? recent.items.map(logCard) : [h("div", { class: "card" }, emptyState("sparkles", "Henüz otomatik karar yok"))]),
+    ];
+  },
+
   async ozet() {
     const o = await adminOverview();
     const s = (n, l) => h("div", { class: "stat" }, h("div", { class: "num" }, n), h("div", { class: "lbl" }, l));

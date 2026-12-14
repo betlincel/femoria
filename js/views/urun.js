@@ -2,7 +2,7 @@
 import { h, formatPrice, monthsSince, toast, loading, emptyState, ask, icon, safeImageUrl } from "../ui.js";
 import { categoryBadge } from "../category-art.js";
 import { state } from "../store.js";
-import { getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
+import { moderationNotes, getProduct, similarProducts, photoUrl, categoryOf, categoryPath, startConversation, setProductStatus, removeProduct, track, DELIVERY_LABEL } from "../api.js";
 import { reportLink } from "../report.js";
 import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart, softImage, emptyBlock, PILL_PRIMARY, PILL_SECONDARY, priceDrop } from "../components.js";
 import { inCart } from "../cart.js";
@@ -37,7 +37,8 @@ export default async function render(root, { params: [id] }) {
   const cat = categoryOf(p.category);
   const photos = p.photos.map(photoUrl).filter(Boolean);
   const seller = p.seller || {};
-  const sold = p.status !== "satista" || (p.stock != null && Number(p.stock) <= 0);
+  const review = mine && (p.status === "incelemede" || p.status === "reddedildi"); // satıcı kendi ürününü incelemede / reddedilmiş görür
+  const sold = !review && (p.status !== "satista" || (p.stock != null && Number(p.stock) <= 0));
   const aiNote = photos.length && hasAiNote(p.description);
   const placeText = [p.neighborhood, p.district, p.city].filter(Boolean).join(", ");
 
@@ -126,6 +127,7 @@ export default async function render(root, { params: [id] }) {
     h("div", { class: "grid grid-cols-1 md:grid-cols-12 md:grid-rows-[auto_1fr] gap-5 md:gap-x-8 lg:gap-x-12 md:gap-y-6 items-start" },
       h("div", { class: "md:col-span-5 lg:col-span-6 md:col-start-1 md:row-start-1 min-w-0" }, gallery),
       h("div", { class: "md:col-span-7 lg:col-span-6 md:col-start-6 lg:col-start-7 md:row-start-1 md:row-span-2 md:sticky md:top-48 xl:top-36 space-y-5 min-w-0" },
+        review ? moderationBand(p) : null,
         header,
         h("div", { class: "px-4 md:px-0" }, mine ? ownerActions(p) : buyerActions(p)),
         trust, sellerCard(p, seller)),
@@ -340,6 +342,21 @@ function topRating(sellerId) {
   const el = h("span", { class: "inline-flex" });
   sellerStats(sellerId).then((s) => el.replaceChildren(sellerStars(s?.rating, s?.review_count))).catch(() => el.remove());
   return el;
+}
+
+// Satıcıya: ürün incelemede ya da reddedilmiş (yalnız kendisi görür; başkaları RLS ile erişemez)
+function moderationBand(p) {
+  const rejected = p.status === "reddedildi";
+  const reason = h("p", { class: "m-0 text-sm leading-relaxed text-ink/90" }, rejected ? (p.moderation_reason || "Ürün, Femoria'nın el emeği ürün kurallarına uygun görünmüyor.") : "Her ürün vitrine çıkmadan önce kısa bir kontrolden geçer. Genelde birkaç dakika sürer; sonucu bildirimle haber veririz. Bu sırada ürün yalnız sizin tarafınızdan görünür.");
+  const band = h("section", {
+    class: `mx-4 md:mx-0 rounded-2xl border p-4 space-y-2 ${rejected ? "border-[#E9C3C3] bg-[#FDF0F0]" : "border-[#EBD3DB] bg-wine-soft"}`,
+    role: "status", "data-moderation-band": rejected ? "reddedildi" : "incelemede",
+  },
+    h("div", { class: `flex items-center gap-2 text-[15px] font-bold ${rejected ? "text-[#9A2E2E]" : "text-wine"}` }, icon(rejected ? "alert" : "shield-check", 18), rejected ? "Ürününüz yayına alınamadı" : "Ürününüz incelemede"),
+    reason,
+    rejected ? h("p", { class: "m-0 text-sm text-muted" }, "Düzenleyip yeniden gönderebilirsiniz.") : null);
+  if (rejected && !p.moderation_reason) moderationNotes([p.id]).then((n) => { if (n[p.id]?.moderation_reason) reason.textContent = n[p.id].moderation_reason; });
+  return band;
 }
 
 function ownerActions(p) {

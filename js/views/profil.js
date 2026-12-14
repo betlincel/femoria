@@ -1,7 +1,7 @@
 // Profil — tek hesap: alıcı ve satıcı. "Sattıklarım" / "Aldıklarım" + "Kazancım".
 import { h, loading, emptyState, formatPrice, monthsSince, toast, prepareImage, icon, withIcon, safeImageUrl, imageFileProblem } from "../ui.js";
 import { state, updateProfile, signOut } from "../store.js";
-import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar } from "../api.js";
+import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar, moderationNotes } from "../api.js";
 import { productCard, badgeChips, productPhoto } from "../components.js";
 import { requireAuth, navigate } from "../router.js";
 import { needsPayout, payoutBadge, payoutBand } from "../payout-nudge.js";
@@ -14,7 +14,7 @@ function empty(...a) {
   return el;
 }
 
-const STATUS = { satista: "Satışta", satildi: "Satıldı", taslak: "Taslak" };
+const STATUS = { satista: "Satışta", satildi: "Satıldı", taslak: "Taslak", incelemede: "İncelemede", reddedildi: "Reddedildi" };
 const ORDER_STATUS = { teklif: "Onay bekliyor", anlasildi: "Anlaşıldı", teslim_edildi: "Teslim alındı" };
 
 const ROW = "flex items-center gap-3.5 w-full min-h-14 px-4 text-left border-t border-line first:border-t-0 active:bg-wine-soft hover:bg-wine-soft/60 transition-colors";
@@ -131,12 +131,29 @@ export default async function render(root) {
     );
   }).catch(() => earningsEl.replaceChildren(h("p", { class: "text-sm text-muted" }, "Kazanç bilgisi şu an yüklenemedi.")));
 
+  // Satıcının kendi ürün kartı: durum rozeti; incelemede / reddedilen ürünler "Satıldı" gibi görünmez
+  function sellerCard(it) {
+    const review = it.status === "incelemede" || it.status === "reddedildi";
+    const c = productCard(review ? { ...it, status: "satista" } : it);
+    const meta = c.querySelector(".meta");
+    meta.prepend(h("span", { class: `chip ${it.status === "satista" ? "chip-ok" : it.status === "reddedildi" ? "chip-warn" : ""}`, "data-status": it.status }, STATUS[it.status] || it.status));
+    if (it.status === "incelemede") meta.append(h("p", { class: "m-0 mt-1 text-xs leading-snug text-muted" }, "Kontrol ediliyor. Sonucu bildirimle haber veririz."));
+    if (it.status === "reddedildi") meta.append(h("p", { class: "m-0 mt-1 text-xs leading-snug text-[#9A2E2E]", "data-mod-reason": it.id }, "Düzenleyip yeniden gönderebilirsiniz."));
+    if (review) c.classList.add("opacity-90");
+    return c;
+  }
+
   async function loadTab() {
     tabBody.replaceChildren(loading());
     if (tab === "sattiklarim") {
       const items = await myProducts().catch(() => []);
+      const rejectedIds = items.filter((it) => it.status === "reddedildi").map((it) => it.id);
+      if (rejectedIds.length) moderationNotes(rejectedIds).then((notes) => rejectedIds.forEach((id) => {
+        const el = tabBody.querySelector(`[data-mod-reason="${id}"]`);
+        if (el && notes[id]?.moderation_reason) el.textContent = `${notes[id].moderation_reason} Düzenleyip yeniden gönderebilirsiniz.`;
+      }));
       tabBody.replaceChildren(...(items.length
-        ? [h("div", { class: "space-y-3" }, payoutBand(), h("div", { class: "pgrid lg:grid-cols-3" }, items.map((it) => { const c = productCard(it); c.querySelector(".meta").prepend(h("span", { class: `chip ${it.status === "satista" ? "chip-ok" : ""}` }, STATUS[it.status] || it.status)); return c; })))]
+        ? [h("div", { class: "space-y-3" }, payoutBand(), h("div", { class: "pgrid lg:grid-cols-3" }, items.map(sellerCard)))]
         : [empty("camera", "Henüz ürün koymadınız", "İlk ürününüzü bugün çekin; gerisini birlikte hallederiz.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/sat" }, "İlk ürünümü koyayım"))]));
     } else {
       const orders = await myPurchases().catch(() => []);

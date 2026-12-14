@@ -9,7 +9,7 @@ import { state, LS } from "../store.js";
 import { payoutCard } from "../payout-nudge.js";
 import { COMMISSION_RATE } from "../config.js";
 import { matchCategory, groupSlugOf } from "../categories-data.js";
-import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track, editPhotoWithAI } from "../api.js";
+import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track, editPhotoWithAI, requestProductReview } from "../api.js";
 import { AI_NOTE, BG_STYLES, hasAiNote, stripAiNote, withAiNote } from "../ai-images.js";
 import { askLocation, pickLocation } from "../components.js";
 import { categoryIconName } from "../icons.js";
@@ -627,13 +627,19 @@ export default async function render(root, { query = {} } = {}) {
       return navigate("/odeme-hesabi?next=%2Fsat");
     }
 
-    form.replaceChildren(busyScreen("Vitrine koyuyorum…"));
+    form.replaceChildren(busyScreen("Ürününüzü kaydediyorum…"));
     try {
       const product = await publishProduct({ ...draft, title: tidyTitle(draft.title), description: withAiNote(tidyText(draft.description), aiUsed(), DESC_MAX) });
       const seconds = Math.round((Date.now() - draft.startedAt) / 1000);
       track("listing_published", { seconds, photos: draft.photos.length, used_voice: !!draft.transcript });
       LS.set("draft", null);
-      celebrate(product);
+      // Ürün önce "incelemede" olur; yapay zekâ denetimi genelde birkaç saniye sürer. Sonuç gelmezse zamanlayıcı yakalar.
+      let review = null;
+      if (product.status === "incelemede") {
+        form.replaceChildren(busyScreen("Ürününüzü kontrol ediyorum…"));
+        review = await requestProductReview(product.id);
+      }
+      celebrate(product, review);
     } catch (e) {
       console.error("[Satışa çıkar] başarısız:", e);
       toast(`${publishErrorText(e)} Ürününüz saklandı.`, 7000);
@@ -643,29 +649,61 @@ export default async function render(root, { query = {} } = {}) {
     }
   }
 
-  function celebrate(product) {
-    const first = !LS.get("published_before");
+  function celebrate(product, review = null) {
+    // Durum: yayında (eski sistem ya da onay çıktı) | reddedildi (neden gösterilir) | incelemede (sonuç bildirimle gelir)
+    const st = review?.status || product.status;
+    const live = st === "satista" || st === "satildi";
+    const rejected = st === "reddedildi";
+    if (live) {
+      const first = !LS.get("published_before");
+      LS.set("published_before", true);
+      form.replaceChildren(
+        h("div", { class: "grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center" },
+          h("span", { class: "grid h-20 w-20 place-items-center rounded-full bg-wine text-white" }, icon("check", 40)),
+          h("h1", { class: HEAD }, first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde."),
+          h("p", { class: "text-muted" }, "Kontrolden geçti. Mahallenizdeki komşularınız artık görebilir."),
+          payoutCard()),
+        h("div", { class: "shrink-0 space-y-2.5 border-t border-line bg-white px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]" },
+          h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: `#/urun/${product.id}` }, "Ürünümü gör"),
+          h("button", { type: "button", class: `${PILL} min-h-12 w-full border border-line bg-white text-ink`, onclick: again }, "Bir ürün daha koy")),
+      );
+      speak(first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde.");
+      assistantEvent("product_published", product);
+      return;
+    }
     LS.set("published_before", true);
     form.replaceChildren(
-      h("div", { class: "grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center" },
-        h("span", { class: "grid h-20 w-20 place-items-center rounded-full bg-wine text-white" }, icon("check", 40)),
-        h("h1", { class: HEAD }, first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde."),
-        h("p", { class: "text-muted" }, "Mahallenizdeki komşularınız artık görebilir."),
-        payoutCard()),
+      h("div", { class: "grid flex-1 place-content-center justify-items-center gap-3 p-8 text-center", "data-moderation": rejected ? "reddedildi" : "incelemede" },
+        h("span", { class: `grid h-20 w-20 place-items-center rounded-full ${rejected ? "bg-[#FDF0F0] text-[#9A2E2E]" : "bg-wine-soft text-wine"}` }, icon(rejected ? "alert" : "shield-check", 40)),
+        h("h1", { class: HEAD }, rejected ? "Ürününüz yayına alınamadı" : "Ürününüz incelemede"),
+        rejected
+          ? h("p", { class: "max-w-sm text-ink" }, review?.reason || "Ürün, Femoria'nın el emeği ürün kurallarına uygun görünmüyor.")
+          : h("p", { class: "max-w-sm text-muted" }, "Her ürün vitrine çıkmadan önce kısa bir kontrolden geçer. Genelde birkaç dakika sürer; sonucu bildirimle haber veririz."),
+        rejected ? h("p", { class: "max-w-sm text-sm text-muted" }, "Ürününüzü düzenleyip yeniden gönderebilirsiniz.") : null),
       h("div", { class: "shrink-0 space-y-2.5 border-t border-line bg-white px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]" },
-        h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: `#/urun/${product.id}` }, "Ürünümü gör"),
-        h("button", { type: "button", class: `${PILL} min-h-12 w-full border border-line bg-white text-ink`, onclick: () => { draft = newDraft(); step = 0; save(); track("listing_started"); draw(); } }, "Bir ürün daha koy")),
+        rejected
+          ? h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: `#/sat?duzenle=${product.id}` }, "Düzenleyip yeniden gönder")
+          : h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: "#/profil" }, "Ürünlerime git"),
+        h("button", { type: "button", class: `${PILL} min-h-12 w-full border border-line bg-white text-ink`, onclick: again }, "Bir ürün daha koy")),
     );
-    speak(first ? "Tebrikler! İlk ürününüz vitrinde." : "Tebrikler! Ürününüz vitrinde.");
-    assistantEvent("product_published", product);
   }
+  function again() { draft = newDraft(); step = 0; save(); track("listing_started"); draw(); }
 
   async function saveEdit() {
     form.replaceChildren(busyScreen("Kaydediyorum…"));
     try {
-      await updateProduct(editId, { ...draft, title: tidyTitle(draft.title), description: withAiNote(tidyText(draft.description), aiUsed(), DESC_MAX) }, original.photos || []);
+      const saved = await updateProduct(editId, { ...draft, title: tidyTitle(draft.title), description: withAiNote(tidyText(draft.description), aiUsed(), DESC_MAX) }, original.photos || []);
       track("listing_edited", {});
-      toast("Değişiklikler kaydedildi.");
+      if (saved?.status === "incelemede") {
+        // Başlık, açıklama, fotoğraf ya da tür değişti: ürün yeniden kısa bir kontrole girer
+        form.replaceChildren(busyScreen("Değişiklikleri kontrol ediyorum…"));
+        const review = await requestProductReview(editId);
+        toast(review?.status === "satista" ? "Değişiklikler kaydedildi, ürününüz yayında."
+          : review?.status === "reddedildi" ? "Değişiklikler kaydedildi ama ürün yayına alınamadı."
+          : "Değişiklikler kaydedildi. Ürününüz yeniden incelemede; sonucu bildirimle haber veririz.", 6000);
+      } else if (saved?.status === "reddedildi") {
+        toast("Kaydedildi. Ürünün yeniden incelenmesi için başlık, açıklama ya da fotoğrafı değiştirin.", 6000);
+      } else toast("Değişiklikler kaydedildi.");
       navigate(`/urun/${editId}`);
     } catch (e) {
       console.error("[Ürünü düzenle] başarısız:", e);

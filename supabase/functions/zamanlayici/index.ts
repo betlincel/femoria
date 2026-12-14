@@ -5,6 +5,7 @@
 //   3) Otomatik onay: kargoya verildikten CONFIRM_DAYS gün sonra, alıcı sorun bildirmediyse ödeme
 //      satıcıya aktarılır (iki gün önce alıcıya hatırlatma).
 //   4) E-posta: bildirim kuyruğundaki iletileri gönderir (Resend).
+//   5) Ürün denetimi: 'incelemede' kalmış ürünleri (>2 dk) yapay zekâyla işler; 3 hatada ürün yönetici kuyruğuna düşer.
 // Gizli değerler: ZAMANLAYICI_SECRET (zorunlu), SITE_URL, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM,
 //                 SHIP_DAYS (varsayılan 5), CONFIRM_DAYS (varsayılan 7) + iyzico anahtarları.
 
@@ -14,6 +15,7 @@ import { secretEquals } from "../_shared/secure.ts";
 import { iyzicoConfigured } from "../_shared/iyzico.ts";
 import { approveOrder, finalizeCheckout, refundOrder, releaseCheckoutStock } from "../_shared/orders.ts";
 import { mailConfigured, sendMail } from "../_shared/mail.ts";
+import { moderationConfig, sweep as moderationSweep } from "../_shared/moderation.ts";
 
 const SECRET = Deno.env.get("ZAMANLAYICI_SECRET") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/#.*$/, "");
@@ -159,6 +161,7 @@ Deno.serve(async (req) => {
   } else {
     await step("ödemeler", staleCheckouts); // iyzico yoksa yalnız başlatılamamış ödemelerin stoğunu bırakır
   }
+  await step("ürün denetimi", (l) => moderationSweep(db, moderationConfig(), l));
   await step("e-posta", sendEmails);
   return json({ ok: true, log });
 });
