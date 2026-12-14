@@ -9,8 +9,8 @@
 @source "../index.html";
 
 @theme {
-  --font-serif: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-sans);
   --color-wine: #6E1E39;
   --color-wine-hover: #56162C;
   --color-wine-soft: #F9EEF2;
@@ -20,7 +20,7 @@
   --color-surface: #FAF8F9;
 }
 
-@utility font-display { font-family: var(--font-serif); text-wrap: balance; }
+@utility font-display { font-family: var(--font-sans); letter-spacing: -0.015em; text-wrap: balance; }
 @utility no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
 
 [hidden] { display: none !important; }
@@ -48,8 +48,10 @@
 
 
 @layer components {
+  /* Başlık yazı tipi tek (Plus Jakarta Sans): ağırlık verilmemiş başlıklar da 600 olsun; font-semibold/bold üstüne yazar */
+  .font-display { font-weight: 600; }
   .app-bleed { max-width: none; padding: 0 0 48px; }
-  .cat-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 9999px; border: 1px solid rgb(0 0 0 / .05); transition: transform .2s ease; }
+  .cat-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 0; overflow: hidden; border: 1px solid rgb(0 0 0 / .06); transition: transform .2s ease; }
   .cat-badge svg { width: 62%; height: 62%; }
   .cat-ph { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .cat-ph-dots { position: absolute; inset: 0; opacity: .2; background-image: radial-gradient(currentColor 1px, transparent 1px); background-size: 18px 18px; }
