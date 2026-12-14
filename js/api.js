@@ -880,3 +880,34 @@ export async function deletePushSubscription(endpoint) {
   if (!endpoint) return;
   await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint).then(ok);
 }
+// ---------- Ürün moderasyonu ----------
+// Yeni / değişen ürün 'incelemede' olur; yapay zekâ denetimi (urun-denetim işlevi) sonucu belirler.
+export const MODERATION_LABEL = { incelemede: "İncelemede", reddedildi: "Reddedildi", satista: "Yayında" };
+
+/**
+ * Ürünü yapay zekâ denetimine gönderir ve anlık sonucu döndürür: { status, moderation_status, reason?, pending? }.
+ * Başarısız olursa sessizce null döner: ürün 'incelemede' kalır, zamanlayıcı yeniden dener.
+ */
+export async function requestProductReview(productId) {
+  if (!isConfigured || !productId) return null;
+  try {
+    const call = supabase.functions.invoke("urun-denetim", { body: { product_id: productId } });
+    const { data, error } = await Promise.race([call, new Promise((_, rej) => setTimeout(() => rej(new Error("zaman aşımı")), 55000))]);
+    if (error || !data || typeof data.status !== "string") return null;
+    return data;
+  } catch { return null; }
+}
+
+/** Satıcının kendi ürünleri için moderasyon notu (ret nedeni): { [id]: { moderation_status, moderation_reason } } */
+export async function moderationNotes(ids) {
+  if (!isConfigured || !state.user || !ids?.length) return {};
+  try {
+    const rows = await supabase.from("products").select("id,moderation_status,moderation_reason").in("id", ids).then(ok);
+    return Object.fromEntries((rows || []).map((r) => [r.id, r]));
+  } catch { return {}; }
+}
+
+export const adminModerationQueue = () => supabase.rpc("admin_moderation_queue").then(ok);
+export const adminModerationRecent = () => supabase.rpc("admin_moderation_recent").then(ok);
+export const adminModerateProduct = (id, decision, reason = null) =>
+  supabase.rpc("admin_moderate_product", { p_id: id, p_decision: decision, p_reason: reason }).then(ok);

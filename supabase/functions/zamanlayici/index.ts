@@ -9,6 +9,7 @@
 //      anlık gönderim için ayrıca push-gonder işlevi vardır, bu adım 5 dakikalık güvence).
 //   6) E-posta: bildirim kuyruğundaki iletileri gönderir (Resend); kullanıcının kategori tercihine uyar,
 //      zorunlu (işlemsel) iletiler hariç; tek tıkla kapatma bağlantısı ve List-Unsubscribe başlığı ekler.
+//   7) Ürün denetimi: 'incelemede' kalmış ürünleri (>2 dk) yapay zekâyla işler; 3 hatada ürün yönetici kuyruğuna düşer.
 // Gizli değerler: ZAMANLAYICI_SECRET (zorunlu), SITE_URL, ADMIN_EMAIL, RESEND_API_KEY, MAIL_FROM,
 //                 SHIP_DAYS (varsayılan 5), CONFIRM_DAYS (varsayılan 7) + iyzico anahtarları,
 //                 VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (web push; yoksa push adımı atlanır).
@@ -22,6 +23,7 @@ import { mailConfigured, sendMail, type MailOpts } from "../_shared/mail.ts";
 import { sendPendingPush } from "../_shared/push.ts";
 import { vapidFromEnv } from "../_shared/webpush.ts";
 import { makeUnsubToken, PREF_CATEGORIES, type PrefCategory } from "../_shared/unsub.ts";
+import { moderationConfig, sweep as moderationSweep } from "../_shared/moderation.ts";
 
 const SECRET = Deno.env.get("ZAMANLAYICI_SECRET") ?? "";
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "").replace(/#.*$/, "");
@@ -222,6 +224,7 @@ Deno.serve(async (req) => {
   }
   await step("ödeme hesabı hatırlatma", payoutNudge);
   await step("push", sendPushes);
+  await step("ürün denetimi", (l) => moderationSweep(db, moderationConfig(), l));
   await step("e-posta", sendEmails);
   return json({ ok: true, log });
 });
