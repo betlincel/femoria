@@ -330,7 +330,7 @@ export default async function render(root, { query = {} } = {}) {
       class: `flex w-full items-center gap-3 border-t border-line text-left first:border-t-0 active:bg-wine-soft ${sub ? "min-h-12 pl-[68px] pr-4" : "min-h-14 px-4"} ${selected ? "bg-wine-soft" : "bg-white"}`,
       onclick: () => chosen(c),
     },
-      sub ? null : h("span", { class: `grid h-9 w-9 shrink-0 place-items-center rounded-full ${selected ? "bg-wine text-white" : "bg-wine-soft text-wine"}` }, icon(categoryIconName(c.slug), 20)),
+      sub ? null : h("span", { class: `grid h-9 w-9 shrink-0 place-items-center rounded-[2px] ${selected ? "bg-wine text-white" : "bg-wine-soft text-wine"}` }, icon(categoryIconName(c.slug), 20)),
       h("span", { class: "min-w-0 flex-1" },
         h("span", { class: `block truncate ${sub ? "text-[15px]" : "text-base"} ${selected ? "font-bold text-wine" : "font-semibold text-ink"}` }, c.name),
         parentName ? h("span", { class: "block truncate text-xs text-muted" }, parentName) : null),
