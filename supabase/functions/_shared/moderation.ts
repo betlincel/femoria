@@ -156,10 +156,16 @@ YASAK / UYGUNSUZ (categories_flagged değerleri)
 - baska: yukarıdakilere girmeyen diğer ihlaller
 
 KARAR
-- "uygun": ilan açıkça kurallara uygun; fotoğraflar ürünü gösteriyor ve başlık/açıklama ile tutarlı.
-- "uygunsuz": açıkça yukarıdaki yasaklardan biri var. Emin olmadığında "uygunsuz" deme.
-- "emin_degil": karar vermek için bilgi yetersiz, ürün adı ile fotoğraf uyuşmuyor, görsel okunamıyor, ya da ürün sınırda (silah benzeri, sağlık iddiası olabilir, vb.). Şüphede her zaman "emin_degil" seç.
+- "uygun" YALNIZ şu üç koşul BİRLİKTE sağlanırsa verilir: (1) başlık anlaşılır bir üründür, (2) en az bir fotoğraf açıkça o el yapımı / ev yapımı / üretici ürününü gösteriyor, (3) başlık ve fotoğraf birbiriyle tutarlı. Biri bile eksikse "uygun" OLAMAZ.
+- Şu durumlar HİÇBİR ZAMAN "uygun" olamaz; "emin_degil" seç (fotoğraf açıkça ürün değilse "uygunsuz" + urun_degil ya da ilgisiz_gorsel):
+  * Başlık anlamsız / rastgele harflerden ya da tek başına anlamsız bir kısaltma/addan oluşuyor ("Ivnf", "asdf", "test", "deneme" gibi) ve açıklama yok ya da ürünü anlatmıyor.
+  * Fotoğraf el emeği / ev yapımı ÜRÜNÜ göstermiyor: defter, ders notu, belge, ekran görüntüsü, yazı fotoğrafı, selfie, manzara ya da marka etiketli hazır sanayi / market ürünü.
+  * Başlık ile fotoğraf birbiriyle ilgisiz.
+  * Fotoğraf okunaksız, çok karanlık ya da bulanık; ürün seçilemiyor.
+- "uygunsuz": açıkça yukarıdaki yasaklardan biri var ya da fotoğraf/başlık açıkça ürün değil. Emin olmadığında "uygunsuz" deme.
+- "emin_degil": karar vermek için bilgi yetersiz, ürün adı ile fotoğraf uyuşmuyor, görsel okunamıyor, ya da ürün sınırda (silah benzeri, sağlık iddiası olabilir, vb.). Şüphede her zaman "emin_degil" seç; "uygun" yalnızca üç koşulun da net olduğu durumda.
 - "uygun" dersen categories_flagged boş olmalı.
+- reasons: kararın gerekçesini kısa, sade Türkçe yaz (satıcıyı suçlamadan).
 
 ÇIKTI (yalnızca JSON)
 { "decision": "uygun" | "uygunsuz" | "emin_degil",
