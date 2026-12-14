@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
-  buildGeminiBody, Config, finalize, hasInjection, parseVerdict, prefilter, processProduct, ProductInput, Rpc, verdictFromGemini,
+  buildGeminiBody, Config, finalize, hasInjection, parseVerdict, prefilter, processProduct, ProductInput, Rpc, SYSTEM_PROMPT, verdictFromGemini,
 } from "./moderation.ts";
 
 const CFG: Config = { apiKey: "test-key", model: "m", supabaseUrl: "https://x.supabase.co", timeoutMs: 5000, maxPhotos: 4, maxPhotoBytes: 2_000_000 };
@@ -175,4 +175,12 @@ Deno.test("uçtan uca: fotoğraflar alınamazsa hata sayılır (yeniden denenir)
   const b = fakeDb(null);
   const r2 = await processProduct(b.db, "p1", CFG, ff.f);
   assertEquals(r2.claimed, false);
+});
+
+Deno.test("sistem istemi: sıkılaştırılmış 'uygun' koşulları ve emin_degil durumları yer alır", () => {
+  for (const frag of [
+    "YALNIZ şu üç koşul BİRLİKTE", "başlık anlaşılır bir üründür", "en az bir fotoğraf açıkça", "başlık ve fotoğraf birbiriyle tutarlı",
+    '"Ivnf"', '"asdf"', "defter", "ders notu", "ekran görüntüsü", "selfie", "manzara", "marka etiketli hazır sanayi",
+    "birbiriyle ilgisiz", "okunaksız", "HİÇBİR ZAMAN", "emin_degil", "kısa, sade Türkçe",
+  ]) assert(SYSTEM_PROMPT.includes(frag), "istemde yok: " + frag);
 });

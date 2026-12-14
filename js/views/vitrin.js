@@ -206,8 +206,8 @@ export default async function render(root) {
       h("span", { class: "group-active:scale-95 sm:group-hover:-translate-y-0.5 transition-transform duration-200" }, badge),
       h("span", { class: "text-[12px] sm:text-sm font-semibold text-ink group-hover:text-wine text-center leading-[1.2] text-balance" }, name));
     slots.circles.replaceChildren(h("div", { class: "flex items-start sm:justify-between gap-1.5 sm:gap-4 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0" },
-      circle("#/urunler", allBadge(60, { wide: true }), "Tümü"),
-      ...groups.map((g) => circle(`#/urunler?kategori=${g.slug}`, categoryBadge(g.slug, { size: 60, wide: true }), g.name))));
+      circle("#/urunler", allBadge(64, { cls: "!rounded-full" }), "Tümü"),
+      ...groups.map((g) => circle(`#/urunler?kategori=${g.slug}`, categoryBadge(g.slug, { size: 64, cls: "!rounded-full" }), g.name))));
     const cards = groups.slice(0, 8);
     slots.style.replaceChildren(
       h("div", { class: "mb-4 sm:mb-6" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Tezgâhları gez"),
