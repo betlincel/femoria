@@ -194,7 +194,7 @@ export function collectionArt(slug, { cls = "" } = {}) {
 }
 
 /** "Tümü" kutusu */
-export function allBadge(size = 56, { wide = false } = {}) {
-  return h("span", { class: "cat-badge", "aria-hidden": "true", style: { width: `${wide ? Math.round(size * 1.3) : size}px`, height: `${size}px`, backgroundColor: "#6E1E39", color: "#fff" },
+export function allBadge(size = 56, { wide = false, cls = "" } = {}) {
+  return h("span", { class: `cat-badge ${cls}`, "aria-hidden": "true", style: { width: `${wide ? Math.round(size * 1.3) : size}px`, height: `${size}px`, backgroundColor: "#6E1E39", color: "#fff" },
     html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>' });
 }
