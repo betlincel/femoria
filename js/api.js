@@ -977,3 +977,9 @@ export async function myEarningsOrders() {
 // ---------- Hata izleme (20261206000034_error_log.sql) ----------
 export const adminClientErrors = (limit = 100) => supabase.rpc("admin_client_errors", { p_limit: limit }).then(ok);
 export const adminClearClientErrors = () => supabase.rpc("admin_clear_client_errors").then(ok);
+
+// ---------- Ürün görüntülenme sayacı (20261206000039_product_views.sql) ----------
+// Kişi/IP/cihaz saklanmaz; yalnız ürün + gün başına toplam. Sayım hatası sayfayı asla bozmaz.
+export const trackProductView = (productId) => (isConfigured ? supabase.rpc("track_product_view", { p_product_id: productId }).then(({ error }) => !error, () => false) : Promise.resolve(false));
+/** Satıcının kendi ürünleri: [{ product_id, day: "YYYY-MM-DD", views }] (son p_days gün). */
+export const myViewStats = (days = 14) => { need(); return supabase.rpc("my_view_stats", { p_days: days }).then(ok); };

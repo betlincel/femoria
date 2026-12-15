@@ -2,7 +2,7 @@
 // Veri sellerWeekSummary() ile satıcının kendi kayıtlarından gelir; uydurma sayı yok, veri alınamayan kart gizlenir.
 import { h, icon, formatPrice } from "./ui.js";
 import { state } from "./store.js";
-import { sellerWeekSummary } from "./api.js";
+import { sellerWeekSummary, myViewStats } from "./api.js";
 import { COMMISSION_RATE } from "./config.js";
 import { needsPayout } from "./payout-nudge.js";
 
@@ -26,6 +26,81 @@ function todoRow(href, ico, title, sub, tone) {
     h("span", { class: "shrink-0 text-wine" }, icon("chevron-right", 20)));
 }
 
+
+// ---------- Görüntülenme (ürün + gün toplamları; kişi bilgisi yok) ----------
+const DAY_NAMES = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+const istDay = (offset = 0) => {
+  const t = new Date(Date.now() - offset * 864e5);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+};
+let viewsCache = null;
+/** { days:[{day,views}] (eski→yeni, 7), cur, prev, perProduct: Map(id→7 gün toplamı) } ya da hiç veri yoksa null. */
+export function loadViews() {
+  if (viewsCache && Date.now() - viewsCache.at < 30000) return viewsCache.p;
+  const p = myViewStats(14).then((rows) => {
+    const by = new Map(), perProduct = new Map();
+    const last7 = new Set(Array.from({ length: 7 }, (_, i) => istDay(i)));
+    let prev = 0;
+    for (const r of rows || []) {
+      const v = Number(r.views) || 0, d = String(r.day).slice(0, 10);
+      by.set(d, (by.get(d) || 0) + v);
+      if (last7.has(d)) perProduct.set(r.product_id, (perProduct.get(r.product_id) || 0) + v);
+      else prev += v;
+    }
+    const days = Array.from({ length: 7 }, (_, i) => { const day = istDay(6 - i); return { day, views: by.get(day) || 0 }; });
+    const cur = days.reduce((t, d) => t + d.views, 0);
+    return cur + prev > 0 ? { days, cur, prev, perProduct } : null;
+  }).catch(() => null);
+  viewsCache = { at: Date.now(), p };
+  return p;
+}
+
+function trendText(cur, prev) {
+  if (!prev) return { text: "geçen hafta veri yoktu", cls: "text-muted" };
+  const pc = Math.round(((cur - prev) / prev) * 100);
+  if (pc === 0) return { text: "geçen haftayla aynı", cls: "text-muted" };
+  return pc > 0 ? { text: `▲ %${pc} geçen haftaya göre`, cls: "text-[#275633]" } : { text: `▼ %${Math.abs(pc)} geçen haftaya göre`, cls: "text-[#8A5A00]" };
+}
+
+const SVGNS = "http://www.w3.org/2000/svg";
+function barChart(days) {
+  const W = 224, H = 64, gap = 8, bw = (W - gap * 6) / 7;
+  const max = Math.max(1, ...days.map((d) => d.views));
+  const alt = `Son 7 günde günlük görüntülenme: ${days.map((d) => `${DAY_NAMES[new Date(`${d.day}T12:00:00Z`).getUTCDay()]} ${d.views}`).join(", ")}.`;
+  const svg = document.createElementNS(SVGNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", alt);
+  svg.setAttribute("class", "block h-16 w-full max-w-md text-wine");
+  svg.setAttribute("preserveAspectRatio", "none");
+  days.forEach((d, i) => {
+    const bh = d.views ? Math.max(3, Math.round((d.views / max) * (H - 2))) : 2;
+    const r = document.createElementNS(SVGNS, "rect");
+    r.setAttribute("x", String(i * (bw + gap)));
+    r.setAttribute("y", String(H - bh));
+    r.setAttribute("width", String(bw));
+    r.setAttribute("height", String(bh));
+    r.setAttribute("fill", "currentColor");
+    r.setAttribute("opacity", d.views ? "1" : "0.25");
+    svg.append(r);
+  });
+  const labels = h("div", { class: "mt-1 grid grid-cols-7 gap-2 text-center text-xs text-muted", "aria-hidden": "true" },
+    ...days.map((d) => h("span", {}, DAY_NAMES[new Date(`${d.day}T12:00:00Z`).getUTCDay()])));
+  return h("div", { class: "min-w-0" }, svg, labels);
+}
+
+function viewsSection(v) {
+  const t = trendText(v.cur, v.prev);
+  return h("section", { class: "space-y-2", "data-views": "" },
+    h("h2", { class: "px-1 text-xs font-bold uppercase tracking-wide text-muted" }, "Görüntülenme"),
+    h("div", { class: `${BOX} grid gap-4 p-3.5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:items-end` },
+      h("div", { class: "min-w-0" },
+        h("div", { class: "text-sm leading-snug text-muted" }, "Bu hafta görüntülenme"),
+        h("div", { class: "text-2xl font-bold tabular-nums leading-tight text-wine", "data-views-total": "" }, String(v.cur)),
+        h("div", { class: `text-xs leading-snug ${t.cls}` }, t.text)),
+      barChart(v.days)));
+}
+
 function build(s) {
   const cards = [];
   if (s.newOrders != null) cards.push(statCard("Yeni sipariş", String(s.newOrders), "son 7 günde"));
@@ -47,6 +122,7 @@ function build(s) {
       empty
         ? h("p", { class: `${BOX} m-0 p-4 text-base text-muted` }, "Henüz veri yok. İlk siparişiniz geldiğinde burada görürsünüz.")
         : h("div", { class: "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" }, ...cards)),
+    s.views ? viewsSection(s.views) : null,
     h("section", { class: "space-y-2" },
       h("h2", { class: "px-1 text-xs font-bold uppercase tracking-wide text-muted" }, "Yapılması gereken işler"),
       todos.length
@@ -66,6 +142,8 @@ export function sellerPanelTop() {
   const box = h("div", { class: "tw-scope" });
   // Önce yalnız ödeme işi (veri beklemeden), sonra gerçek veriyle yenilenir.
   box.append(build({}));
-  sellerWeekSummary(COMMISSION_RATE).then((s) => box.replaceChildren(build(s))).catch(() => {});
+  Promise.all([sellerWeekSummary(COMMISSION_RATE), loadViews()]).then(([s, views]) => box.replaceChildren(build({ ...s, views }))).catch(() => {
+    loadViews().then((views) => { if (views) box.replaceChildren(build({ views })); });
+  });
   return box;
 }

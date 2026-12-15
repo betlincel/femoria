@@ -30,7 +30,7 @@ const KNOWN_ACTIONS = {
 // Ayşe Abla'nın kullanıcıyı doğrudan götürebileceği sayfalar (sunucudan gelen anahtar burada yola çevrilir)
 const PAGE_ROUTES = {
   sat: "/sat", urunler: "/urunler", sepet: "/sepet", favoriler: "/favoriler", siparislerim: "/siparislerim", mesajlar: "/mesajlar",
-  kazanc: "/kazanc", "odeme-hesabi": "/odeme-hesabi", profil: "/profil", ayarlar: "/ayarlar", rehber: "/rehber", anasayfa: "/",
+  kazanc: "/kazanclarim", "odeme-hesabi": "/odeme-hesabi", profil: "/profil", ayarlar: "/ayarlar", rehber: "/rehber", anasayfa: "/",
 };
 function routeFor(go) {
   if (!go) return null;

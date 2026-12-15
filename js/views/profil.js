@@ -5,7 +5,7 @@ import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar,
 import { productCard, badgeChips, productPhoto } from "../components.js";
 import { requireAuth, navigate } from "../router.js";
 import { needsPayout, payoutBadge, payoutBand } from "../payout-nudge.js";
-import { sellerPanelTop } from "../seller-panel.js";
+import { sellerPanelTop, loadViews } from "../seller-panel.js";
 
 // tw-scope başlık sıfırlaması yüzünden boş durum başlığını elle biçimle
 function empty(...a) {
@@ -46,7 +46,6 @@ function linkList() {
       row("#/favoriler?sekme=saticilar", "users", "Takip ettiklerim", "Takip ettiğiniz satıcılar")) : null,
     state.user ? group("Satış",
       row("#/siparislerim?sekme=satislarim", "receipt", "Satışlarım", "Gelen siparişler"),
-      row("#/kazanc", "wallet", "Kazancım", "Kazanç ve ödemeler"),
       row("#/kazanclarim", "receipt", "Kazançlarım / Hakediş", "Ne zaman yatar, sipariş sipariş"),
       row("#/odeme-hesabi", "wallet", "Ödeme hesabım", state.profile?.payout_ready ? "Kartla ödeme alıyorsunuz" : needsPayout() ? null : "Online satış için", needsPayout() ? { badge: payoutBadge("Açın") } : {}),
       row(`#/magaza/${state.user.id}`, "bag", "Mağazamı gör"),
@@ -150,6 +149,11 @@ export default async function render(root) {
     if (it.status === "reddedildi") meta.append(
       h("p", { class: "m-0 mt-1 text-xs leading-snug text-[#9A2E2E]", "data-mod-reason": it.id }, it.moderation_reason || "Ürün kurallara uygun görünmüyor."),
       h("a", { class: "mt-2 inline-flex min-h-12 w-full items-center justify-center rounded-none bg-wine px-3 text-sm font-bold text-white", href: `#/sat?duzenle=${it.id}` }, "Düzenle ve tekrar gönder"));
+    if (it.status === "satista") {
+      const vEl = h("div", { class: "m-0 mt-1 text-xs leading-snug text-muted", "data-views-7d": it.id, hidden: true });
+      meta.append(vEl);
+      loadViews().then((v) => { if (v) { vEl.textContent = `${v.perProduct.get(it.id) || 0} görüntülenme (7 gün)`; vEl.hidden = false; } });
+    }
     if (review) c.classList.add("opacity-90");
     return c;
   }

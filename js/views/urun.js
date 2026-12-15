@@ -7,6 +7,7 @@ import { reportLink } from "../report.js";
 import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart, softImage, emptyBlock, PILL_PRIMARY, PILL_SECONDARY, priceDrop } from "../components.js";
 import { inCart } from "../cart.js";
 import { rememberProduct } from "../recent.js";
+import { trackView } from "../views-track.js";
 import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
@@ -31,6 +32,7 @@ export default async function render(root, { params: [id] }) {
   }
 
   rememberProduct(p.id);
+  trackView(p.id);
   liftAssistant();
   document.title = `${p.title} — Femoria`;
   const mine = state.user?.id === p.seller_id;

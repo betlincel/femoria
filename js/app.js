@@ -42,7 +42,8 @@ route(/^\/yazilar(?:\/([\w-]+))?$/, "yazilar", () => import("./views/yazilar.js"
 route(/^\/fiyat-hesaplayici$/, "yazilar", () => import("./views/fiyat-hesaplayici.js"), "wide");
 route(/^\/giris$/, "giris", () => import("./views/giris.js"), "narrow");
 route(/^\/sifre-yenile$/, "giris", () => import("./views/sifre.js"), "narrow");
-route(/^\/kazanc$/, "profil", () => import("./views/kazanc.js"), "narrow");
+// Eski adres (bildirim/e-posta/yer imi): yeni sayfaya yönlendir
+route(/^\/kazanc$/, "profil", async () => ({ default: async () => navigate("/kazanclarim", { replace: true }) }), "narrow");
 route(/^\/kazanclarim$/, "profil", () => import("./views/kazanclarim.js"), "medium");
 route(/^\/yonetim$/, "urunler", () => import("./views/yonetim.js"), "medium");
 route(/^\/yasal\/([\w-]+)$/, "aydinlatma", () => import("./views/yasal.js"), "medium");

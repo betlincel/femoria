@@ -145,7 +145,7 @@ ${go("#/siparislerim?sekme=satislarim", "Satışlarıma bak")}
   <li>Her siparişin altında durumu: "Ödendi · kargoya verin", "Hesabınıza aktarıldı", "İade edildi" gibi.</li>
 </ul>
 <p>Tutarlar tahminidir; kesin tutar ödeme kuruluşunun kaydındadır. Paranın bankanıza geçme süresi bankanıza da bağlıdır.</p>
-${go("#/kazanc", "Kazancıma bak")}
+${go("#/kazanclarim", "Kazancıma bak")}
 
 <h3>Teklifleri nasıl yanıtlarım?</h3>
 <p>Alıcılar fiyatınız için teklif verebilir. <strong>"Siparişlerim ve tekliflerim" → "Teklifler"</strong> sayfasında <strong>"Kabul et"</strong>, <strong>"Reddet"</strong> ya da <strong>"Karşı teklif ver"</strong> diyebilirsiniz. Kabul etmek zorunda değilsiniz.</p>
