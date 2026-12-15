@@ -1,5 +1,7 @@
 // Femoria — uygulama girişi
 import { isConfigured } from "./supabase.js";
+import { initErrorTracking } from "./errors.js";
+initErrorTracking();
 import { state, initAuth, onChange, LS } from "./store.js";
 import { route, startRouter, onRoute, navigate, currentScreen } from "./router.js";
 import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree, notificationUnreadCount, subscribeNotifications } from "./api.js";

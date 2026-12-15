@@ -1,6 +1,7 @@
 // Ödeme — sepetteki online ödenebilir ürünler için teslimat bilgileri + iyzico güvenli ödeme sayfası.
 // Kart bilgileri Femoria'ya gelmez; iyzico'nun sayfasında girilir. Para, alıcı ürünü teslim aldığını
 // onaylayana kadar iyzico'da bekler (emanet), sonra satıcıya geçer.
+import { reportError } from "../errors.js";
 import { h, loading, emptyState, toast, icon, withIcon, formatPrice, safePaymentUrl } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
@@ -47,6 +48,7 @@ export default async function render(root, { query = {} } = {}) {
     }
   } catch (e) {
     console.error("[Ödeme]", e);
+    reportError(e, { ctx: "odeme" });
     body.replaceChildren(h("div", { class: "rounded-none bg-surface border border-line p-6" }, emptyBlock("alert", "Bilgiler alınamadı", "Bağlantınızı kontrol edip yeniden deneyin.", h("button", { type: "button", class: "inline-flex items-center justify-center px-7 min-h-[48px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: () => location.reload() }, "Yeniden dene"))));
     return;
   }
@@ -256,6 +258,7 @@ export default async function render(root, { query = {} } = {}) {
       if (!payUrl) throw new Error("Ödeme sayfası açılamadı. Lütfen yeniden deneyin.");
       location.href = payUrl; // iyzico ödeme sayfası
     } catch (e2) {
+      reportError(e2, { ctx: "odeme" });
       submitting = false;
       err.textContent = e2.message || "Ödeme başlatılamadı. Birazdan yeniden deneyin. Kartınızdan para çekilmedi.";
       err.hidden = false;

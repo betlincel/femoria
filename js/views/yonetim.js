@@ -4,9 +4,9 @@ import { h, loading, emptyState, formatPrice, toast, ask, icon } from "../ui.js"
 import { pageTitle } from "../components.js";
 import { requireAuth } from "../router.js";
 import { LS } from "../store.js";
-import { isAdmin, adminOverview, adminDisputes, adminCloseDispute, adminReports, adminDismissReport, adminProducts, adminRemoveProduct, adminOrders, adminModerationQueue, adminModerationRecent, adminModerateProduct, photoUrl } from "../api.js";
+import { isAdmin, adminOverview, adminDisputes, adminCloseDispute, adminReports, adminDismissReport, adminProducts, adminRemoveProduct, adminOrders, adminModerationQueue, adminModerationRecent, adminModerateProduct, adminClientErrors, adminClearClientErrors, photoUrl } from "../api.js";
 
-const TABS = [["ozet", "Özet"], ["inceleme", "Ürün incelemesi"], ["sorunlar", "Sorunlar"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"]];
+const TABS = [["ozet", "Özet"], ["inceleme", "Ürün incelemesi"], ["sorunlar", "Sorunlar"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"], ["hatalar", "Hatalar"]];
 const date = (d) => new Date(d).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const errMsg = (e) => e?.message || "İşlem yapılamadı.";
 const REJECT_PRESETS = [
@@ -50,6 +50,28 @@ export default async function render(root, { query }) {
 }
 
 const VIEWS = {
+  async hatalar(reload) {
+    const rows = await adminClientErrors(100);
+    const total = rows.reduce((n, r) => n + (r.count || 1), 0);
+    const card = (r) => h("div", { class: "card stack", "data-error-item": r.sig },
+      h("div", { class: "flex items-start justify-between gap-3" },
+        h("strong", { class: "min-w-0 break-words [overflow-wrap:anywhere]" }, r.message),
+        h("span", { class: "chip chip-warn shrink-0" }, `${r.count} kez`)),
+      h("div", { class: "small muted break-words" }, `Son görülme: ${date(r.last_seen)} · Sayfa: ${r.route || "—"}${r.ctx ? ` · ${r.ctx}` : ""}`),
+      r.ua ? h("div", { class: "small muted break-words" }, r.ua) : null,
+      r.stack ? h("details", {}, h("summary", { class: "small cursor-pointer" }, "Yığın izi"),
+        h("pre", { class: "small mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words border border-line bg-surface p-2" }, r.stack)) : null);
+    return [
+      h("h2", {}, `Son hatalar (${rows.length} tür, ${total} kez)`),
+      rows.length ? h("div", { class: "btn-row" }, h("button", { type: "button", class: "btn btn-danger", onclick: async () => {
+        if (!(await ask("Tüm hata kayıtları silinsin mi?", "Bu işlem geri alınamaz."))) return;
+        try { await adminClearClientErrors(); toast("Hata kayıtları temizlendi."); reload(); } catch (e) { toast(errMsg(e)); }
+      } }, "Temizle")) : null,
+      ...(rows.length ? rows.map(card) : [h("div", { class: "card" }, emptyState("check", "Kayıtlı hata yok", "Sitede beklenmedik bir sorun olursa burada görünür. Şu an her şey yolunda."))]),
+      h("p", { class: "small muted" }, "Aynı hata tek satırda toplanır. E-posta, telefon, adres ve mesaj içeriği kaydedilmez; 90 günden eski kayıtlar temizlenebilir."),
+    ];
+  },
+
   async inceleme(reload) {
     const [queue, recent] = await Promise.all([adminModerationQueue(), adminModerationRecent()]);
     const thumbs = (photos) => h("div", { class: "flex flex-wrap gap-2", "data-photos": "" }, ...(photos?.length
