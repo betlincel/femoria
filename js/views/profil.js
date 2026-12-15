@@ -47,6 +47,7 @@ function linkList() {
     state.user ? group("Satış",
       row("#/siparislerim?sekme=satislarim", "receipt", "Satışlarım", "Gelen siparişler"),
       row("#/kazanc", "wallet", "Kazancım", "Kazanç ve ödemeler"),
+      row("#/kazanclarim", "receipt", "Kazançlarım / Hakediş", "Ne zaman yatar, sipariş sipariş"),
       row("#/odeme-hesabi", "wallet", "Ödeme hesabım", state.profile?.payout_ready ? "Kartla ödeme alıyorsunuz" : needsPayout() ? null : "Online satış için", needsPayout() ? { badge: payoutBadge("Açın") } : {}),
       row(`#/magaza/${state.user.id}`, "bag", "Mağazamı gör"),
       adminSlot) : null,

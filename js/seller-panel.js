@@ -51,7 +51,13 @@ function build(s) {
       h("h2", { class: "px-1 text-xs font-bold uppercase tracking-wide text-muted" }, "Yapılması gereken işler"),
       todos.length
         ? h("div", { class: `${BOX} overflow-hidden` }, ...todos)
-        : h("p", { class: `${BOX} m-0 flex min-h-14 items-center gap-2 px-4 text-base text-muted` }, h("span", { class: "text-[#275633]" }, icon("check", 20)), "Şu an yapmanız gereken bir iş yok.")));
+        : h("p", { class: `${BOX} m-0 flex min-h-14 items-center gap-2 px-4 text-base text-muted` }, h("span", { class: "text-[#275633]" }, icon("check", 20)), "Şu an yapmanız gereken bir iş yok.")),
+    h("a", { href: "#/kazanclarim", "data-earnings-link": "", class: `${BOX} flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-wine-soft/60 active:bg-wine-soft` },
+      h("span", { class: "shrink-0 text-wine" }, icon("receipt", 24)),
+      h("span", { class: "min-w-0 flex-1" },
+        h("strong", { class: "block text-base leading-snug text-ink" }, "Kazançlarım / Hakediş"),
+        h("span", { class: "block text-sm leading-snug text-muted" }, "Paranız ne zaman yatar, sipariş sipariş görün")),
+      h("span", { class: "shrink-0 text-wine" }, icon("chevron-right", 20))));
 }
 
 /** Panelin en üstüne konacak öğe; veri sonradan dolar. Giriş yoksa null. */
