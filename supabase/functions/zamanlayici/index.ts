@@ -5,6 +5,7 @@
 //   3) Otomatik onay: kargoya verildikten CONFIRM_DAYS gün sonra, alıcı sorun bildirmediyse ödeme
 //      satıcıya aktarılır (iki gün önce alıcıya hatırlatma).
 //   4) Ödeme hesabı hatırlatması: ürünü yayında, ödeme hesabı kapalı satıcıya bir kez (SQL: remind_payout_setup).
+//   4b) Değerlendirme isteği: teslim edilen siparişin alıcısına bir kez "Siparişinizi değerlendirir misiniz?" (SQL: remind_review_prompts).
 //   5) Web push: kuyruktaki bildirimleri abone cihazlara gönderir (VAPID_* yoksa atlanır; ortak kod _shared/push.ts;
 //      anlık gönderim için ayrıca push-gonder işlevi vardır, bu adım 5 dakikalık güvence).
 //   6) E-posta: bildirim kuyruğundaki iletileri gönderir (Resend); kullanıcının kategori tercihine uyar,
@@ -120,6 +121,14 @@ async function payoutNudge(log: string[]) {
   if (Number(data) > 0) log.push(`ödeme hesabı hatırlatması: ${data}`);
 }
 
+// 4b) Değerlendirme isteği: son 14 günde teslim edilmiş, henüz yorumlanmamış siparişin alıcısına, sipariş başına EN FAZLA BİR kez
+//     (SQL: remind_review_prompts; orders.review_prompted_at işaretlenir, tekrar hatırlatma yok).
+async function reviewPrompts(log: string[]) {
+  const { data, error } = await db.rpc("remind_review_prompts", { p_limit: 100 });
+  if (error) throw new Error(error.message);
+  if (Number(data) > 0) log.push(`değerlendirme isteği: ${data}`);
+}
+
 // 5) Web push (en geç 5 dakikada; anlık gönderimi push-gonder yapar). VAPID yoksa sessizce atlanır.
 async function sendPushes(log: string[]) {
   const vapid = vapidFromEnv((k) => Deno.env.get(k));
@@ -130,7 +139,7 @@ async function sendPushes(log: string[]) {
 // 6) E-postalar
 // Tür → kategori: SQL'deki notification_category() ile aynı olmalı
 const categoryOf = (kind: string) =>
-  ({ mesaj: "mesaj", teklif: "teklif", ozel_teklif: "teklif", fiyat_dustu: "fiyat", oneri: "oneri", takip_urun: "oneri", hos_geldin: "hesap", yonetici_sorun: "yonetim" } as Record<string, string>)[kind] ?? "siparis";
+  ({ mesaj: "mesaj", teklif: "teklif", ozel_teklif: "teklif", fiyat_dustu: "fiyat", oneri: "oneri", takip_urun: "oneri", hos_geldin: "hesap", yonetici_sorun: "yonetim", degerlendirme_istegi: "siparis", yorum_yaniti: "siparis" } as Record<string, string>)[kind] ?? "siparis";
 // Kullanıcı kapatsa da giden işlemsel/güvenlik iletileri: SQL'deki notification_mandatory() ile aynı
 const MANDATORY = new Set(["iptal", "sorun", "odeme_hesabi", "ilan", "yonetici_sorun"]);
 // Doğrulanmamış adrese gönderilmeyenler (başkası adına kayıt yapılıp spam gönderilmesin)
@@ -213,6 +222,10 @@ Deno.serve(async (req) => {
     if (Number(freed) > 0) l.push(`takılı ödeme kilidi serbest bırakıldı: ${freed}`);
     await db.rpc("purge_rate_hits");
     await db.rpc("purge_old_notifications"); // 120 günden eski, gönderilmiş bildirimler (0029 yoksa sessizce atlanır)
+    // Migration 40 ve öncesi bakım işlevleri (yoksa sessizce atlanır): kupon deneme kaydı + sızan rezerv, eski sayaç/hata satırları, reddedilen ürün fotoğrafları
+    for (const fn of ["purge_coupon_attempts", "purge_product_views", "purge_old_client_errors", "purge_rejected_product_photos"]) {
+      await db.rpc(fn).then(() => {}, () => {});
+    }
   });
   if (iyzicoConfigured()) {
     await step("ödemeler", staleCheckouts);
@@ -223,6 +236,7 @@ Deno.serve(async (req) => {
     await step("ödemeler", staleCheckouts); // iyzico yoksa yalnız başlatılamamış ödemelerin stoğunu bırakır
   }
   await step("ödeme hesabı hatırlatma", payoutNudge);
+  await step("değerlendirme isteği", reviewPrompts);
   await step("push", sendPushes);
   await step("ürün denetimi", (l) => moderationSweep(db, moderationConfig(), l));
   await step("e-posta", sendEmails);

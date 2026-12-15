@@ -122,10 +122,18 @@ async function claimPayout(db: Db, id: string) {
 }
 const releasePayout = (db: Db, id: string) => db.rpc("release_order_payout", { p_order_id: id }).then(() => {}, () => {});
 
+/** iyzico ödeme hareket kimliği: istemciye görünmemesi için order_secrets'ta tutulur (migration 40); eski satırlar için sütuna da bakılır. */
+async function txIdOf(db: Db, o: Order): Promise<string> {
+  if (o.iyzico_tx_id) return String(o.iyzico_tx_id);
+  const { data } = await db.from("order_secrets").select("iyzico_tx_id").eq("order_id", o.id).maybeSingle();
+  if (!data?.iyzico_tx_id) throw new Error("Ödeme hareket kimliği bulunamadı");
+  return String(data.iyzico_tx_id);
+}
+
 /** Teslim onayı: iyzico'da satıcının payını serbest bırakır. */
 export async function approveOrder(db: Db, o: Order, { auto = false } = {}) {
   await claimPayout(db, o.id);
-  try { await iyzico("POST", "/payment/iyzipos/item/approve", { conversationId: o.id, paymentTransactionId: o.iyzico_tx_id }); }
+  try { await iyzico("POST", "/payment/iyzipos/item/approve", { conversationId: o.id, paymentTransactionId: await txIdOf(db, o) }); }
   catch (e) { await releasePayout(db, o.id); throw e; }
   const now = new Date().toISOString();
   await db.from("orders").update({
@@ -148,7 +156,7 @@ export async function refundOrder(db: Db, o: Order, { by, ip = "85.34.78.112" }:
   await claimPayout(db, o.id);
   try {
     await iyzico("POST", "/payment/refund", {
-      conversationId: o.id, paymentTransactionId: o.iyzico_tx_id, price: price(orderPaidTl(o)), ip, currency: "TRY",
+      conversationId: o.id, paymentTransactionId: await txIdOf(db, o), price: price(orderPaidTl(o)), ip, currency: "TRY",
     });
   } catch (e) { await releasePayout(db, o.id); throw e; }
   await db.from("orders").update({

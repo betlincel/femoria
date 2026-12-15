@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { b64uDecode, b64uEncode, encryptPayload, encryptWith, vapidAuthorization, vapidFromEnv } from "./webpush.ts";
+import { b64uDecode, b64uEncode, encryptPayload, encryptWith, isAllowedPushEndpoint, vapidAuthorization, vapidFromEnv } from "./webpush.ts";
 
 const enc = new TextEncoder();
 const cat = (...p: Uint8Array[]) => { const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
@@ -69,4 +69,9 @@ Deno.test("RFC 8291 Ek A vektörü", async () => {
     { privateKey: priv, publicKey: pub }, b64uDecode("DGv6ra1nlYgDCS1FRnbzlw"));
   assertEquals(b64uEncode(body),
     "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN");
+});
+
+Deno.test("push uç adresi: yalnız bilinen hizmetler (SSRF)", () => {
+  for (const ok of ["https://fcm.googleapis.com/fcm/send/abc", "https://updates.push.services.mozilla.com/wpush/v2/abc", "https://web.push.apple.com/abc", "https://wns2-par02p.notify.windows.com/w/?token=abc"]) assert(isAllowedPushEndpoint(ok), ok);
+  for (const bad of ["https://evil.example.com/x", "https://fcm.googleapis.com@evil.com/x", "https://fcm.googleapis.com.evil.com/x", "http://fcm.googleapis.com/x", "https://127.0.0.1/x", "https://fcm.googleapis.com:8443/x", "https://169.254.169.254/latest", "not a url"]) assert(!isAllowedPushEndpoint(bad), bad);
 });

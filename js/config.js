@@ -23,3 +23,8 @@ export const COMMISSION_RATE = 0.10;
 //   npx web-push generate-vapid-keys  → "Public Key" değeri; "Private Key" yalnız Supabase secret'ı olur (docs/bildirimler.md).
 // Boşsa tüm push arayüzü gizli kalır; canlı (uygulama açıkken) bildirimler yine çalışır.
 export const PUSH = { vapidPublicKey: "" };
+
+// Görsel küçültme: Supabase Storage "Image Transformation" (render/image) YALNIZ Pro planda vardır.
+// Pro'ya geçilince true yapın: ürün kartları ~400 px'lik küçük görsel + srcset ile yüklenir (bkz. docs/performans.md).
+// false iken görsellerin tamamı eskisi gibi orijinal adresinden gelir.
+export const IMAGE_TRANSFORM = false;
