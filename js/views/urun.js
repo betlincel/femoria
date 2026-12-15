@@ -156,7 +156,7 @@ function liftAssistant() {
   if (!window.matchMedia("(max-width: 767px)").matches) return;
   const fab = document.querySelector(".assistant-fab");
   if (!fab) return;
-  fab.style.bottom = "calc(7.5rem + env(safe-area-inset-bottom))";
+  fab.style.bottom = "calc(9.5rem + env(safe-area-inset-bottom))";
   window.addEventListener("hashchange", () => { fab.style.bottom = ""; }, { once: true });
 }
 
