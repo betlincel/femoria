@@ -1,7 +1,8 @@
 // Mağaza — satıcının herkese açık sayfası: tanıtım, puan, takipçi, satış sayısı, ürünleri ve yorumları.
 import { h, loading, emptyState, toast, icon, withIcon, monthsSince, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
-import { sellerStore, sellerReviews, setFollow } from "../api.js";
+import { sellerStore, sellerReviewsV2, reviewRatingDist, setFollow } from "../api.js";
+import { reviewsPanel } from "../reviews.js";
 import { productGrid, breadcrumb, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
 import { requireAuth } from "../router.js";
 import { reportLink } from "../report.js";
@@ -100,12 +101,9 @@ export default async function render(root, { params: [id] }) {
       return;
     }
     body.replaceChildren(loading());
-    const reviews = await sellerReviews(id).catch(() => []);
-    body.replaceChildren(reviews.length ? h("div", { class: "rounded-2xl border border-line bg-white divide-y divide-line" }, reviews.map((r) => h("article", { class: "p-4 space-y-1" },
-      h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-0.5" }, starsText(r.rating), h("strong", { class: "text-sm text-ink" }, r.reviewer_name),
-        h("span", { class: "text-xs text-muted" }, new Date(r.created_at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))),
-      r.product_title ? h("div", { class: "text-xs text-muted" }, r.product_title) : null,
-      r.comment ? h("p", { class: "text-sm text-ink/90 leading-relaxed m-0 break-words" }, r.comment) : null)))
+    const [reviews, dist] = await Promise.all([sellerReviewsV2(id).catch(() => []), reviewRatingDist({ sellerId: id })]);
+    body.replaceChildren(reviews.length
+      ? h("div", { class: "border border-line bg-white p-4" }, reviewsPanel(reviews, { dist, showProduct: true, onChanged: () => drawBody() }))
       : h("div", { class: "card" }, emptyBlock("award", "Henüz yorum yok", "Alıcılar, siparişlerini teslim aldıktan sonra puan verebilir.")));
   }
 

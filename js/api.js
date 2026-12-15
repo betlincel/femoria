@@ -977,3 +977,76 @@ export async function myEarningsOrders() {
 // ---------- Hata izleme (20261206000034_error_log.sql) ----------
 export const adminClientErrors = (limit = 100) => supabase.rpc("admin_client_errors", { p_limit: limit }).then(ok);
 export const adminClearClientErrors = () => supabase.rpc("admin_clear_client_errors").then(ok);
+
+// ---------- Satın alma sonrası: yorumlar v2 + sipariş takibi (20261206000041_reviews_v2.sql) ----------
+/** Yorum fotoğrafının herkese açık adresi ('review-photos' kovası) */
+export function reviewPhotoUrl(path) {
+  if (!path || !supabase || /^(https?:|data:|blob:|\/\/)/i.test(path)) return null;
+  return supabase.storage.from("review-photos").getPublicUrl(path).data.publicUrl ?? null;
+}
+
+const REVIEW_COLS_V1 = "id,rating,comment,created_at,reviewer_id,seller_id,product_id,product_title";
+const REVIEW_COLS_V2 = `${REVIEW_COLS_V1},photos,seller_reply,seller_replied_at`;
+// Migration henüz uygulanmadıysa eski sütunlarla devam eder (fotoğraf / yanıt boş görünür)
+async function fetchReviews(filter) {
+  need();
+  const run = (cols) => filter(supabase.from("reviews").select(cols)).order("created_at", { ascending: false }).limit(50).then(ok);
+  let rows;
+  try { rows = await run(REVIEW_COLS_V2); } catch { rows = await run(REVIEW_COLS_V1); }
+  const names = await sellerNames([...new Set(rows.map((r) => r.reviewer_id))]).catch(() => ({}));
+  return rows.map((r) => ({ seller_reply: null, seller_replied_at: null, ...r, photos: r.photos || [], reviewer_name: names[r.reviewer_id] || "Komşu" }));
+}
+export const sellerReviewsV2 = (sellerId) => fetchReviews((q) => q.eq("seller_id", sellerId));
+export const productReviewsV2 = (productId) => fetchReviews((q) => q.eq("product_id", productId));
+
+/** Puan dağılımı { 1..5: adet }; sunucu işlevi yoksa null (istemci, eldeki listeden hesaplar) */
+export async function reviewRatingDist({ sellerId = null, productId = null } = {}) {
+  if (!isConfigured) return null;
+  const d = await supabase.rpc("review_rating_dist", { p_seller: sellerId, p_product: productId }).then(ok).catch(() => null);
+  return d && typeof d === "object" ? { 1: +d[1] || 0, 2: +d[2] || 0, 3: +d[3] || 0, 4: +d[4] || 0, 5: +d[5] || 0 } : null;
+}
+
+/** Küçültülmüş (data URL) fotoğrafları yükler; yollar döner. Hata olursa yüklenenleri geri siler. */
+export async function uploadReviewPhotos(orderId, dataUrls) {
+  need();
+  const uid = state.user.id;
+  const paths = [];
+  try {
+    for (const [i, dataUrl] of dataUrls.entries()) {
+      const blob = await dataUrlToBlob(dataUrl);
+      const path = `${uid}/${orderId}/${i + 1}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+      await supabase.storage.from("review-photos").upload(path, blob, { contentType: "image/jpeg", upsert: false }).then(ok);
+      paths.push(path);
+    }
+  } catch (e) {
+    if (paths.length) await supabase.storage.from("review-photos").remove(paths).catch(() => {});
+    throw e;
+  }
+  return paths;
+}
+export const removeReviewPhotos = (paths) => (paths?.length ? supabase.storage.from("review-photos").remove(paths).catch(() => {}) : Promise.resolve());
+
+/** Yorum yaz (yalnız kendi teslim edilmiş siparişin; sunucu tetikleyicisi zorlar). photos: yüklenmiş yollar. */
+export async function writeReviewV2(orderId, rating, comment, photos = []) {
+  need();
+  const row = { order_id: orderId, rating, comment: comment || null };
+  if (photos.length) row.photos = photos;
+  return supabase.from("reviews").insert(row).then(ok);
+}
+
+/** Satıcı yanıtı (yalnız yorumun satıcısı, bir kez, 300 karakter; sunucu denetler) */
+export const replyReview = (reviewId, text) => supabase.rpc("reply_review", { p_review_id: reviewId, p_text: text }).then(ok);
+
+/** Sipariş takibi / değerlendirme için tek sipariş (RLS: yalnız alıcısı ve satıcısı). Adres bilerek çekilmez. */
+export async function orderForTracking(orderId) {
+  need();
+  const cols = "id,conversation_id,product_id,item_title,buyer_id,seller_id,status,payment_status,payout_status,shipping_status,dispute_status,dispute_reason,delivery,quantity,unit_price,cargo_company,tracking_no,created_at,paid_at,shipped_at,delivered_at,confirmed_at,auto_confirmed,products(id,title,photos,category),conversations(product_title,product_category)";
+  const o = await supabase.from("orders").select(cols).eq("id", orderId).maybeSingle().then(ok);
+  if (!o) return null;
+  const otherId = o.buyer_id === state.user?.id ? o.seller_id : o.buyer_id;
+  const [names, review] = await Promise.all([
+    sellerNames([otherId]).catch(() => ({})),
+    supabase.from("reviews").select(REVIEW_COLS_V1).eq("order_id", orderId).maybeSingle().then(ok).catch(() => null),
+  ]);
+  return { ...o, other_name: names[otherId] || "Komşu", review: review || null };
+}
