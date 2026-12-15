@@ -167,7 +167,7 @@ export default async function render(root, { query }) {
     const title = o.item_title || o.products?.title || o.conversations?.product_title || "Ürün";
     const photo = o.products?.photos?.[0];
     const st = stepState(o);
-    const total = Number(o.unit_price) * o.quantity;
+    const total = Math.round((Number(o.unit_price) * o.quantity - Number(o.discount_amount || 0)) * 100) / 100; // kupon indirimi düşülmüş ödenen tutar
     let primary = null;
     const secondary = [];
     const busy = (btn, fn) => async () => {

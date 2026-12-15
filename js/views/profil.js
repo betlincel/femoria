@@ -1,7 +1,7 @@
 // Profil — tek hesap: alıcı ve satıcı. "Sattıklarım" / "Aldıklarım" + "Kazancım".
 import { h, loading, emptyState, formatPrice, monthsSince, toast, prepareImage, icon, withIcon, safeImageUrl, imageFileProblem } from "../ui.js";
 import { state, updateProfile, signOut } from "../store.js";
-import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar, moderationNotes } from "../api.js";
+import { isAdmin, myEarnings, myProducts, myPurchasesNet, userBadges, uploadAvatar, moderationNotes } from "../api.js";
 import { productCard, badgeChips, productPhoto } from "../components.js";
 import { requireAuth, navigate } from "../router.js";
 import { needsPayout, payoutBadge, payoutBand } from "../payout-nudge.js";
@@ -47,6 +47,7 @@ function linkList() {
     state.user ? group("Satış",
       row("#/siparislerim?sekme=satislarim", "receipt", "Satışlarım", "Gelen siparişler"),
       row("#/kazanclarim", "receipt", "Kazançlarım / Hakediş", "Ne zaman yatar, sipariş sipariş"),
+      row("#/kuponlarim", "tag", "Kuponlarım", "İndirim kodları ve ilk sipariş indirimi"),
       row("#/odeme-hesabi", "wallet", "Ödeme hesabım", state.profile?.payout_ready ? "Kartla ödeme alıyorsunuz" : needsPayout() ? null : "Online satış için", needsPayout() ? { badge: payoutBadge("Açın") } : {}),
       row(`#/magaza/${state.user.id}`, "bag", "Mağazamı gör"),
       adminSlot) : null,
@@ -171,13 +172,13 @@ export default async function render(root) {
         ? [h("div", { class: "space-y-3" }, payoutBand(), h("div", { class: "pgrid lg:grid-cols-3" }, items.map(sellerCard)))]
         : [empty("camera", "Henüz ürün koymadınız", "İlk ürününüzü bugün çekin; gerisini birlikte hallederiz.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/sat" }, "İlk ürünümü koyayım"))]));
     } else {
-      const orders = await myPurchases().catch(() => []);
+      const orders = await myPurchasesNet().catch(() => []);
       tabBody.replaceChildren(...(orders.length
         ? orders.map((o) => h("a", { class: "card card-link product-card", href: `#/sohbet/${o.conversation_id}` },
             productPhoto({ photos: o.products?.photos, category: o.products?.category || o.conversations?.product_category || "diger", title: o.products?.title || o.conversations?.product_title }),
             h("div", {},
               h("div", { class: "title" }, o.products?.title || o.conversations?.product_title || "Ürün"),
-              h("div", { class: "price" }, formatPrice(o.unit_price * o.quantity)),
+              h("div", { class: "price" }, formatPrice(Math.round((o.unit_price * o.quantity - Number(o.discount_amount || 0)) * 100) / 100)),
               h("div", { class: "meta" }, `${o.quantity} adet · ${ORDER_STATUS[o.status] || o.status}`),
             )))
         : [empty("bag", "Henüz bir şey almadınız", "El emeği ürünlere göz atın.", h("a", { class: "inline-grid place-items-center min-h-12 px-6 rounded-full bg-wine text-white font-bold", href: "#/urunler" }, "Ürünlere bak"))]));

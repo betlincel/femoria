@@ -28,7 +28,7 @@ const BADGE = {
 
 /** Siparişi hakediş durumuna çevirir; ödenmemiş/teklif siparişler null (listede yok). */
 function classify(o) {
-  const gross = r2(Number(o.quantity) * Number(o.unit_price));
+  const gross = r2(Number(o.quantity) * Number(o.unit_price) - Number(o.discount_amount || 0)); // kupon indirimi düşülmüş ÖDENEN tutar
   if (o.status === "iptal" || o.payment_status === "iade" || o.payout_status === "iade") return { kind: "iade", gross, commission: 0, net: 0 };
   if (o.payment_status === "odendi") {
     const commission = r2(gross * COMMISSION_RATE);

@@ -1,8 +1,8 @@
 // Satıcı paneli üst bölümü: "Bu hafta" özet kartları + "Yapılması gereken işler".
-// Veri sellerWeekSummary() ile satıcının kendi kayıtlarından gelir; uydurma sayı yok, veri alınamayan kart gizlenir.
+// Veri sellerWeekSummaryNet() ile (kupon indirimi düşülmüş ödenen tutar) satıcının kendi kayıtlarından gelir; uydurma sayı yok, veri alınamayan kart gizlenir.
 import { h, icon, formatPrice } from "./ui.js";
 import { state } from "./store.js";
-import { sellerWeekSummary, myViewStats } from "./api.js";
+import { sellerWeekSummaryNet, myViewStats } from "./api.js";
 import { COMMISSION_RATE } from "./config.js";
 import { needsPayout } from "./payout-nudge.js";
 
@@ -133,7 +133,9 @@ function build(s) {
       h("span", { class: "min-w-0 flex-1" },
         h("strong", { class: "block text-base leading-snug text-ink" }, "Kazançlarım / Hakediş"),
         h("span", { class: "block text-sm leading-snug text-muted" }, "Paranız ne zaman yatar, sipariş sipariş görün")),
-      h("span", { class: "shrink-0 text-wine" }, icon("chevron-right", 20))));
+      h("span", { class: "shrink-0 text-wine" }, icon("chevron-right", 20))),
+    h("section", { class: "space-y-2" },
+      h("div", { class: `${BOX} overflow-hidden` }, todoRow("#/kuponlarim", "tag", "Kuponlarım", "İndirim kodu ya da \"yeni müşteriye %10\" oluşturun."))));
 }
 
 /** Panelin en üstüne konacak öğe; veri sonradan dolar. Giriş yoksa null. */
@@ -142,7 +144,7 @@ export function sellerPanelTop() {
   const box = h("div", { class: "tw-scope" });
   // Önce yalnız ödeme işi (veri beklemeden), sonra gerçek veriyle yenilenir.
   box.append(build({}));
-  Promise.all([sellerWeekSummary(COMMISSION_RATE), loadViews()]).then(([s, views]) => box.replaceChildren(build({ ...s, views }))).catch(() => {
+  Promise.all([sellerWeekSummaryNet(COMMISSION_RATE), loadViews()]).then(([s, views]) => box.replaceChildren(build({ ...s, views }))).catch(() => {
     loadViews().then((views) => { if (views) box.replaceChildren(build({ views })); });
   });
   return box;

@@ -5,12 +5,13 @@ import { reportError } from "../errors.js";
 import { h, loading, emptyState, toast, icon, withIcon, formatPrice, safePaymentUrl } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
-import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCheckout, startOfferCheckout, getCustomOffer, startOrderCheckout, getPayableOrder, track } from "../api.js";
+import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCouponCheckout, startOfferCheckout, getCustomOffer, startOrderCheckout, getPayableOrder, track } from "../api.js";
 import { offerTotal, shippingText, leftText } from "../offers.js";
 import { breadcrumb, emptyBlock, checkoutSteps, hideBarOnKeyboard } from "../components.js";
 import { cartItems } from "../cart.js";
 import { requireAuth } from "../router.js";
 import { loadProvinces } from "../tr-locations.js";
+import { couponState, couponBox } from "../coupon.js";
 
 const FIELD = "w-full min-h-[52px] px-4 rounded-none border border-line bg-white text-base text-ink focus:outline-none focus:border-wine focus-visible:ring-2 focus-visible:ring-wine/25 disabled:opacity-60";
 
@@ -101,7 +102,14 @@ export default async function render(root, { query = {} } = {}) {
     stepper.style.display = "none";
     return;
   }
-  const total = lines.reduce((s, l) => s + l.unit * l.qty, 0);
+  const subtotal = lines.reduce((s, l) => s + l.unit * l.qty, 0);
+  // Kupon (yalnız sepetten kartla ödemede): burada gösterilen tutar ÖNİZLEMEDİR; iyzico'ya giden tutarı sunucu hesaplar.
+  const cs = !offerId && !orderId ? couponState(() => lines.filter((l) => !offers[l.p.id]).map((l) => ({ product_id: l.p.id, qty: l.qty }))) : null;
+  let discount = 0, total = subtotal;
+  const recalc = () => {
+    discount = cs && cs.valid ? Math.min(cs.discount, Math.max(0, subtotal - 1)) : 0;
+    total = Math.round((subtotal - discount) * 100) / 100;
+  };
   const hasCargo = lines.some((l) => l.delivery === "kargo");
 
   // ---------- Teslimat / fatura bilgileri (cihazda hatırlanır) ----------
@@ -201,6 +209,7 @@ export default async function render(root, { query = {} } = {}) {
   const payPanel = h("div", { class: "space-y-4", hidden: true },
     h("h2", { id: "odeme-baslik", tabindex: "-1", class: "font-display text-xl font-semibold text-ink flex items-center gap-2 focus:outline-none" }, h("span", { class: "text-wine" }, icon("lock", 20)), "Ödeme"),
     recap,
+    cs ? couponBox(cs) : null,
     h("div", { class: "flex items-start gap-3 p-4 rounded-none border border-wine/30 bg-wine-soft text-sm text-ink leading-snug" },
       h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("shield-check", 20)),
       h("div", { class: "space-y-1" },
@@ -251,7 +260,7 @@ export default async function render(root, { query = {} } = {}) {
     try {
       const res = offerId ? await startOfferCheckout(offerId, f)
         : orderId ? await startOrderCheckout(orderId, f)
-        : await startCheckout(lines.map((l) => ({ product_id: l.p.id, qty: l.qty, delivery: l.delivery })), f);
+        : await startCouponCheckout(lines.map((l) => ({ product_id: l.p.id, qty: l.qty, delivery: l.delivery })), f, cs?.codeToSend()); // yalnız KOD gider, tutar değil
       LS.set("pending_checkout", { id: res.checkout_id, products: offerId || orderId ? [] : lines.map((l) => l.p.id), at: Date.now() }); // teklifle ödemede sepet ürünleri düşmez
       track("checkout_started", { items: lines.length, total });
       const payUrl = safePaymentUrl(res.payment_page_url); // yalnız iyzico'ya (https) yönlendir
@@ -262,18 +271,30 @@ export default async function render(root, { query = {} } = {}) {
       submitting = false;
       err.textContent = e2.message || "Ödeme başlatılamadı. Birazdan yeniden deneyin. Kartınızdan para çekilmedi.";
       err.hidden = false;
+      cs?.revalidate(); // sunucu kuponu reddettiyse önizleme de güncellensin
       err.focus({ preventScroll: true }); err.scrollIntoView?.({ block: "center", behavior: "smooth" });
       paintButtons();
     }
   } }, addrPanel, payPanel);
   paintButtons();
 
+  // Toplam metinleri tek yerden güncellenir (kupon uygulanınca / kaldırılınca)
+  const totalEls = [];
+  const totalText = () => { const el = h("span", {}, formatPrice(total)); totalEls.push(el); return el; };
+  const discountRow = h("div", { class: "flex justify-between text-[#275633]", hidden: true, "data-discount": "" });
+  function paintTotals() {
+    recalc();
+    for (const el of totalEls) el.textContent = formatPrice(total);
+    discountRow.hidden = !(discount > 0);
+    discountRow.replaceChildren(h("span", {}, cs?.auto ? "İlk sipariş indirimi" : `Kupon (${cs?.code || ""})`), h("span", { class: "tabular-nums font-semibold" }, `−${formatPrice(discount)}`));
+    paintButtons();
+  }
   const sumRow = (l, v) => h("div", { class: "flex justify-between text-muted" }, h("span", {}, l), h("span", { class: "tabular-nums font-medium text-ink" }, v));
   const nItems = lines.reduce((n, l) => n + l.qty, 0);
   const summary = h("details", { class: "lg:col-span-5 lg:order-last order-first rounded-none border border-line bg-white p-4 sm:p-6 lg:sticky lg:top-32 [&>summary]:list-none [&>summary::-webkit-details-marker]:hidden group", "aria-label": "Sipariş özeti", open: window.innerWidth >= 1024 },
     h("summary", { class: "flex items-center justify-between gap-3 cursor-pointer min-h-[44px] -my-1" },
       h("span", { class: "font-display text-lg font-semibold text-ink" }, `Sipariş özeti · ${nItems} ürün`),
-      h("span", { class: "flex items-center gap-2 text-wine font-bold tabular-nums" }, formatPrice(total), icon("chevron-down", 18))),
+      h("span", { class: "flex items-center gap-2 text-wine font-bold tabular-nums" }, totalText(), icon("chevron-down", 18))),
     h("div", { class: "space-y-5 pt-4" },
     h("div", { class: "space-y-3" }, lines.map((l) => h("div", { class: "flex items-center gap-3" },
       h("span", { class: "w-14 h-14 rounded-none overflow-hidden bg-surface border border-line shrink-0 flex items-center justify-center text-muted", "aria-hidden": "true" },
@@ -282,22 +303,25 @@ export default async function render(root, { query = {} } = {}) {
         h("span", { class: "text-muted" }, `${l.qty} adet · ${l.delivery === "kargo" ? "Kargo" : "Elden teslim"}${l.custom ? " · özel sipariş" : ""}${l.order ? " · sohbet siparişi" : ""}${offers[l.p.id] ? " · teklif fiyatı" : ""}`)),
       h("strong", { class: "font-semibold text-ink tabular-nums shrink-0" }, formatPrice(l.custom ? custom.price : l.unit * l.qty))))),
     h("div", { class: "pt-3 border-t border-line space-y-2 text-base" },
-      sumRow("Ara toplam", formatPrice(total)),
+      sumRow("Ara toplam", formatPrice(subtotal)),
+      discountRow,
       orderId ? sumRow("Teslim", hasCargo ? "Kargo" : "Elden teslim") : offerId ? sumRow("Kargo", shippingText(custom)) : sumRow("Kargo", hasCargo ? "Fiyata dahil" : "Elden teslim, ücretsiz"),
       sumRow("Komisyon", "Size yansımaz"),
       offerId ? sumRow("Hazırlık", `${custom.ready_days} gün`) : null,
       offerId ? sumRow("Teklif geçerliliği", `${leftText(custom.seconds_left)} kaldı`) : null,
       h("div", { class: "pt-3 border-t border-line flex justify-between items-baseline" },
-        h("span", { class: "text-lg font-semibold text-ink" }, "Ödenecek tutar"), h("span", { class: "text-2xl font-bold text-wine tabular-nums" }, formatPrice(total)))),
+        h("span", { class: "text-lg font-semibold text-ink" }, "Ödenecek tutar"), h("span", { class: "text-2xl font-bold text-wine tabular-nums" }, totalText()))),
     !offerId && !orderId && cart.length > lines.length ? h("p", { class: "text-sm text-muted m-0" },
       "Sepetinizdeki diğer ürünlerin satıcıları kartla ödeme almıyor; onlar sepette kalır.") : null,
   ));
   bar.hidden = false; if (fab) fab.style.display = "none";
   bar.replaceChildren(h("div", { class: "bg-white/95 backdrop-blur-md border-t border-line shadow-[0_-4px_16px_rgba(110,30,57,0.08)] px-4 py-2.5 md:pb-[calc(0.625rem+env(safe-area-inset-bottom))] flex items-center gap-3" },
-    h("div", { class: "leading-tight min-w-0" }, barNote, h("div", { class: "text-xl font-bold text-wine tabular-nums" }, formatPrice(total))),
+    h("div", { class: "leading-tight min-w-0" }, barNote, h("div", { class: "text-xl font-bold text-wine tabular-nums" }, totalText())),
     h("div", { class: "flex-1 min-w-0" }, barBtn)));
 
   body.replaceChildren(h("div", { class: "grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-start" }, form, summary));
+  const offCoupon = cs ? cs.onChange(paintTotals) : () => {};
+  cs?.refresh();
   const unKb = hideBarOnKeyboard(bar, body); // klavye açılınca yapışık çubuk alanların üstüne binmesin
-  return () => { unKb(); bar.remove(); if (fab) fab.style.display = ""; };
+  return () => { unKb(); offCoupon(); bar.remove(); if (fab) fab.style.display = ""; };
 }

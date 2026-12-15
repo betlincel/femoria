@@ -34,7 +34,7 @@ LS.set("location", null);
  * (ortak kullanılan telefon/bilgisayarda bir sonraki kişi öncekinin bilgisini görmesin).
  */
 export function clearPrivateData() {
-  for (const k of ["address", "cart", "draft", "pending_checkout", "ayse_draft_nudged"]) LS.set(k, null);
+  for (const k of ["address", "cart", "draft", "pending_checkout", "coupon_code", "ayse_draft_nudged"]) LS.set(k, null);
   try { sessionStorage.removeItem("femoria:ayse"); } catch { /* yoksay */ }
   window.dispatchEvent(new CustomEvent("femoria:cart", { detail: { count: 0 } }));
 }
