@@ -3,8 +3,12 @@
 // POST /functions/v1/odeme
 //   { mode: "payout_setup", name, surname, gsm, address, iban, identityNumber }
 //       Satıcıyı iyzico'ya "alt üye işyeri" olarak kaydeder (ya da günceller). TC ve tam IBAN saklanmaz.
-//   { mode: "checkout", items: [{ product_id, qty, delivery }], address: { name, surname, phone, city, district, line }, return_url }
+//   { mode: "checkout", items: [{ product_id, qty, delivery }], address: { name, surname, phone, city, district, line }, return_url, coupon_code? }
 //       Fiyatları sunucuda hesaplar, siparişleri "ödeme bekliyor" açar, iyzico ödeme sayfası adresini döndürür.
+//       KUPON: istemci yalnız KODU gönderir (ya da hiç göndermez: satıcının "otomatik ilk sipariş" kuponu varsa o uygulanır).
+//       İndirim coupon_quote ile veritabanında hesaplanır, coupon_reserve ile atomik rezerve edilir; iyzico'ya İNDİRİMLİ tutar gider,
+//       komisyon indirimli tutar üzerinden hesaplanır (indirim satıcının payından düşer). Yalnız kartla ödeme akışında (bu mod) geçerlidir.
+//       Teklif fiyatlı satırlara kupon uygulanmaz. Ödeme olmazsa rezervasyon serbest kalır (odeme-sonuc / zamanlayici).
 //   { mode: "offer_checkout", offer_id, address: {...}, return_url }
 //       Sohbette satıcının hazırladığı ÖZEL SİPARİŞ teklifiyle ödeme. İstemci yalnız offer_id gönderir; fiyat, kargo ve başlık
 //       custom_offers tablosundan okunur. Teklif tek kullanımlık: ödeme sürerken kilitlenir, başarısızsa serbest kalır.
@@ -24,6 +28,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { json, safeReturnUrl, withCors } from "../_shared/cors.ts";
 import { iyzico, iyzicoConfigured, price } from "../_shared/iyzico.ts";
 import { approveOrder, refundOrder, releaseCheckoutStock } from "../_shared/orders.ts";
+import { fromCents, priceLines, sellerShareCents, toCents } from "../_shared/coupon.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -182,7 +187,33 @@ async function checkout(req: Request, user: { id: string; email?: string; create
     lines.push({ item, p, unit: offer ? Math.min(Number(offer.amount), Number(p.price)) : Number(p.price), offerId: offer?.id ?? null });
   }
   if (lines.some((l) => l.unit <= 0)) return fail("Ücretsiz ürünler online ödemeyle alınamaz; satıcıya yazın.");
-  const total = round2(lines.reduce((s, l) => s + round2(l.unit * l.item.qty), 0)); // satır toplamlarının toplamı (iyzico sepetiyle birebir)
+
+  // ---- Kupon: istemciden yalnız KOD gelir; indirimi veritabanı hesaplar (teklif fiyatlı satırlar dışında) ----
+  const couponCode = clean(body.coupon_code, 40).toUpperCase();
+  const quoteItems = lines.filter((l) => !l.offerId).map((l) => ({ product_id: l.p.id, qty: l.item.qty, unit: l.unit }));
+  let coupon: { id: string; sellerId: string; discountCents: number } | null = null;
+  if (quoteItems.length) {
+    const { data: q, error: qe } = await db.rpc("coupon_quote", { p_user: user.id, p_code: couponCode, p_items: quoteItems });
+    if (qe) throw qe;
+    if (q?.valid && q.coupon_id && q.seller_id) {
+      const dc = toCents(Number(q.discount));
+      if (Number.isInteger(dc) && dc > 0) coupon = { id: q.coupon_id, sellerId: q.seller_id, discountCents: dc };
+    } else if (couponCode) {
+      return fail(String(q?.message || "Bu kod geçersiz"), 409); // girilen kod geçersizse sessizce tam fiyata ödetilmez
+    }
+  } else if (couponCode) return fail("Kupon, teklif fiyatlı ürünlerde geçerli değildir.", 409);
+
+  // Tüm tutarlar kuruş (tam sayı) üzerinden: satır toplamlarının toplamı iyzico sepetiyle BİREBİR eşit
+  let priced: ReturnType<typeof priceLines>;
+  try {
+    priced = priceLines(lines.map((l) => ({
+      id: l.p.id, unitCents: toCents(l.unit), qty: l.item.qty, eligible: !!coupon && !l.offerId && l.p.seller_id === coupon.sellerId,
+    })), coupon?.discountCents ?? 0);
+  } catch (e) {
+    return fail(coupon ? "Kupon bu sepette uygulanamıyor; kuponu kaldırıp yeniden deneyin." : `${(e as Error).message}. Ürünler online ödenemiyor; satıcıya yazın.`, 409);
+  }
+  const total = fromCents(priced.totalCents);
+  const pricedOf = (productId: string) => priced.lines.find((x) => x.id === productId)!;
 
   const shipping = { ...addr, country: "Türkiye" };
   const returnUrl = safeReturnUrl(body.return_url, SITE_URL);
@@ -190,10 +221,21 @@ async function checkout(req: Request, user: { id: string; email?: string; create
     .insert({ buyer_id: user.id, total, shipping_address: shipping, return_url: returnUrl }).select("id").single();
   if (ce) throw ce;
 
+  // Kuponu ATOMİK rezerve et (eşzamanlı ödemeler son hakkı birlikte alamaz). Ödeme olmazsa serbest bırakılır.
+  if (coupon) {
+    const { error: re } = await db.rpc("coupon_reserve", { p_coupon: coupon.id, p_user: user.id, p_checkout: co.id, p_amount: fromCents(coupon.discountCents) });
+    if (re) {
+      await db.from("checkouts").update({ status: "basarisiz", error: String(re.message).slice(0, 300) }).eq("id", co.id);
+      if (/^KUPON:/.test(String(re.message))) return fail(String(re.message).replace(/^KUPON:\s*/, ""), 409);
+      throw re;
+    }
+  }
+
   // Stok ayır (hepsi ya da hiçbiri): aynı ürün iki kişiye satılmasın
   const { error: se } = await db.rpc("reserve_stock", { p_items: lines.map((l) => ({ product_id: l.p.id, qty: l.item.qty })) });
   if (se) {
     await db.from("checkouts").update({ status: "basarisiz", error: String(se.message).slice(0, 300) }).eq("id", co.id);
+    await db.rpc("coupon_release_checkout", { p_checkout: co.id }).then(() => {}, () => {});
     const stokHatasi = /^STOK:/.test(String(se.message));
     if (!stokHatasi) console.error("[odeme] reserve_stock", se.message);
     return fail((stokHatasi ? String(se.message).replace(/^STOK:\s*/, "") : "Stok ayrılamadı") + ". Sepetinizi yenileyin.", 409);
@@ -212,21 +254,26 @@ async function checkout(req: Request, user: { id: string; email?: string; create
       conversation_id: conv.id, product_id: l.p.id, buyer_id: user.id, seller_id: l.p.seller_id,
       quantity: l.item.qty, unit_price: l.unit, delivery: l.item.delivery, buyer_agreed: true,
       status: "teklif", payment_status: "bekliyor", checkout_id: co.id, offer_id: l.offerId,
+      coupon_id: pricedOf(l.p.id).discountCents > 0 ? coupon!.id : null, discount_amount: fromCents(pricedOf(l.p.id).discountCents),
       shipping_address: l.item.delivery === "kargo" ? shipping : null, created_by: user.id,
     }).select("id").single();
     if (oe) throw oe;
-    const linePrice = round2(l.unit * l.item.qty);
+    // iyzico sepet satırı = İNDİRİMLİ ödenen tutar; komisyon bu tutar üzerinden, indirim satıcının payından düşer
+    const pl = pricedOf(l.p.id);
     basketItems.push({
       id: order.id, name: String(l.p.title).slice(0, 100), category1: catName[l.p.category] || "El emeği",
-      itemType: "PHYSICAL", price: price(linePrice),
-      subMerchantKey: keyOf[l.p.seller_id], subMerchantPrice: price(round2(linePrice * (1 - COMMISSION))),
+      itemType: "PHYSICAL", price: price(fromCents(pl.paidCents)),
+      subMerchantKey: keyOf[l.p.seller_id], subMerchantPrice: price(fromCents(sellerShareCents(pl.paidCents, COMMISSION))),
     });
   }
+  // Son denetim: iyzico'ya giden sepet satırlarının toplamı = ödenecek toplam (kuruş kuruş); değilse hiçbir şey gönderilmez
+  if (basketItems.reduce((s, b) => s + toCents(Number(b.price)), 0) !== priced.totalCents) throw new Error("Sepet toplamı tutarsız");
   } catch (e) {
     await db.from("checkouts").update({ status: "basarisiz", error: String((e as Error).message).slice(0, 300) }).eq("id", co.id);
     await db.from("orders").update({ status: "iptal", payment_status: "basarisiz" }).eq("checkout_id", co.id);
     await db.rpc("release_stock", { p_items: lines.map((l) => ({ product_id: l.p.id, qty: l.item.qty })) });
     await db.from("checkouts").update({ stock_released: true }).eq("id", co.id);
+    await db.rpc("coupon_release_checkout", { p_checkout: co.id }).then(() => {}, () => {});
     throw e;
   }
 

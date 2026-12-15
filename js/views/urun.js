@@ -7,11 +7,13 @@ import { reportLink } from "../report.js";
 import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart, softImage, emptyBlock, PILL_PRIMARY, PILL_SECONDARY, priceDrop } from "../components.js";
 import { inCart } from "../cart.js";
 import { rememberProduct } from "../recent.js";
+import { trackView } from "../views-track.js";
+import { recentlyViewed } from "../discover.js";
 import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
 import { starsText } from "./magaza.js";
-import { sellerStats, productReviews, setFollow, sellerResponseMinutes } from "../api.js";
+import { sellerStats, productReviews, setFollow, sellerResponseMinutes, firstOrderOffer } from "../api.js";
 import { COMMISSION_RATE } from "../config.js";
 
 const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine active:scale-90 transition-all [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_.icon]:w-5 [&_.icon]:h-5";
@@ -31,6 +33,7 @@ export default async function render(root, { params: [id] }) {
   }
 
   rememberProduct(p.id);
+  trackView(p.id);
   liftAssistant();
   document.title = `${p.title} — Femoria`;
   const mine = state.user?.id === p.seller_id;
@@ -83,6 +86,17 @@ export default async function render(root, { params: [id] }) {
 
   // ----- Fiyat, başlık, kısa bilgiler -----
   const drop = sold ? null : priceDrop(p);
+  // Satıcının herkese açık "ilk sipariş" indirimi varsa küçük rozet (KOD gösterilmez; sepette otomatik uygulanır)
+  const firstOffer = h("div", { hidden: true, "data-first-order": "" });
+  if (!sold && state.user?.id !== p.seller_id) {
+    firstOrderOffer(p.seller_id).then((o) => {
+      if (!o) return;
+      const what = o.type === "yuzde" ? `%${Number(o.value)}` : formatPrice(o.value);
+      const min = o.min_basket ? ` · en az ${formatPrice(o.min_basket)}` : "";
+      firstOffer.replaceChildren(h("span", { class: "inline-flex items-center gap-1 rounded-full bg-[#EFF5F0] px-2.5 py-0.5 text-xs font-semibold text-[#275633]" }, icon("tag", 13), `İlk siparişe ${what} indirim${min}`));
+      firstOffer.hidden = false;
+    }).catch(() => {});
+  }
   const header = h("div", { class: "px-4 md:px-0 space-y-2.5" },
     h("div", { class: "flex items-end justify-between gap-3" },
       Number(p.price) > 0
@@ -96,6 +110,7 @@ export default async function render(root, { params: [id] }) {
       p.status === "satista" && p.stock != null ? h("span", { class: `text-sm font-semibold pb-0.5 ${p.stock <= 3 ? "text-[#9A5B00]" : "text-muted"}` },
         p.stock === 1 ? "Son 1 adet" : p.stock <= 3 ? `Son ${p.stock} adet` : `Stokta ${p.stock} adet`) : null,
       sold ? h("span", { class: "text-sm font-semibold text-[#9A2E2E] pb-0.5" }, "Satıldı") : null),
+    firstOffer,
     h("h1", { class: "font-display text-xl sm:text-3xl font-semibold text-ink leading-snug break-words" }, p.title),
     h("a", { href: `#/magaza/${p.seller_id}`, class: "flex items-center gap-2 min-h-[32px] text-sm text-muted hover:text-wine", "aria-label": "Satıcının puanı ve yorumları" },
       h("span", { class: "font-semibold text-ink truncate max-w-[10rem]" }, seller.full_name || "Komşu"), topRating(p.seller_id)),
@@ -141,6 +156,7 @@ export default async function render(root, { params: [id] }) {
         sections,
         h("div", { class: "px-4 md:px-0 flex justify-center" }, reportLink({ reportedId: p.seller_id, productId: p.id, label: "Bu ilanı şikâyet et", next: `/urun/${p.id}` })))),
     h("div", { class: "similar mt-8 px-4 md:px-0" }),
+    h("div", { class: "recent-seen mt-8 px-4 md:px-0" }),
     mine ? ownerBar(p) : buyBar(p, sold)));
 
   similarProducts(p).then((items) => {
@@ -148,6 +164,14 @@ export default async function render(root, { params: [id] }) {
     const row = productRow(items, "Benzer ürünler");
     root.querySelector(".similar")?.append(h("section", {},
       h("div", { class: "flex items-end justify-between gap-4 mb-3" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Benzer ürünler"), h("div", { class: "flex gap-2" }, row.arrows)), row.rail));
+  }).catch(() => {});
+
+  // Son baktıklarım: bu cihazda gezilen son ürünler (bu ürün hariç)
+  recentlyViewed([p.id], 12).then((items) => {
+    if (!items.length) return;
+    const row = productRow(items, "Son baktıklarım");
+    root.querySelector(".recent-seen")?.append(h("section", { "aria-label": "Son baktıklarım" },
+      h("div", { class: "flex items-end justify-between gap-4 mb-3" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Son baktıklarım"), h("div", { class: "flex gap-2" }, row.arrows)), row.rail));
   }).catch(() => {});
 }
 
@@ -272,7 +296,7 @@ function sellerCard(p, seller) {
   let following = false, followers = 0, lastStats = null, respMin = null;
   const follow = h("button", { type: "button", class: "inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors", hidden: mine });
   const paintFollow = () => {
-    follow.replaceChildren(icon(following ? "check" : "plus", 16), following ? "Takip ediliyor" : "Takip et");
+    follow.replaceChildren(icon(following ? "check" : "plus", 16), following ? "Takiptesin" : "Takip et");
     follow.className = `inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors ${following ? "bg-wine-soft text-wine" : "bg-wine text-white"}`;
     follow.setAttribute("aria-pressed", String(following));
   };
@@ -283,7 +307,7 @@ function sellerCard(p, seller) {
     try {
       await setFollow(p.seller_id, !following);
       following = !following; followers += following ? 1 : -1;
-      toast(following ? "Satıcıyı takip ediyorsunuz." : "Takipten çıktınız.");
+      toast(following ? "Takiptesiniz. Yeni ürünlerini ana sayfanızda ve bildirimlerinizde görürsünüz." : "Takipten çıktınız.");
       paintFollow(); drawStats();
     } catch (e) { toast(e.message || "Şu an yapılamadı. Birazdan yeniden deneyin."); }
     follow.disabled = false;
@@ -295,12 +319,13 @@ function sellerCard(p, seller) {
   function drawStats() {
     const st = lastStats || {};
     const cells = [];
+    if (followers > 0) cells.push(cell(String(followers), "takipçi"));
     if (st.rating && Number(st.review_count) > 0) cells.push(cell(`★ ${String(st.rating).replace(".", ",")}`, `${st.review_count} yorum`));
     if (Number(st.sold) > 0) cells.push(cell(String(st.sold), "tamamlanan sipariş"));
     if (respMin != null) cells.push(cell(respText(respMin), "yanıt süresi"));
     if (!cells.length) { stats.hidden = true; return; }
     stats.hidden = false;
-    stats.className = `grid gap-px bg-line border border-line ${cells.length === 1 ? "grid-cols-1" : cells.length === 2 ? "grid-cols-2" : "grid-cols-3"}`;
+    stats.className = `grid gap-px bg-line border border-line ${cells.length === 1 ? "grid-cols-1" : cells.length === 2 || cells.length === 4 ? "grid-cols-2" : "grid-cols-3"}`;
     stats.replaceChildren(...cells);
   }
   sellerStats(p.seller_id).then((s) => {

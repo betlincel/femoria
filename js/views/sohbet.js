@@ -214,6 +214,8 @@ export default async function render(root, { params: [id] }) {
         row("Ürün", o.item_title || product.title),
         row("Adet", String(o.quantity)),
         row("Tutar", `${formatPrice(o.unit_price)} × ${o.quantity} = ${formatPrice(o.unit_price * o.quantity)}`),
+        Number(o.discount_amount) > 0 ? row("Kupon indirimi", `−${formatPrice(o.discount_amount)}`) : null,
+        Number(o.discount_amount) > 0 ? row("Ödenen", formatPrice(Math.round((o.unit_price * o.quantity - o.discount_amount) * 100) / 100)) : null,
         row("Teslim", DELIVERY_LABEL[o.delivery]),
         o.promised_date ? row("Tarih", new Date(o.promised_date).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" })) : null),
       actions);

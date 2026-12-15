@@ -145,6 +145,46 @@ export function didYouMean(q) {
   return changed ? out.join(" ") : null;
 }
 
+/** Türkçe karakter duyarsız karşılaştırma anahtarı: "Reçel" → "recel", "IŞIK" → "isik" */
+export const fold = (s) => lower(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/\s+/g, " ").trim();
+
+/** Arama kutusu önerisi için kategori eşleşmeleri (önce başı eşleşenler; kimse yoksa Levenshtein ≤ 2). */
+export function matchCategories(q, cats = [], limit = 2) {
+  const fq = fold(q);
+  if (fq.length < 2) return [];
+  const list = cats.filter((c) => c && c.slug !== "diger" && c.name);
+  const hit = (c) => { const n = fold(c.name); return n.startsWith(fq) ? 0 : n.split(" ").some((w) => w.startsWith(fq)) ? 1 : n.includes(fq) ? 2 : 9; };
+  let out = list.map((c) => [hit(c), c]).filter(([r]) => r < 9).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+  if (!out.length && fq.length >= 4) {
+    out = list.filter((c) => fold(c.name).split(" ").some((w) => w.length >= 4 && distance(fq, w, 2) <= 2));
+  }
+  return out.slice(0, limit);
+}
+
+// Öneri sorguları: aynı metin için tekrar istek atılmaz (en çok 30 kayıt)
+const suggestCache = new Map();
+/**
+ * Arama kutusu önerileri. Yalnız herkese açık ürün alanları (id, başlık) döner; en çok 4 ürün.
+ * Sonuç yoksa ve yazım benzeri bir sözcük varsa düzeltilmiş aramanın ürünlerini de getirir ("fix").
+ */
+export async function searchSuggestions(q, categories = []) {
+  const key = fold(q);
+  if (key.length < 2) return { cats: [], products: [], fix: null };
+  if (suggestCache.has(key)) return suggestCache.get(key);
+  const pick = (qq) => safe(listProducts({ q: qq, sort: "onerilen", limit: 4 }).then((r) => (r.rows || []).filter(forSale).slice(0, 4).map((p) => ({ id: p.id, title: String(p.title || "") }))), []);
+  const cats = matchCategories(q, categories, 2);
+  let products = await pick(q);
+  let fix = null;
+  if (!products.length) {
+    const alt = didYouMean(q);
+    if (alt && alt !== lower(q).trim()) { fix = alt; products = await pick(alt); }
+  }
+  const out = { cats, products, fix };
+  if (suggestCache.size >= 30) suggestCache.delete(suggestCache.keys().next().value);
+  suggestCache.set(key, out);
+  return out;
+}
+
 /** Çok aranan kategoriler (ana kategoriler, "Diğer" hariç) */
 export const popularGroups = (n = 8) => TAXONOMY.filter((g) => g.slug !== "diger").slice(0, n).map((g) => ({ slug: g.slug, name: g.name }));
 

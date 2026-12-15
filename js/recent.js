@@ -1,7 +1,7 @@
 // Son gezilen ürünler (yalnız bu cihazda tutulur; sunucuya gönderilmez).
 import { LS } from "./store.js";
 
-const KEY = "recent_products", MAX = 20;
+const KEY = "recent_products", MAX = 12;
 export const recentIds = () => (LS.get(KEY, []) || []).filter((x) => typeof x === "string");
 export function rememberProduct(id) {
   if (!id) return;

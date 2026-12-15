@@ -43,21 +43,27 @@ export default async function render(root, { query }) {
   const endHost = shelfHost(endEl);
   let missStop = () => {};
 
-  // Telefonda filtreler alttan açılan tam ekran panel; masaüstünde solda hep açık
-  const ASIDE_OPEN = "fixed inset-0 z-[60] bg-black/45 flex items-end lg:static lg:z-auto lg:bg-transparent lg:block lg:col-span-3";
+  // Telefonda filtreler alttan açılan çekmece (scrim + kapatma düğmesi; alt menü z-40, çekmece z-60 ile onu da kaplar);
+  // masaüstünde solda hep açık yan panel
+  const ASIDE_OPEN = "fixed inset-0 z-[60] bg-black/50 flex items-end lg:static lg:z-auto lg:bg-transparent lg:block lg:col-span-3";
   const ASIDE_SHUT = "hidden lg:block lg:col-span-3";
   const closeBtn = h("button", { type: "button", "aria-label": "Filtreleri kapat", class: "w-11 h-11 -mr-2 rounded-full flex items-center justify-center text-ink hover:bg-surface", onclick: () => setSheet(false) }, icon("x", 22));
-  const seeBtn = h("button", { type: "button", class: "flex-1 min-h-[52px] inline-flex items-center justify-center rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: () => setSheet(false) }, "Ürünleri göster");
+  const seeBtn = h("button", { type: "button", class: "flex-1 min-h-[52px] inline-flex items-center justify-center rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover", onclick: () => setSheet(false) }, "Sonuçları göster");
   const clearBtn = h("button", { type: "button", class: "min-h-[52px] px-5 rounded-full border border-line text-base font-medium text-ink hover:border-wine", onclick: () => { clearAll(); update(); } }, "Temizle");
-  const filtersAside = h("aside", { class: ASIDE_SHUT, "aria-label": "Filtreler" },
-    h("div", { class: "bg-white w-full h-[100dvh] flex flex-col overflow-hidden lg:h-auto lg:rounded-xl lg:border lg:border-line lg:overflow-visible" },
-      h("div", { class: "px-5 py-3 border-b border-line flex items-center justify-between lg:hidden" }, h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Filtreler"), closeBtn),
-      h("div", { class: "p-5 overflow-y-auto flex-1 lg:overflow-visible" }, filtersEl),
+  const filtersAside = h("aside", { class: ASIDE_SHUT, "aria-label": "Filtreler", onclick: (e) => { if (e.target === e.currentTarget) setSheet(false); } },
+    h("div", { class: "bg-white w-full max-h-[90dvh] flex flex-col overflow-hidden rounded-t-2xl lg:max-h-none lg:rounded-xl lg:border lg:border-line lg:overflow-visible" },
+      h("div", { class: "px-5 py-3 border-b border-line flex items-center justify-between lg:hidden" }, h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Filtrele ve sırala"), closeBtn),
+      h("div", { class: "p-5 overflow-y-auto overscroll-contain flex-1 min-h-0 lg:overflow-visible" }, filtersEl),
       h("div", { class: "px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-line bg-white flex gap-3 lg:hidden" }, clearBtn, seeBtn)));
+  let sheetOpen = false;
+  const onSheetKey = (e) => { if (e.key === "Escape") setSheet(false); };
   const setSheet = (on) => {
+    if (on === sheetOpen) return;
+    sheetOpen = on;
     filtersAside.className = on ? ASIDE_OPEN : ASIDE_SHUT;
     document.body.style.overflow = on ? "hidden" : "";
-    if (on) filtersAside.setAttribute("role", "dialog"); else filtersAside.removeAttribute("role");
+    if (on) { filtersAside.setAttribute("role", "dialog"); filtersAside.setAttribute("aria-modal", "true"); filtersAside.setAttribute("aria-label", "Filtrele ve sırala"); document.addEventListener("keydown", onSheetKey); closeBtn.focus(); }
+    else { filtersAside.removeAttribute("role"); filtersAside.removeAttribute("aria-modal"); filtersAside.setAttribute("aria-label", "Filtreler"); document.removeEventListener("keydown", onSheetKey); filterBtn.focus({ preventScroll: true }); }
   };
   const filterBtn = h("button", { type: "button", class: "lg:hidden shrink-0 inline-flex items-center gap-2 px-4 min-h-[44px] rounded-full border border-line bg-white text-sm font-semibold text-ink active:bg-surface", onclick: () => setSheet(true) },
     icon("settings", 18), h("span", {}, "Filtrele"), filterCount);
@@ -297,6 +303,10 @@ export default async function render(root, { query }) {
         h("span", { class: "flex items-center gap-2 flex-1 min-w-0 text-sm" }, icon("search", 18), h("span", { class: "truncate" }, f.q)),
         h("button", { class: "text-sm font-medium text-wine px-3 min-h-[40px]", onclick: () => { f.q = ""; if (headerSearch) headerSearch.value = ""; update(); } }, "Temizle"),
       ) : null,
+      h("div", { class: "lg:hidden" }, section("sirala", "Sırala", h("div", { role: "radiogroup", "aria-label": "Sıralama" }, sortKeys.map((k) =>
+        h("label", { class: "flex items-center gap-2.5 min-h-[44px] px-1.5 rounded-lg hover:bg-surface cursor-pointer text-sm text-ink" },
+          h("input", { type: "radio", name: "sheet-sort", value: k, checked: f.sort === k, class: "w-5 h-5 accent-wine shrink-0", onchange: () => { f.sort = k; update(); } }),
+          h("span", { class: f.sort === k ? "font-semibold text-wine" : "" }, SORT_LABELS[k])))), { open: false, active: f.sort !== defaultSort })),
       section("fiyat", "Fiyat (TL)", priceBody(), { open: true, active: !!(f.min || f.max) }),
       section("teslimat", "Teslimat", h("div", {},
         check("Kargo ile gönderilenler", f.kargo, (on) => { f.kargo = on; update(); }),
@@ -362,6 +372,7 @@ export default async function render(root, { query }) {
     hasMore = res.hasMore;
 
     countEl.textContent = rows.length ? `${rows.length}${hasMore ? "+" : ""} ürün` : "";
+    seeBtn.textContent = rows.length ? `${rows.length}${hasMore ? "+" : ""} sonucu göster` : "Sonuçları göster";
     seeBtn.textContent = rows.length ? `${rows.length}${hasMore ? "+" : ""} ürünü göster` : "Ürün bulunamadı";
     busy = false;
     if (!rows.length) {
@@ -442,5 +453,5 @@ export default async function render(root, { query }) {
   }
 
   update();
-  return () => { document.body.style.overflow = ""; window.removeEventListener("resize", fixStickyTop); io?.disconnect(); endHost.stop(); missStop(); };
+  return () => { document.body.style.overflow = ""; document.removeEventListener("keydown", onSheetKey); window.removeEventListener("resize", fixStickyTop); io?.disconnect(); endHost.stop(); missStop(); };
 }

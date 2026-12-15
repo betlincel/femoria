@@ -2,6 +2,7 @@
 // Hepsi service_role istemcisiyle çalışır; yetki kontrolü çağıran fonksiyondadır.
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { iyzico, price } from "./iyzico.ts";
+import { fromCents, toCents } from "./coupon.ts";
 
 type Db = SupabaseClient;
 type Order = Record<string, any>;
@@ -18,6 +19,8 @@ export async function releaseCheckoutOffers(db: Db, checkoutId: string) {
 /** Ödeme olmadıysa / iptal edildiyse bir ödemenin ayırdığı stoğu bir kez geri ekler. Özel teklifli siparişler stok ayırmaz. */
 export async function releaseCheckoutStock(db: Db, checkoutId: string, onlyOrderIds?: string[]) {
   if (!onlyOrderIds) {
+    // Kupon rezervasyonu serbest kalır (used_count geri düşer); ödenmiş ödemeye dokunmaz, tekrar çağrılması zararsızdır
+    await db.rpc("coupon_release_checkout", { p_checkout: checkoutId }).then(() => {}, () => {});
     await releaseCheckoutOffers(db, checkoutId); // yalnız ödeme başarısız / iptalde çağrılır; ödenmiş teklife dokunmaz (SQL tarafı da korur)
     // Bütün ödeme için: yalnız bir kez (yarış durumunda ikinci çağrı bir şey yapmaz)
     const { data: claimed } = await db.from("checkouts").update({ stock_released: true })
@@ -46,7 +49,10 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
     // Ödeme kaydı "ödendi" ama bir çökme / zaman aşımı siparişleri işlemeden bıraktıysa kaldığı yerden tamamlanır
     const { count } = await db.from("orders").select("id", { count: "exact", head: true })
       .eq("checkout_id", co.id).in("payment_status", ["bekliyor", "yok"]); // "yok": sohbet siparişi kartla ödeniyor
-    if (!count) return { ok: true };
+    if (!count) {
+      await db.rpc("coupon_confirm_checkout", { p_checkout: co.id }).then(() => {}, () => {}); // idempotent
+      return { ok: true };
+    }
   }
 
   let r: Record<string, any>;
@@ -103,6 +109,8 @@ export async function finalizeCheckout(db: Db, co: Record<string, any>): Promise
   const { data: paidCustom } = await db.from("orders").select("custom_offer_id").eq("checkout_id", co.id)
     .eq("payment_status", "odendi").not("custom_offer_id", "is", null);
   for (const r of paidCustom ?? []) await db.rpc("complete_custom_offer", { p_offer_id: r.custom_offer_id });
+  // Kupon rezervasyonu kalıcı "kullanıldı" olur (idempotent; başarısız olursa zamanlayıcı yarım kalan ödemeyi yeniden işler)
+  await db.rpc("coupon_confirm_checkout", { p_checkout: co.id }).then(() => {}, (e) => console.error("[orders] coupon_confirm", e?.message));
   return { ok: true };
 }
 
@@ -130,12 +138,17 @@ export async function approveOrder(db: Db, o: Order, { auto = false } = {}) {
   await db.rpc("refresh_badges", { p_user: o.seller_id }).then(() => {}, () => {});
 }
 
+/** Alıcının bu sipariş için ÖDEDİĞİ tutar (TL): liste fiyatı x adet - kupon indirimi. İade tutarı budur (indirimli ödemede fazla iade edilmez). */
+export function orderPaidTl(o: Order): number {
+  return fromCents(toCents(Number(o.unit_price)) * Number(o.quantity) - toCents(Number(o.discount_amount ?? 0)));
+}
+
 /** İptal + iade (alıcı, satıcı ya da süre dolduğu için otomatik). Stok geri eklenir. */
 export async function refundOrder(db: Db, o: Order, { by, ip = "85.34.78.112" }: { by: "buyer" | "seller" | "auto"; ip?: string }) {
   await claimPayout(db, o.id);
   try {
     await iyzico("POST", "/payment/refund", {
-      conversationId: o.id, paymentTransactionId: o.iyzico_tx_id, price: price(Number(o.unit_price) * o.quantity), ip, currency: "TRY",
+      conversationId: o.id, paymentTransactionId: o.iyzico_tx_id, price: price(orderPaidTl(o)), ip, currency: "TRY",
     });
   } catch (e) { await releasePayout(db, o.id); throw e; }
   await db.from("orders").update({

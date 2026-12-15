@@ -962,7 +962,7 @@ export async function sellerWeekSummary(commissionRate = 0) {
 
 // ---------- Kazançlarım / Hakediş (#/kazanclarim) ----------
 // Satıcı yalnızca kendi siparişlerini görür (RLS). Alıcının adresi / telefonu bilerek ÇEKİLMEZ (shipping_address yok).
-const EARNINGS_COLS = "id,conversation_id,status,payment_status,payout_status,shipping_status,dispute_status,quantity,unit_price,created_at,paid_at,shipped_at,confirmed_at,delivered_at,auto_confirmed,products(title),conversations(product_title)";
+const EARNINGS_COLS = "id,conversation_id,status,payment_status,payout_status,shipping_status,dispute_status,quantity,unit_price,discount_amount,created_at,paid_at,shipped_at,confirmed_at,delivered_at,auto_confirmed,products(title),conversations(product_title)";
 export async function myEarningsOrders() {
   need();
   if (!state.user) return [];
@@ -977,3 +977,78 @@ export async function myEarningsOrders() {
 // ---------- Hata izleme (20261206000034_error_log.sql) ----------
 export const adminClientErrors = (limit = 100) => supabase.rpc("admin_client_errors", { p_limit: limit }).then(ok);
 export const adminClearClientErrors = () => supabase.rpc("admin_clear_client_errors").then(ok);
+
+// ---------- Ürün görüntülenme sayacı (20261206000039_product_views.sql) ----------
+// Kişi/IP/cihaz saklanmaz; yalnız ürün + gün başına toplam. Sayım hatası sayfayı asla bozmaz.
+export const trackProductView = (productId) => (isConfigured ? supabase.rpc("track_product_view", { p_product_id: productId }).then(({ error }) => !error, () => false) : Promise.resolve(false));
+/** Satıcının kendi ürünleri: [{ product_id, day: "YYYY-MM-DD", views }] (son p_days gün). */
+export const myViewStats = (days = 14) => { need(); return supabase.rpc("my_view_stats", { p_days: days }).then(ok); };
+
+// =====================================================================
+// Kuponlar (satıcı kuponu + ilk sipariş indirimi) — docs/kupon.md
+// İndirimin GERÇEK hesabı sunucudadır ("odeme" Edge Function); aşağıdakiler yalnız önizleme ve yönetim içindir.
+// =====================================================================
+/** Kuponu doğrular (önizleme): { valid, discount, message, auto }. Kod boşsa "otomatik ilk sipariş" kuponuna bakar. */
+export const validateCoupon = (code, items) =>
+  supabase.rpc("validate_coupon", { p_code: code || "", p_items: items.map((i) => ({ product_id: i.product_id, qty: i.qty })) }).then(ok);
+
+/** Satıcının herkese açık ilk sipariş indirimi: { type, value, min_basket } ya da null (KOD dönmez). */
+export const firstOrderOffer = (sellerId) =>
+  supabase.rpc("first_order_offer", { p_seller: sellerId }).then(ok).catch(() => null);
+
+/** Kartla ödeme: sepet + adres + (varsa) kupon KODU. İndirim tutarı gönderilmez; sunucu hesaplar. */
+export const startCouponCheckout = (items, address, couponCode) =>
+  payFn({ mode: "checkout", items, address, coupon_code: couponCode || "", return_url: location.origin + location.pathname });
+
+export async function myCoupons() {
+  need();
+  return supabase.from("coupons").select("*").eq("seller_id", state.user.id).order("created_at", { ascending: false }).then(ok);
+}
+export async function createCoupon(f) {
+  need();
+  return supabase.from("coupons").insert({
+    seller_id: state.user.id, code: f.code, type: f.type, value: f.value, min_basket: f.min_basket || null, max_uses: f.max_uses || null,
+    per_user_limit: f.per_user_limit || 1, first_order_only: !!f.first_order_only, auto_apply: !!f.auto_apply,
+    expires_at: f.expires_at || null,
+  }).select("*").single().then(ok);
+}
+export const setCouponActive = (id, active) => supabase.from("coupons").update({ active: !!active }).eq("id", id).then(ok);
+
+/** sellerWeekSummary ile aynı; fark: kupon indirimi (discount_amount) düşülmüş ÖDENEN tutar üzerinden net kazanç. */
+export async function sellerWeekSummaryNet(commissionRate = 0) {
+  need();
+  const uid = state.user.id;
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  const net = (o) => {
+    const gross = Number(o.quantity) * Number(o.unit_price) - Number(o.discount_amount || 0);
+    return o.payment_status === "yok" ? gross : gross * (1 - commissionRate);
+  };
+  const cols = "id,status,payment_status,payout_status,shipping_status,quantity,unit_price,discount_amount,created_at,confirmed_at,delivered_at,delivery";
+  const [weekOrders, openOrders, prods, unread] = await Promise.all([
+    supabase.from("orders").select(cols).eq("seller_id", uid).neq("status", "teklif").neq("status", "iptal").gte("created_at", weekAgo).then(ok).catch(() => null),
+    supabase.from("orders").select(cols).eq("seller_id", uid).neq("status", "iptal")
+      .or("and(payment_status.eq.odendi,payout_status.eq.bekliyor),and(payment_status.eq.odendi,shipping_status.is.null),and(payment_status.eq.odendi,shipping_status.eq.hazirlaniyor)").then(ok).catch(() => null),
+    supabase.from("products").select("status").eq("seller_id", uid).in("status", ["satista", "incelemede", "reddedildi"]).then(ok).catch(() => null),
+    unreadCount().catch(() => null),
+  ]);
+  const doneWeek = await supabase.from("orders").select(cols).eq("seller_id", uid).neq("status", "iptal")
+    .or(`and(payout_status.eq.onaylandi,confirmed_at.gte.${weekAgo}),and(status.eq.teslim_edildi,payment_status.eq.yok,delivered_at.gte.${weekAgo})`).then(ok).catch(() => null);
+  const sum = (rows) => Math.round(rows.reduce((t, o) => t + net(o), 0) * 100) / 100;
+  const count = (st) => (prods ? prods.filter((p) => p.status === st).length : null);
+  return {
+    newOrders: weekOrders ? weekOrders.length : null,
+    toShip: openOrders ? openOrders.filter((o) => o.payment_status === "odendi" && o.shipping_status !== "kargoda" && o.shipping_status !== "teslim_edildi").length : null,
+    pendingPayout: openOrders ? sum(openOrders.filter((o) => o.payment_status === "odendi" && o.payout_status === "bekliyor")) : null,
+    earnedWeek: doneWeek ? sum(doneWeek) : null,
+    live: count("satista"), inReview: count("incelemede"), rejected: count("reddedildi"),
+    unread,
+  };
+}
+
+/** myPurchases ile aynı; fark: discount_amount da gelir (alışlarımda ödenen tutar gösterilsin). */
+export async function myPurchasesNet() {
+  need();
+  return supabase.from("orders")
+    .select("id,quantity,unit_price,discount_amount,status,delivery,promised_date,created_at,conversation_id,products(id,title,photos,category),conversations(product_title,product_category)")
+    .eq("buyer_id", state.user.id).neq("status", "iptal").order("created_at", { ascending: false }).then(ok);
+}
