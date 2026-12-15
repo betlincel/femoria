@@ -588,3 +588,31 @@ export function pickBrowsePlace() {
     void close;
   });
 }
+
+/**
+ * Sipariş adımları: Sepet → Adres → Ödeme → Onay. current: 0-3 (4 = hepsi tamam).
+ * Telefonda yalnız geçerli adımın adı görünür (kompakt); ekran okuyucu hepsini okur.
+ */
+export function checkoutSteps(current, first = "Sepet") {
+  const labels = [first, "Adres", "Ödeme", "Onay"];
+  return h("ol", { class: "tw-scope list-none p-0 m-0 flex items-center gap-1.5 sm:gap-2 text-sm", "aria-label": "Sipariş adımları" },
+    labels.map((l, i) => {
+      const st = i < current ? "done" : i === current ? "now" : "next";
+      return h("li", { class: `flex items-center gap-1.5 sm:gap-2 min-w-0 ${i < 3 ? (st === "now" ? "flex-[2_1_0%]" : "flex-1") : ""}`, "aria-current": st === "now" ? "step" : null },
+        h("span", { class: `w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${st === "next" ? "bg-surface border border-line text-muted" : "bg-wine text-white"}`, "aria-hidden": "true" }, st === "done" ? icon("check", 14) : String(i + 1)),
+        h("span", { class: `font-medium truncate ${st === "now" ? "text-ink" : "sr-only sm:not-sr-only " + (st === "next" ? "text-muted" : "text-ink")}` },
+          l, st === "done" ? h("span", { class: "sr-only" }, " (tamamlandı)") : null),
+        i < 3 ? h("span", { class: `flex-1 min-w-3 h-0.5 rounded-full ${i < current ? "bg-wine" : "bg-line"}`, "aria-hidden": "true" }) : null);
+    }));
+}
+
+/** Telefonda ekran klavyesi açıkken (alan odakta ve görünür alan küçülmüşken) yapışık çubuğu gizler; klavye kapanınca geri gelir. */
+export function hideBarOnKeyboard(bar, scope) {
+  const vv = window.visualViewport;
+  const typing = () => { const t = document.activeElement; return t instanceof HTMLElement && scope.contains(t) && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !/^(checkbox|radio|button|submit)$/.test(t.type || ""); };
+  const update = () => bar.classList.toggle("invisible", !!vv && typing() && window.innerHeight - vv.height > 150);
+  scope.addEventListener("focusin", update);
+  scope.addEventListener("focusout", () => setTimeout(update, 50));
+  vv?.addEventListener("resize", update);
+  return () => { scope.removeEventListener("focusin", update); vv?.removeEventListener("resize", update); };
+}
