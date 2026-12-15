@@ -31,6 +31,9 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
+  // 30 günlük reddedilmiş ürünlerin fotoğraf bağı kopar; dosyaları aşağıdaki "sahipsiz_fotograf" dalı siler (1 gün sonra). Yoksa sessizce atlanır.
+  await supabase.rpc("purge_rejected_product_photos").then(() => {}, () => {});
+
   const { data, error } = await supabase.rpc("storage_cleanup_candidates");
   if (error) {
     console.error("Temizlik listesi alınamadı:", error);

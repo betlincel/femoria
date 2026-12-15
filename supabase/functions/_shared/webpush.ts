@@ -96,6 +96,17 @@ export async function encryptWith(payload: Uint8Array, p256dh: string, auth: str
   return concat(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
 }
 
+/** Yalnız bilinen push hizmetlerine gönderilir (SSRF: kullanıcı kendi "endpoint"ini yazabiliyordu). Veritabanındaki push_endpoint_host ile aynı liste. */
+const PUSH_HOSTS = ["fcm.googleapis.com", "android.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com"];
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return false;
+    const h = u.hostname.toLowerCase();
+    return PUSH_HOSTS.some((d) => h === d || h.endsWith("." + d));
+  } catch { return false; }
+}
+
 export type PushResult = { ok: boolean; status: number; gone: boolean; error?: string };
 
 /**
@@ -109,6 +120,7 @@ export async function sendWebPush(
   try {
     const u = new URL(sub.endpoint);
     if (u.protocol !== "https:") return { ok: false, status: 0, gone: true, error: "https değil" };
+    if (!isAllowedPushEndpoint(sub.endpoint)) return { ok: false, status: 0, gone: true, error: "izinli push hizmeti değil" };
     const body = await encryptPayload(enc.encode(JSON.stringify(payload)), sub.p256dh, sub.auth);
     const headers: Record<string, string> = {
       Authorization: await vapidAuthorization(sub.endpoint, vapid),

@@ -213,6 +213,10 @@ Deno.serve(async (req) => {
     if (Number(freed) > 0) l.push(`takılı ödeme kilidi serbest bırakıldı: ${freed}`);
     await db.rpc("purge_rate_hits");
     await db.rpc("purge_old_notifications"); // 120 günden eski, gönderilmiş bildirimler (0029 yoksa sessizce atlanır)
+    // Migration 40 ve öncesi bakım işlevleri (yoksa sessizce atlanır): kupon deneme kaydı + sızan rezerv, eski sayaç/hata satırları, reddedilen ürün fotoğrafları
+    for (const fn of ["purge_coupon_attempts", "purge_product_views", "purge_old_client_errors", "purge_rejected_product_photos"]) {
+      await db.rpc(fn).then(() => {}, () => {});
+    }
   });
   if (iyzicoConfigured()) {
     await step("ödemeler", staleCheckouts);
