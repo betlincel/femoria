@@ -193,7 +193,8 @@ export default async function render(root, { params: [id] }) {
       // Online ödenmiş sipariş: kargo, teslim onayı ve iade "Siparişlerim"den yönetilir
       actions.append(
         h("p", { class: "flex items-center gap-1.5 text-sm text-muted" }, icon("lock", 16), o.payment_status === "iade" ? "Ödeme iade edildi." : "Online ödendi (iyzico güvencesinde)."),
-        h("a", { class: "inline-flex min-h-12 w-full items-center justify-center rounded-full border border-wine px-5 text-base font-bold text-wine active:bg-wine-soft", href: `#/siparislerim${role === "seller" ? "?sekme=satislarim" : ""}` }, "Siparişlerim'de takip et"));
+        h("a", { class: "inline-flex min-h-12 w-full items-center justify-center rounded-full border border-wine px-5 text-base font-bold text-wine active:bg-wine-soft", href: `#/siparislerim${role === "seller" ? "?sekme=satislarim" : ""}` }, "Siparişlerim'de takip et"),
+        h("a", { class: "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-line px-5 text-base font-semibold text-ink active:bg-wine-soft", href: `#/siparis/${o.id}` }, icon("truck", 18), "Sipariş takibi"));
     } else if (o.status === "teklif") {
       if (!iAgreed) actions.append(h("button", { type: "button", class: btnMain, onclick: () => act(agreeOrder, o.id, "order_agreed") }, icon("check", 20), "Anlaştık"));
       else actions.append(h("p", { class: "text-center text-sm text-muted" }, "Karşı tarafın “Anlaştık” demesi bekleniyor."));

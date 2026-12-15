@@ -120,6 +120,8 @@ export default async function render(root, { query }) {
       if (tab === "teklifler") { orders = []; drawChips(); const offers = await myOffers(); fillDiscover(!offers.length); return drawOffers(offers); }
       orders = await myPaidOrders(tab === "satislarim" ? "seller" : "buyer");
       drawChips(); drawOrders();
+      const dis = tab === "alislarim" && query.sorun && orders.find((x) => x.id === query.sorun && x.dispute_status !== "acik" && x.status !== "iptal" && x.status !== "teslim_edildi");
+      if (dis) { query.sorun = null; disputeSheet(dis); } // sipariş takibi sayfasından "Sorun bildir"
       loadLive();
     } catch (e) {
       console.error("[Siparişlerim]", e);
@@ -220,6 +222,7 @@ export default async function render(root, { query }) {
           : h("a", { class: B_S, href: `#/urun/${o.product_id}` }, ...withIcon(live && !sellable(lp) ? "search" : "bag", live && !sellable(lp) ? "Ürünü gör (satışta değil)" : "Tekrar sipariş ver")),
         o.seller_id ? h("a", { class: B_S, href: `#/magaza/${o.seller_id}` }, ...withIcon("user", "Satıcının diğer ürünleri")) : null);
     }
+    secondary.unshift(h("a", { class: B_S, href: `#/siparis/${o.id}` }, ...withIcon("truck", "Sipariş takibi")));
     if (o.conversation_id) secondary.push(h("a", { class: B_S, href: `#/sohbet/${o.conversation_id}` }, ...withIcon("message", asSeller ? "Alıcıya yaz" : "Satıcıya yaz")));
 
     const addr = asSeller && o.shipping_address && o.delivery === "kargo" && o.status !== "iptal"
@@ -335,27 +338,7 @@ export default async function render(root, { query }) {
   // ---------- Puan ve yorum ----------
   const stars = (n) => h("span", { class: "stars", "aria-label": `${n} yıldız` }, "★".repeat(n), h("span", { class: "off" }, "★".repeat(5 - n)));
   const reviewView = (r) => h("div", { class: "small" }, "Puanınız: ", stars(r.rating), r.comment ? h("span", { class: "muted" }, ` · "${r.comment}"`) : null);
-  function reviewButton(o) {
-    return h("button", { type: "button", class: `${B_P} w-full`, onclick: () => sheet("Satıcıyı puanlayın", (close) => {
-      let rating = 0, comment = "";
-      const starRow = h("div", { class: "star-pick", role: "radiogroup", "aria-label": "Puan" });
-      const paint = () => starRow.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h("button", {
-        type: "button", role: "radio", "aria-checked": String(rating === n), "aria-label": `${n} yıldız`, class: n <= rating ? "on" : "",
-        onclick: () => { rating = n; paint(); } }, "★")));
-      paint();
-      const send = h("button", { type: "button", class: B_P, onclick: async () => {
-        if (!rating) return toast("Lütfen yıldız seçin.");
-        send.disabled = true;
-        try { await writeReview(o.id, rating, comment.trim()); close(); toast("Teşekkürler, puanınız kaydedildi."); load(); }
-        catch (e) { toast(e.message || "Kaydedilemedi."); send.disabled = false; }
-      } }, "Gönder");
-      return h("div", { class: "stack" },
-        h("p", { class: "muted", style: { margin: 0 } }, `${o.other_name} ile alışverişiniz nasıldı?`),
-        starRow,
-        h("textarea", { class: "input", rows: 3, maxlength: 500, placeholder: "İsterseniz birkaç cümle yazın (isteğe bağlı)", "aria-label": "Yorum", oninput: (e) => (comment = e.target.value) }),
-        send);
-    }) }, ...withIcon("award", "Satıcıyı puanla"));
-  }
+  const reviewButton = (o) => h("a", { class: `${B_P} w-full`, href: `#/degerlendir/${o.id}` }, ...withIcon("award", "Siparişi değerlendir"));
 
   // ---------- Teklifler ----------
   const OFFER = { bekliyor: "Cevap bekleniyor", karsi: "Karşı teklif", kabul: "Kabul edildi", red: "Reddedildi", iptal: "İptal / süresi doldu", kullanildi: "Satın alındı" };

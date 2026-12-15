@@ -13,7 +13,9 @@ import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
 import { starsText } from "./magaza.js";
-import { sellerStats, productReviews, setFollow, sellerResponseMinutes, firstOrderOffer } from "../api.js";
+import { openLightbox } from "../lightbox.js";
+import { sellerStats, productReviewsV2, reviewRatingDist, setFollow, sellerResponseMinutes, firstOrderOffer } from "../api.js";
+import { reviewsPanel } from "../reviews.js";
 import { COMMISSION_RATE } from "../config.js";
 
 const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine active:scale-90 transition-all [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_.icon]:w-5 [&_.icon]:h-5";
@@ -186,32 +188,6 @@ function liftAssistant() {
 
 const chevron = () => h("span", { class: "text-muted transition-transform group-open:rotate-90 shrink-0" }, icon("chevron-right", 20));
 const chip = (ic, text) => h("span", { class: "inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-full bg-surface border border-line text-[13px] text-ink max-w-full" }, ic ? h("span", { class: "text-wine shrink-0" }, icon(ic, 15)) : null, h("span", { class: "truncate" }, text));
-// Dokununca büyütme: tam ekran, yatay kaydırmalı fotoğraf görüntüleyici
-function openLightbox(photos, start, title, onClose) {
-  let cur = start;
-  const close = () => {
-    document.removeEventListener("keydown", onKey);
-    window.removeEventListener("hashchange", close);
-    document.body.classList.remove("overflow-hidden");
-    box.remove();
-    onClose?.(cur);
-  };
-  const onKey = (e) => e.key === "Escape" && close();
-  const count = h("span", { class: "text-white/90 text-sm font-semibold tabular-nums" }, `${cur + 1}/${photos.length}`);
-  const rail = h("div", { class: "flex w-full flex-1 min-h-0 overflow-x-auto snap-x snap-mandatory no-scrollbar" },
-    ...photos.map((u) => h("div", { class: "w-full h-full shrink-0 snap-center flex items-center justify-center p-2" }, h("img", { src: u, alt: title, class: "max-w-full max-h-full object-contain" }))));
-  rail.addEventListener("scroll", () => { cur = Math.round(rail.scrollLeft / (rail.clientWidth || 1)); count.textContent = `${cur + 1}/${photos.length}`; }, { passive: true });
-  const box = h("div", { class: "tw-scope fixed inset-0 z-[70] bg-black flex flex-col", role: "dialog", "aria-modal": "true", "aria-label": "Fotoğraf görüntüleyici" },
-    h("div", { class: "flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2" }, count,
-      h("button", { type: "button", class: "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/15 text-white", "aria-label": "Kapat", onclick: close }, icon("x", 22))),
-    rail);
-  document.body.append(box);
-  document.body.classList.add("overflow-hidden");
-  document.addEventListener("keydown", onKey);
-  window.addEventListener("hashchange", close);
-  requestAnimationFrame(() => { rail.scrollLeft = start * rail.clientWidth; });
-}
-
 // Paylaş: telefonda paylaşım menüsü, olmazsa bağlantıyı panoya kopyalar
 async function shareProduct(p) {
   const url = `${location.origin}${location.pathname}#/urun/${p.id}`;
@@ -353,33 +329,20 @@ function sellerCard(p, seller) {
       follow));
 }
 
-// Ürün yorumları: ortalama, yıldız dağılımı, liste
+// Ürün yorumları: ortalama, yıldız dağılımı, fotoğraflı liste, satıcı yanıtı
 function reviewsSection(productId) {
   const sec = h("details", { class: SECTION, hidden: true });
-  productReviews(productId).then((rows) => {
+  const load = () => Promise.all([productReviewsV2(productId), reviewRatingDist({ productId })]).then(([rows, dist]) => {
     if (!rows.length) return;
-    const avg = rows.reduce((t, r) => t + r.rating, 0) / rows.length;
-    const dist = h("div", { class: "flex-1 min-w-0 space-y-1" }, [5, 4, 3, 2, 1].map((n) => {
-      const c = rows.filter((r) => r.rating === n).length;
-      const bar = h("span", { class: "block h-full rounded-full bg-[#E2A100]" });
-      bar.style.width = `${Math.round((c / rows.length) * 100)}%`;
-      return h("div", { class: "flex items-center gap-2 text-xs text-muted" }, h("span", { class: "w-3 tabular-nums" }, n), h("span", { class: "flex-1 h-1.5 rounded-full bg-line overflow-hidden" }, bar), h("span", { class: "w-5 text-right tabular-nums" }, c));
-    }));
+    const open = sec.open;
     sec.hidden = false;
     sec.replaceChildren(
       h("summary", { class: SUMMARY }, h("span", { class: "flex items-center gap-2 min-w-0" }, `Ürün yorumları (${rows.length})`), chevron()),
-      h("div", { class: "px-4 md:px-5 pb-4 space-y-4" },
-        h("div", { class: "flex items-center gap-4" },
-          h("div", { class: "text-center shrink-0" }, h("div", { class: "text-3xl font-bold text-ink tabular-nums leading-none" }, avg.toFixed(1).replace(".", ",")), h("div", { class: "mt-1" }, sellerStars(avg, rows.length))),
-          dist),
-        h("div", { class: "divide-y divide-line" }, rows.map((r) => h("article", { class: "py-3 first:pt-0 last:pb-0 space-y-1" },
-          h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-0.5" },
-            h("span", { class: "text-sm tracking-tight leading-none text-[#E2A100]", "aria-label": `${r.rating} yıldız` }, "★".repeat(r.rating), h("span", { class: "text-[#D9CDD2]" }, "★".repeat(5 - r.rating))),
-            h("strong", { class: "text-sm text-ink" }, r.reviewer_name),
-            h("span", { class: "text-xs text-muted" }, new Date(r.created_at).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }))),
-          r.comment ? h("p", { class: "text-sm text-ink/90 leading-relaxed whitespace-pre-line break-words m-0" }, r.comment) : null)))));
+      h("div", { class: "px-4 md:px-5 pb-4" }, reviewsPanel(rows, { dist, onChanged: load })));
     sec.className = `${SECTION} group`;
+    sec.open = open;
   }).catch(() => {});
+  load();
   return sec;
 }
 

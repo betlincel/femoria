@@ -44,6 +44,7 @@ Kayıtlar `notifications` tablosuna yazılır; `zamanlayici` işlevi 5 dakikada 
 | Tür (`kind`) | Kategori | Ne zaman | Kapatılabilir mi |
 |---|---|---|---|
 | `yeni_siparis`, `odeme_onaylandi`, `kargoda`, `kargo_hatirlatma`, `onay_hatirlatma`, `odeme_hatirlatma` | sipariş | Sipariş/ödeme/kargo olayları; ödeme hesabı hatırlatması ürünü yayınlayalı 3 gün geçmiş, ödeme hesabı kapalı satıcıya **bir kez** | Evet (sipariş) |
+| `degerlendirme_istegi`, `yorum_yaniti` | sipariş | Teslim edilen siparişin alıcısına "Siparişinizi değerlendirir misiniz?" (son 14 gün, henüz yorum yoksa, sipariş başına **en fazla bir**; `orders.review_prompted_at`); satıcı yoruma yanıt yazınca yorum sahibine | Evet (sipariş) |
 | `iptal`, `sorun`, `odeme_hesabi`, `ilan`, `yonetici_sorun` | sipariş (zorunlu) | Sipariş iptali/iade, sorun bildirimi, ödeme hesabı (IBAN) değişikliği, ilanın kaldırılması | **Hayır** (işlemsel/güvenlik) |
 | `mesaj` | mesaj | Yeni mesaj; içerik yazılmaz. Aynı sohbet için 30 dakikada en fazla bir; alıcı sohbeti son 10 dakikada açtıysa gönderilmez | Evet |
 | `teklif`, `ozel_teklif` | teklif | Özel sipariş ve pazarlık teklifleri | Evet |
