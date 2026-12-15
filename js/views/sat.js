@@ -622,7 +622,7 @@ export default async function render(root, { query = {} } = {}) {
     // Ürün satışa çıkmadan önce ödeme hesabı (IBAN) zorunlu: alıcı kartla ödeyebilsin, para size ulaşsın.
     // Taslak saklı kalır; hesap bağlanınca bu sayfaya dönülür ve ürün kendiliğinden yayınlanır.
     if (state.profile && !state.profile.payout_ready) {
-      const go = await ask("Önce ödeme hesabınızı bağlayın", "Alıcılar kartla ödeyebilsin ve kazancınız IBAN'ınıza geçebilsin diye ürün yayınlamadan önce ödeme hesabı gerekiyor. Ürününüz saklandı; bağlayınca kaldığınız yerden yayınlanır. Bir iki dakika sürer.", "Ödeme hesabımı bağla", "Şimdi değil");
+      const go = await ask("Önce ödeme hesabınızı bağlayın", PAYOUT_ASK_TEXT, "Ödeme hesabımı bağla", "Şimdi değil");
       if (!go) { draft.publishAfterLogin = null; save(); return; }
       return navigate("/odeme-hesabi?next=%2Fsat");
     }
@@ -642,10 +642,15 @@ export default async function render(root, { query = {} } = {}) {
       celebrate(product, review);
     } catch (e) {
       console.error("[Satışa çıkar] başarısız:", e);
-      toast(`${publishErrorText(e)} Ürününüz saklandı.`, 7000);
       draft.publishAfterLogin = null;
       save();
       draw();
+      // Sunucu yedek kontrolü: ödeme hesabı yoksa aynı yönlendirme (istemci kontrolü atlandıysa)
+      if (isPayoutRequiredError(e)) {
+        if (await ask("Önce ödeme hesabınızı bağlayın", PAYOUT_ASK_TEXT, "Ödeme hesabımı bağla", "Şimdi değil")) navigate("/odeme-hesabi?next=%2Fsat");
+        return;
+      }
+      toast(`${publishErrorText(e)} Ürününüz saklandı.`, 7000);
     }
   }
 
@@ -716,6 +721,12 @@ export default async function render(root, { query = {} } = {}) {
   // (Yalnızca son 30 dakika içinde "Satışa çıkar"a basıldıysa.)
   draw();
   if (!editId && draft.publishAfterLogin && Date.now() - draft.publishAfterLogin < 30 * 60e3 && state.user) publish();
+}
+
+const PAYOUT_ASK_TEXT = "Alıcılar kartla ödeyebilsin ve kazancınız IBAN'ınıza geçebilsin diye ürün yayınlamadan önce ödeme hesabı gerekiyor. Ürününüz saklandı; bağlayınca kaldığınız yerden yayınlanır. Bir iki dakika sürer.";
+// Sunucu tetikleyicisi (products_payout_required) ödeme hesabı yoksa SQLSTATE FP001 döner
+function isPayoutRequiredError(e) {
+  return e?.code === "FP001" || /ödeme hesabınızı bağlamanız gerekiyor/i.test(`${e?.message ?? ""}`);
 }
 
 // Satışa çıkarma hatasını sade bir cümleye çevirir (ayrıntı konsolda)
