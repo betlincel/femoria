@@ -30,7 +30,7 @@ export default async function render(root, { params: [id] }) {
   const followBtn = h("button", { type: "button" });
   const followersEl = h("span");
   const paintFollow = () => {
-    followBtn.replaceChildren(...withIcon(following ? "check" : "plus", following ? "Takip ediliyor" : "Takip et"));
+    followBtn.replaceChildren(...withIcon(following ? "check" : "plus", following ? "Takiptesin" : "Takip et"));
     followBtn.className = `inline-flex w-full items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-all active:scale-[0.97] ${following ? "bg-wine-soft text-wine" : "bg-wine text-white"}`;
     followBtn.setAttribute("aria-pressed", String(following));
     followersEl.textContent = followers;
@@ -42,7 +42,7 @@ export default async function render(root, { params: [id] }) {
       await setFollow(id, !following);
       following = !following;
       followers += following ? 1 : -1;
-      toast(following ? `${name} takip ediliyor. Yeni ürünleri ana sayfanızda öne çıkar.` : "Takipten çıktınız.");
+      toast(following ? `${name} takip ediliyor. Yeni ürünlerini ana sayfanızda göreceksiniz.` : "Takipten çıktınız.");
       paintFollow();
     } catch (e) { toast(e.message || "Şu an yapılamadı. Birazdan yeniden deneyin."); }
     followBtn.disabled = false;

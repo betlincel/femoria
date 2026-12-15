@@ -10,14 +10,14 @@ const PAGE = 30;
 const KIND_ICON = {
   yeni_siparis: "package", kargoda: "truck", odeme_onaylandi: "wallet", iptal: "alert", sorun: "flag", yonetici_sorun: "flag",
   kargo_hatirlatma: "truck", onay_hatirlatma: "check", teklif: "tag", ozel_teklif: "tag", mesaj: "message", fiyat_dustu: "heart",
-  hos_geldin: "sparkles", odeme_hesabi: "shield-check", odeme_hatirlatma: "wallet", ilan: "megaphone", oneri: "sparkles",
+  hos_geldin: "sparkles", odeme_hesabi: "shield-check", odeme_hatirlatma: "wallet", ilan: "megaphone", oneri: "sparkles", takip_urun: "users",
 };
 // Süzgeç çipleri: tür listesi (null = hepsi). Listede olmayan yeni türler yalnız "Hepsi"nde görünür.
 const FILTERS = [
   ["hepsi", "Hepsi", null],
   ["siparis", "Siparişler", ["yeni_siparis", "kargoda", "odeme_onaylandi", "iptal", "sorun", "yonetici_sorun", "kargo_hatirlatma", "onay_hatirlatma", "odeme_hatirlatma", "odeme_hesabi", "ilan"]],
   ["mesaj", "Mesajlar", ["mesaj"]],
-  ["firsat", "Fırsatlar", ["teklif", "ozel_teklif", "fiyat_dustu", "oneri"]],
+  ["firsat", "Fırsatlar", ["teklif", "ozel_teklif", "fiyat_dustu", "oneri", "takip_urun"]],
 ];
 const EMPTY_TEXT = {
   siparis: ["Sipariş bildiriminiz yok", "Yeni sipariş, ödeme ve kargo haberleri burada görünür."],

@@ -2126,7 +2126,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 .site-footer { content-visibility: auto; contain-intrinsic-size: auto 520px; }
 
 /* Sayfa geçişi: yumuşak, kısa */
-#app { animation: page-in .2s ease both; }
+#app { animation: page-in .2s ease backwards; } /* "both" değil: bitince #app yığın bağlamı oluşturmasın, içindeki sabit çekmeceler alt menünün üstüne çıkabilsin */
 @keyframes page-in { from { opacity: 0; } }
 
 /* Sabit satın alma çubuğu varken Ayşe Abla düğmesi çubuğun üstüne çıkar (stok/fiyat yazısını kapatmasın) */

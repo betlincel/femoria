@@ -271,39 +271,116 @@ document.getElementById("header-search").addEventListener("submit", (e) => {
   navigate(q ? `/urunler?q=${encodeURIComponent(q)}` : "/urunler");
 });
 
-// Arama kutusuna odaklanınca: son aramalar + öneriler (telefonda dokunması kolay çipler)
+// Arama kutusu (ARIA combobox): odaklanınca son aramalar + çok aranan; yazınca (250 ms bekleyerek) kategori, ürün
+// başlığı ve "bunu mu demek istediniz" önerileri. Ok tuşları / Enter / Esc ile kullanılır; en çok 6 öneri.
 const POPULAR = ["Reçel", "Örgü", "Doğal sabun", "Turşu", "Amigurumi", "Bileklik", "Mum", "Baklava"];
-function recentSearches() { const r = LS.get("recent_q", []); return Array.isArray(r) ? r.filter((x) => typeof x === "string").slice(0, 6) : []; }
+const SUG_MAX = 6;
+const recentSearches = () => { const r = LS.get("recent_q", []); return Array.isArray(r) ? r.filter((x) => typeof x === "string").slice(0, 6) : []; };
 function rememberSearch(q) { LS.set("recent_q", [q, ...recentSearches().filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"))].slice(0, 6)); }
 const suggestBox = document.getElementById("search-suggest");
 const searchInput = document.getElementById("q");
 const clearBtn = document.getElementById("search-clear");
-function hideSuggest() { suggestBox.hidden = true; }
+const searchForm = document.getElementById("header-search");
+let sugItems = [], sugActive = -1, sugSeq = 0, sugTimer = 0, sugData = { cats: [], products: [], fix: null }, sugFor = "", sugCats = [], disc = null;
+const loadDisc = () => (disc ? Promise.resolve(disc) : import("./discover.js").then((m) => (disc = m)).catch(() => null));
+const foldQ = (s) => (disc ? disc.fold(s) : String(s).toLocaleLowerCase("tr-TR"));
+
+function hideSuggest() { suggestBox.hidden = true; sugActive = -1; searchInput.setAttribute("aria-expanded", "false"); searchInput.removeAttribute("aria-activedescendant"); }
+function setActive(i) {
+  sugActive = sugItems.length ? (i + sugItems.length) % sugItems.length : -1;
+  sugItems.forEach((it, k) => it.el.setAttribute("aria-selected", String(k === sugActive)));
+  if (sugActive >= 0) { searchInput.setAttribute("aria-activedescendant", sugItems[sugActive].el.id); sugItems[sugActive].el.scrollIntoView?.({ block: "nearest" }); }
+  else searchInput.removeAttribute("aria-activedescendant");
+}
+const goSearch = (q) => { searchInput.value = q; searchForm.requestSubmit(); };
+const goTo = (path) => { hideSuggest(); searchInput.blur(); navigate(path); };
+
 function paintSuggest() {
   const typed = searchInput.value.trim();
-  const go = (q) => { searchInput.value = q; document.getElementById("header-search").requestSubmit(); };
-  const chip = (txt, ico) => h("button", { type: "button", class: "inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-surface border border-line text-sm text-ink active:bg-wine-soft hover:border-wine/50 transition-colors", onclick: () => go(txt) }, ico ? icon(ico, 14) : null, txt);
-  const parts = [];
-  const rec = recentSearches();
-  if (rec.length && !typed) {
-    parts.push(h("div", { class: "flex items-center justify-between mb-2" },
-      h("h3", { class: "text-sm font-semibold text-ink" }, "Son aramalar"),
-      h("button", { type: "button", class: "text-sm text-wine font-semibold min-h-[36px] px-1", onclick: () => { LS.set("recent_q", null); paintSuggest(); } }, "Temizle")));
-    parts.push(h("div", { class: "flex flex-wrap gap-2 mb-5" }, rec.map((q) => chip(q))));
+  const keep = sugActive >= 0 ? sugItems[sugActive]?.key : null;
+  const groups = []; // { title, chips, rows: [{ key, label, icon, run }] }
+  if (!typed) {
+    const rec = recentSearches();
+    if (rec.length) groups.push({ title: "Son aramalar", rows: rec.map((q) => ({ key: "r:" + q, label: q, icon: "clock", run: () => goSearch(q) })) });
+    groups.push({ title: "Çok aranan", chips: true, rows: POPULAR.map((q) => ({ key: "p:" + q, label: q, icon: "search", run: () => goSearch(q) })) });
+  } else {
+    groups.push({ title: null, rows: [{ key: "t:" + typed, label: `“${typed}” için ara`, icon: "search", run: () => goSearch(typed) }] });
+    const d = sugFor === typed ? sugData : { cats: [], products: [], fix: null };
+    let room = SUG_MAX;
+    if (d.fix) groups.push({ title: "Bunu mu demek istediniz?", rows: [{ key: "f:" + d.fix, label: d.fix, icon: "sparkles", run: () => goSearch(d.fix) }] });
+    const cats = d.cats.slice(0, room); room -= cats.length;
+    if (cats.length) groups.push({ title: "Kategoriler", rows: cats.map((c) => ({ key: "c:" + c.slug, label: c.name, icon: "grid", run: () => goTo(`/urunler?kategori=${c.slug}`) })) });
+    const prods = d.products.slice(0, room); room -= prods.length;
+    if (prods.length) groups.push({ title: "Ürünler", rows: prods.map((p) => ({ key: "u:" + p.id, label: p.title, icon: "bag", run: () => goTo(`/urun/${p.id}`) })) });
+    const fq = foldQ(typed);
+    const pop = POPULAR.filter((x) => foldQ(x).includes(fq) && foldQ(x) !== fq && !d.products.some((p) => foldQ(p.title) === foldQ(x))).slice(0, Math.max(0, room));
+    if (pop.length && !d.fix) groups.push({ title: "Çok aranan", rows: pop.map((q) => ({ key: "p:" + q, label: q, icon: "search", run: () => goSearch(q) })) });
   }
-  const pool = typed ? POPULAR.filter((x) => x.toLocaleLowerCase("tr-TR").includes(typed.toLocaleLowerCase("tr-TR")) && x.toLocaleLowerCase("tr-TR") !== typed.toLocaleLowerCase("tr-TR")) : POPULAR;
-  if (typed) parts.push(h("button", { type: "button", class: "w-full flex items-center gap-3 min-h-[48px] text-left text-ink", onclick: () => go(typed) }, h("span", { class: "text-wine" }, icon("search", 18)), h("span", { class: "truncate" }, `“${typed}” için ara`)));
-  if (pool.length) {
-    parts.push(h("h3", { class: "text-sm font-semibold text-ink mb-2" }, typed ? "Öneriler" : "Çok aranan"));
-    parts.push(h("div", { class: "flex flex-wrap gap-2" }, pool.map((q) => chip(q, "search"))));
-  }
-  suggestBox.replaceChildren(h("div", { class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4" }, ...parts));
+  sugItems = [];
+  let n = 0;
+  const optEl = (row) => {
+    const el = h("div", { id: `sug-${n++}`, role: "option", "aria-selected": "false", tabindex: "-1",
+      class: row.chip
+        ? "inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-surface border border-line text-sm text-ink cursor-pointer aria-selected:border-wine aria-selected:bg-wine-soft hover:border-wine/50"
+        : "flex items-center gap-3 min-h-[48px] px-2 text-ink cursor-pointer hover:bg-surface aria-selected:bg-wine-soft",
+      onclick: row.run }, h("span", { class: "text-wine shrink-0", "aria-hidden": "true" }, icon(row.icon, row.chip ? 14 : 18)), h("span", { class: "truncate" }, row.label));
+    sugItems.push({ el, key: row.key, run: row.run });
+    return el;
+  };
+  const kids = groups.map((g, gi) => {
+    const hid = `sug-g${gi}`;
+    return h("div", { role: "group", "aria-labelledby": g.title ? hid : null, "aria-label": g.title ? null : "Ara", class: gi ? "mt-3" : "" },
+      g.title ? h("h3", { id: hid, class: "text-sm font-semibold text-muted mb-1 px-2" }, g.title) : null,
+      g.chips ? h("div", { class: "flex flex-wrap gap-2" }, g.rows.map((r) => optEl({ ...r, chip: true }))) : g.rows.map(optEl));
+  });
+  const hasRecent = !typed && recentSearches().length;
+  suggestBox.replaceChildren(h("div", { class: "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3" },
+    h("div", { id: "search-listbox", role: "listbox", "aria-label": "Arama önerileri" }, kids),
+    hasRecent ? h("button", { type: "button", class: "mt-2 text-sm text-wine font-semibold min-h-[44px] px-2", onclick: () => { LS.set("recent_q", null); paintSuggest(); } }, "Son aramaları temizle") : null,
+    h("div", { class: "sr-only", role: "status", "aria-live": "polite" }, typed ? `${sugItems.length} öneri` : "")));
+  const idx = keep ? sugItems.findIndex((it) => it.key === keep) : -1;
+  if (idx >= 0) setActive(idx);
+  else { sugActive = -1; searchInput.removeAttribute("aria-activedescendant"); }
 }
-function showSuggest() { paintSuggest(); suggestBox.hidden = false; }
-searchInput.addEventListener("focus", showSuggest);
-searchInput.addEventListener("input", () => { clearBtn.classList.toggle("hidden", !searchInput.value); clearBtn.classList.toggle("flex", !!searchInput.value); paintSuggest(); suggestBox.hidden = false; });
-clearBtn.addEventListener("click", () => { searchInput.value = ""; clearBtn.classList.add("hidden"); clearBtn.classList.remove("flex"); searchInput.focus(); });
-suggestBox.addEventListener("pointerdown", (e) => e.preventDefault()); // odak kutuda kalsın, çipe dokunma kaybolmasın
+function showSuggest() { paintSuggest(); suggestBox.hidden = false; searchInput.setAttribute("aria-expanded", "true"); }
+
+async function fetchSuggest() {
+  const typed = searchInput.value.trim();
+  const seq = ++sugSeq;
+  if (typed.length < 2) { sugFor = ""; return; }
+  const m = await loadDisc();
+  if (!m || seq !== sugSeq) return;
+  if (!sugCats.length) sugCats = await getCategories().catch(() => []);
+  if (seq !== sugSeq) return;
+  // Kategori eşleşmeleri anında, ürünler istekten sonra
+  sugFor = typed; sugData = { cats: m.matchCategories(typed, sugCats, 2), products: [], fix: null };
+  paintSuggest();
+  const res = await m.searchSuggestions(typed, sugCats).catch(() => null);
+  if (!res || seq !== sugSeq) return;
+  sugData = res; sugFor = typed;
+  if (!suggestBox.hidden) paintSuggest();
+}
+
+searchInput.addEventListener("focus", () => { loadDisc(); showSuggest(); });
+searchInput.addEventListener("input", () => {
+  const has = !!searchInput.value;
+  clearBtn.classList.toggle("hidden", !has); clearBtn.classList.toggle("flex", has);
+  sugActive = -1; sugSeq++; clearTimeout(sugTimer);
+  showSuggest();
+  sugTimer = setTimeout(fetchSuggest, 250); // her tuşta istek atılmaz
+});
+searchInput.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (suggestBox.hidden) showSuggest();
+    setActive(e.key === "ArrowDown" ? sugActive + 1 : (sugActive < 0 ? sugItems.length : sugActive) - 1);
+  } else if (e.key === "Enter" && !suggestBox.hidden && sugActive >= 0) {
+    e.preventDefault();
+    sugItems[sugActive]?.run();
+  }
+});
+clearBtn.addEventListener("click", () => { searchInput.value = ""; clearBtn.classList.add("hidden"); clearBtn.classList.remove("flex"); sugSeq++; searchInput.focus(); showSuggest(); });
+suggestBox.addEventListener("pointerdown", (e) => e.preventDefault()); // odak kutuda kalsın, öneriye dokunma kaybolmasın
 searchInput.addEventListener("blur", () => setTimeout(hideSuggest, 120));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !suggestBox.hidden) { hideSuggest(); searchInput.blur(); } });
 onRoute(() => hideSuggest());

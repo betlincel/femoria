@@ -303,7 +303,7 @@ export default async function render(root) {
   // Son baktıkların
   recentP.then((rec) => {
     if (rec.length < 1) return hide("recent");
-    shelf("recent", rec, { title: "Son baktıklarınız", sub: "Kaldığınız yerden devam edin", dedupe: false, min: 1 });
+    shelf("recent", rec, { title: "Son baktıklarım", sub: "Kaldığınız yerden devam edin", dedupe: false, min: 1 });
   });
 
   // Yakınında
