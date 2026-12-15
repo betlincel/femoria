@@ -105,7 +105,7 @@ export default async function render(root, { params: [id] }) {
   textarea.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(textarea.value); } });
 
   const chip = "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-wine/30 bg-white px-3.5 text-sm font-semibold text-wine active:bg-wine-soft";
-  const quick = h("div", { class: "no-scrollbar flex shrink-0 gap-2 overflow-x-auto bg-white px-3 pb-1 pt-2", role: "group", "aria-label": "Hazır mesajlar" },
+  const quick = h("div", { class: "no-scrollbar flex shrink-0 gap-2 overflow-x-auto bg-white px-3 md:px-[max(12px,calc(50%_-_288px))] pb-1 pt-2", role: "group", "aria-label": "Hazır mesajlar" },
     role === "seller" && !product.deleted ? h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: offerFlow }, icon("tag", 16), "Teklif hazırla") : null,
     product.deleted ? null : h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: orderSheet }, icon("receipt", 16), "Sipariş kartı"),
     QUICK[role].map((q) => h("button", { type: "button", class: chip, onclick: () => send(q, "hazir") }, q)));
