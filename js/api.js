@@ -959,3 +959,21 @@ export async function sellerWeekSummary(commissionRate = 0) {
     unread,
   };
 }
+
+// ---------- Kazançlarım / Hakediş (#/kazanclarim) ----------
+// Satıcı yalnızca kendi siparişlerini görür (RLS). Alıcının adresi / telefonu bilerek ÇEKİLMEZ (shipping_address yok).
+const EARNINGS_COLS = "id,conversation_id,status,payment_status,payout_status,shipping_status,dispute_status,quantity,unit_price,created_at,paid_at,shipped_at,confirmed_at,delivered_at,auto_confirmed,products(title),conversations(product_title)";
+export async function myEarningsOrders() {
+  need();
+  if (!state.user) return [];
+  const rows = await supabase.from("orders").select(EARNINGS_COLS).eq("seller_id", state.user.id)
+    .neq("status", "teklif").order("created_at", { ascending: false }).limit(300).then(ok);
+  return (rows || []).map(({ products, conversations, ...o }) => ({
+    ...o,
+    product_title: products?.title || conversations?.product_title || o.product_title || "Ürün",
+  }));
+}
+
+// ---------- Hata izleme (20261206000034_error_log.sql) ----------
+export const adminClientErrors = (limit = 100) => supabase.rpc("admin_client_errors", { p_limit: limit }).then(ok);
+export const adminClearClientErrors = () => supabase.rpc("admin_clear_client_errors").then(ok);

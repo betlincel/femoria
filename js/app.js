@@ -1,5 +1,7 @@
 // Femoria — uygulama girişi
 import { isConfigured } from "./supabase.js";
+import { initErrorTracking } from "./errors.js";
+initErrorTracking();
 import { state, initAuth, onChange, LS } from "./store.js";
 import { route, startRouter, onRoute, navigate, currentScreen } from "./router.js";
 import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree, notificationUnreadCount, subscribeNotifications } from "./api.js";
@@ -41,6 +43,7 @@ route(/^\/fiyat-hesaplayici$/, "yazilar", () => import("./views/fiyat-hesaplayic
 route(/^\/giris$/, "giris", () => import("./views/giris.js"), "narrow");
 route(/^\/sifre-yenile$/, "giris", () => import("./views/sifre.js"), "narrow");
 route(/^\/kazanc$/, "profil", () => import("./views/kazanc.js"), "narrow");
+route(/^\/kazanclarim$/, "profil", () => import("./views/kazanclarim.js"), "medium");
 route(/^\/yonetim$/, "urunler", () => import("./views/yonetim.js"), "medium");
 route(/^\/yasal\/([\w-]+)$/, "aydinlatma", () => import("./views/yasal.js"), "medium");
 route(/^\/destek$/, "aydinlatma", () => import("./views/destek.js"), "medium");

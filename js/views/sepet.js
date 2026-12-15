@@ -1,6 +1,7 @@
 // Sepetim — ürünler satıcıya göre gruplanır; adet, teslim şekli, toplam.
 // "Siparişi gönder": her ürün için satıcıyla sohbet açılır ve sipariş kartı oluşur
 // (ödeme teslimde; satıcı "Anlaştık" deyince kesinleşir).
+import { reportError } from "../errors.js";
 import { h, loading, toast, icon, formatPrice, ask } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state } from "../store.js";
@@ -235,6 +236,7 @@ export default async function render(root) {
         sent.push({ it, convId });
       } catch (e) {
         console.error("[Sepet] sipariş gönderilemedi:", it.id, e);
+        reportError(e, { ctx: "sepet" });
         failed.push({ it, msg: e?.message || "Gönderilemedi" });
       }
     }
