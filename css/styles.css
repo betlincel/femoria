@@ -2121,3 +2121,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
 /* Sayfa geçişi: yumuşak, kısa */
 #app { animation: page-in .2s ease both; }
 @keyframes page-in { from { opacity: 0; } }
+
+/* Sabit satın alma çubuğu varken Ayşe Abla düğmesi çubuğun üstüne çıkar (stok/fiyat yazısını kapatmasın) */
+@media (max-width: 767px) {
+  body:has(.buybar:not([hidden])) .assistant-fab { bottom: calc(var(--nav-h) + 88px + env(safe-area-inset-bottom)); }
+}

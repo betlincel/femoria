@@ -19,7 +19,7 @@ export default async function render(root) {
   const more = h("div", { class: "mt-8 sm:mt-10 space-y-8 empty:hidden" });
   const stepsEl = h("div", { class: "mb-5" }, checkoutSteps(0));
   let notice = null;     // sayfanın üstünde gösterilen anlaşılır hata / bilgi mesajı
-  const bar = h("div", { class: "tw-scope fixed left-0 right-0 bottom-14 md:bottom-0 z-30 lg:hidden", hidden: true });
+  const bar = h("div", { class: "tw-scope buybar fixed left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 z-30 lg:hidden", hidden: true });
   root.append(h("div", { class: "tw-scope max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 pb-32 lg:pb-8 w-full" },
     h("div", { class: "mb-3 hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Sepetim"])),
     h("div", { class: "mb-3 flex items-baseline justify-between gap-3" }, h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink" }, "Sepetim"), countEl),
