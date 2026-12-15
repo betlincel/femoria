@@ -7,6 +7,7 @@ import { reportLink } from "../report.js";
 import { sellerStars, badgeChips, breadcrumb, favButton, cartButton, productRow, addProductToCart, softImage, emptyBlock, PILL_PRIMARY, PILL_SECONDARY, priceDrop } from "../components.js";
 import { inCart } from "../cart.js";
 import { rememberProduct } from "../recent.js";
+import { recentlyViewed } from "../discover.js";
 import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
@@ -141,6 +142,7 @@ export default async function render(root, { params: [id] }) {
         sections,
         h("div", { class: "px-4 md:px-0 flex justify-center" }, reportLink({ reportedId: p.seller_id, productId: p.id, label: "Bu ilanı şikâyet et", next: `/urun/${p.id}` })))),
     h("div", { class: "similar mt-8 px-4 md:px-0" }),
+    h("div", { class: "recent-seen mt-8 px-4 md:px-0" }),
     mine ? ownerBar(p) : buyBar(p, sold)));
 
   similarProducts(p).then((items) => {
@@ -148,6 +150,14 @@ export default async function render(root, { params: [id] }) {
     const row = productRow(items, "Benzer ürünler");
     root.querySelector(".similar")?.append(h("section", {},
       h("div", { class: "flex items-end justify-between gap-4 mb-3" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Benzer ürünler"), h("div", { class: "flex gap-2" }, row.arrows)), row.rail));
+  }).catch(() => {});
+
+  // Son baktıklarım: bu cihazda gezilen son ürünler (bu ürün hariç)
+  recentlyViewed([p.id], 12).then((items) => {
+    if (!items.length) return;
+    const row = productRow(items, "Son baktıklarım");
+    root.querySelector(".recent-seen")?.append(h("section", { "aria-label": "Son baktıklarım" },
+      h("div", { class: "flex items-end justify-between gap-4 mb-3" }, h("h2", { class: "font-display text-xl sm:text-3xl font-semibold text-ink" }, "Son baktıklarım"), h("div", { class: "flex gap-2" }, row.arrows)), row.rail));
   }).catch(() => {});
 }
 
@@ -272,7 +282,7 @@ function sellerCard(p, seller) {
   let following = false, followers = 0, lastStats = null, respMin = null;
   const follow = h("button", { type: "button", class: "inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors", hidden: mine });
   const paintFollow = () => {
-    follow.replaceChildren(icon(following ? "check" : "plus", 16), following ? "Takip ediliyor" : "Takip et");
+    follow.replaceChildren(icon(following ? "check" : "plus", 16), following ? "Takiptesin" : "Takip et");
     follow.className = `inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors ${following ? "bg-wine-soft text-wine" : "bg-wine text-white"}`;
     follow.setAttribute("aria-pressed", String(following));
   };
@@ -283,7 +293,7 @@ function sellerCard(p, seller) {
     try {
       await setFollow(p.seller_id, !following);
       following = !following; followers += following ? 1 : -1;
-      toast(following ? "Satıcıyı takip ediyorsunuz." : "Takipten çıktınız.");
+      toast(following ? "Takiptesiniz. Yeni ürünlerini ana sayfanızda ve bildirimlerinizde görürsünüz." : "Takipten çıktınız.");
       paintFollow(); drawStats();
     } catch (e) { toast(e.message || "Şu an yapılamadı. Birazdan yeniden deneyin."); }
     follow.disabled = false;
@@ -295,12 +305,13 @@ function sellerCard(p, seller) {
   function drawStats() {
     const st = lastStats || {};
     const cells = [];
+    if (followers > 0) cells.push(cell(String(followers), "takipçi"));
     if (st.rating && Number(st.review_count) > 0) cells.push(cell(`★ ${String(st.rating).replace(".", ",")}`, `${st.review_count} yorum`));
     if (Number(st.sold) > 0) cells.push(cell(String(st.sold), "tamamlanan sipariş"));
     if (respMin != null) cells.push(cell(respText(respMin), "yanıt süresi"));
     if (!cells.length) { stats.hidden = true; return; }
     stats.hidden = false;
-    stats.className = `grid gap-px bg-line border border-line ${cells.length === 1 ? "grid-cols-1" : cells.length === 2 ? "grid-cols-2" : "grid-cols-3"}`;
+    stats.className = `grid gap-px bg-line border border-line ${cells.length === 1 ? "grid-cols-1" : cells.length === 2 || cells.length === 4 ? "grid-cols-2" : "grid-cols-3"}`;
     stats.replaceChildren(...cells);
   }
   sellerStats(p.seller_id).then((s) => {

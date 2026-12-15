@@ -77,7 +77,7 @@
       <form id="header-search" role="search" class="order-last xl:order-none w-full xl:w-auto xl:flex-1 xl:min-w-0 xl:max-w-2xl flex items-center bg-surface border border-line md:bg-white rounded-full pl-4 pr-1.5 min-h-[48px] focus-within:border-wine focus-within:bg-white focus-within:ring-2 focus-within:ring-wine/10 transition">
         <span data-icon="search" class="text-wine md:text-muted shrink-0 mr-2.5 [&_svg]:w-5 [&_svg]:h-5 md:[&_svg]:w-4 md:[&_svg]:h-4" aria-hidden="true"></span>
         <label for="q" class="sr-only">Ürün ara</label>
-        <input id="q" name="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="Reçel, örgü, doğal sabun ara…" class="flex-1 min-w-0 min-h-[44px] bg-transparent text-base md:text-sm text-ink placeholder:text-muted/80 focus:outline-none">
+        <input id="q" name="q" type="search" autocomplete="off" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-listbox" aria-haspopup="listbox" placeholder="Reçel, örgü, doğal sabun ara…" class="flex-1 min-w-0 min-h-[44px] bg-transparent text-base md:text-sm text-ink placeholder:text-muted/80 focus:outline-none">
         <button type="button" id="search-clear" class="hidden shrink-0 w-9 h-9 rounded-full items-center justify-center text-muted hover:text-ink" aria-label="Aramayı temizle"><span data-icon="x" class="[&_svg]:w-4 [&_svg]:h-4" aria-hidden="true"></span></button>
         <span class="hidden md:block h-5 w-px bg-line mx-2" aria-hidden="true"></span>
         <button type="button" id="place-pill" aria-haspopup="dialog" aria-label="Konum seç" class="hidden md:inline-flex items-center gap-1.5 px-2 min-h-[40px] text-sm text-ink hover:text-wine whitespace-nowrap max-w-[190px] transition-colors">
@@ -89,7 +89,7 @@
       </form>
     </div>
 
-    <div id="search-suggest" class="absolute left-0 right-0 top-full bg-white border-b border-line shadow-xl z-40 max-h-[70vh] overflow-y-auto" hidden></div>
+    <div id="search-suggest" class="absolute left-0 right-0 top-full bg-white border-b border-line shadow-xl z-40 max-h-[60dvh] overflow-y-auto overscroll-contain" hidden></div>
     <nav id="category-nav" class="hidden md:block border-t border-line/70 bg-white relative" aria-label="Kategoriler">
       <div id="category-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center gap-4 overflow-x-auto no-scrollbar text-[13px] lg:text-sm">
         <button type="button" id="all-cats-btn" aria-expanded="false" aria-controls="cat-mega" class="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 font-semibold text-ink hover:text-wine aria-expanded:text-wine transition-colors cursor-pointer">
