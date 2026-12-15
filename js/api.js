@@ -959,3 +959,7 @@ export async function sellerWeekSummary(commissionRate = 0) {
     unread,
   };
 }
+
+// ---------- Hata izleme (20261206000034_error_log.sql) ----------
+export const adminClientErrors = (limit = 100) => supabase.rpc("admin_client_errors", { p_limit: limit }).then(ok);
+export const adminClearClientErrors = () => supabase.rpc("admin_clear_client_errors").then(ok);
