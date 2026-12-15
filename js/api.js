@@ -911,3 +911,14 @@ export const adminModerationQueue = () => supabase.rpc("admin_moderation_queue")
 export const adminModerationRecent = () => supabase.rpc("admin_moderation_recent").then(ok);
 export const adminModerateProduct = (id, decision, reason = null) =>
   supabase.rpc("admin_moderate_product", { p_id: id, p_decision: decision, p_reason: reason }).then(ok);
+
+// ---------- Ürün sayfası güveni (20261206000033_urun_guven.sql) ----------
+/** Satıcının ortanca yanıt süresi (dakika). Yeterli veri ya da migration yoksa null. */
+export async function sellerResponseMinutes(sellerId) {
+  if (!isConfigured) return null;
+  try {
+    const r = await supabase.rpc("seller_response_time", { p_seller: sellerId }).then(ok);
+    const m = Number(r?.median_minutes);
+    return Number.isFinite(m) && m >= 0 ? m : null;
+  } catch { return null; }
+}

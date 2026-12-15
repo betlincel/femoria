@@ -11,7 +11,7 @@ import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
 import { starsText } from "./magaza.js";
-import { sellerStats, productReviews, setFollow } from "../api.js";
+import { sellerStats, productReviews, setFollow, sellerResponseMinutes } from "../api.js";
 import { COMMISSION_RATE } from "../config.js";
 
 const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine active:scale-90 transition-all [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_.icon]:w-5 [&_.icon]:h-5";
@@ -105,12 +105,18 @@ export default async function render(root, { params: [id] }) {
       chip(null, cat.name)));
 
   const online = !!seller.payout_ready;
-  const trust = h("section", { class: "mx-4 md:mx-0 rounded-2xl bg-wine-soft border border-[#EBD3DB] p-4 space-y-3", "aria-label": "Güvenli alışveriş" },
-    trustRow("lock", online ? "Kartla güvenli ödeme" : "Bu satıcı henüz kartla ödeme almıyor", online ? "Paranız, ürünü teslim aldığınızı onaylayana kadar bekletilir." : "Siparişi gönderince satıcıyla sohbet açılır, ödemeyi teslimde yaparsınız."),
-    trustRow("shield-check", "Sorun olursa yanınızdayız", "Ürün anlatıldığı gibi çıkmazsa Femoria ekibine yazabilirsiniz."),
-    trustRow("user", "Bilgileriniz güvende", "Ev adresinizi ve banka bilgilerinizi sohbette paylaşmayın."));
+  const elden = p.delivery === "elden";
+  const stripItem = (ic, title, text, attrs = {}) => h(attrs.href || attrs.onclick ? (attrs.href ? "a" : "button") : "div", { class: "flex items-start gap-2.5 min-w-0 bg-white p-3 text-left", ...attrs },
+    h("span", { class: "text-wine shrink-0 mt-0.5" }, icon(ic, 18)),
+    h("span", { class: "min-w-0 block" }, h("span", { class: "block text-[13px] font-semibold text-ink leading-tight" }, title), h("span", { class: "block text-xs text-muted leading-snug mt-0.5" }, text)));
+  const trust = h("section", { class: "mx-4 md:mx-0 rounded-none border border-line bg-line grid grid-cols-2 gap-px overflow-hidden", "aria-label": "Güvenli alışveriş" },
+    online ? stripItem("lock", "Güvenli ödeme", "iyzico ile; para onayınıza dek bekler")
+      : stripItem("lock", elden ? "Ödeme elden" : "Ödeme teslimde", elden ? "Ürünü görerek teslim alırken" : "Satıcıyla sohbette anlaşırsınız"),
+    stripItem("message", "Satıcıya mesaj", "Almadan önce sorun", mine ? {} : { type: "button", onclick: () => writeSeller(p) }),
+    stripItem("shield-check", "Cayma ve iade", "Koşulları okuyun", { href: "#/yasal/iade-politikasi" }),
+    stripItem("truck", "Tahmini teslimat", elden ? "Buluşma yerini satıcıyla belirlersiniz" : p.delivery === "ikisi" ? "Elden ya da genelde 2-5 iş günü içinde kargoda" : "Genelde 2-5 iş günü içinde kargoya verilir"));
 
-  const sections = h("div", { class: "mx-4 md:mx-0 rounded-2xl border border-line bg-white overflow-hidden" },
+  const sections = h("div", { class: "mx-4 md:mx-0 rounded-none border border-line bg-white overflow-hidden" },
     p.description ? h("details", { class: SECTION, open: true },
       h("summary", { class: SUMMARY }, "Açıklama", chevron()),
       h("p", { class: "px-4 md:px-5 pb-4 text-[15px] text-ink/90 leading-relaxed whitespace-pre-line break-words m-0" }, p.description)) : null,
@@ -156,10 +162,6 @@ function liftAssistant() {
 
 const chevron = () => h("span", { class: "text-muted transition-transform group-open:rotate-90 shrink-0" }, icon("chevron-right", 20));
 const chip = (ic, text) => h("span", { class: "inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-full bg-surface border border-line text-[13px] text-ink max-w-full" }, ic ? h("span", { class: "text-wine shrink-0" }, icon(ic, 15)) : null, h("span", { class: "truncate" }, text));
-const trustRow = (ic, title, text) => h("div", { class: "flex items-start gap-3" },
-  h("span", { class: "text-wine shrink-0 mt-0.5" }, icon(ic, 20)),
-  h("div", { class: "min-w-0" }, h("div", { class: "text-sm font-semibold text-ink" }, title), h("div", { class: "text-[13px] text-muted leading-snug" }, text)));
-
 // Dokununca büyütme: tam ekran, yatay kaydırmalı fotoğraf görüntüleyici
 function openLightbox(photos, start, title, onClose) {
   let cur = start;
@@ -254,13 +256,20 @@ function ownerBar(p) {
     h("a", { class: "ml-auto flex-1 max-w-[220px] min-h-[48px] rounded-full bg-wine text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-wine-hover", href: `#/sat?duzenle=${p.id}` }, icon("pencil", 16), "Düzenle"));
 }
 
-// Satıcı kartı: avatar, ad, puan, takipçi, mağazaya git, takip et
+// Satıcı kartı: avatar, ad, şehir, kıdem, puan, tamamlanan sipariş, yanıt süresi, mesaj yaz, takip
 function sellerCard(p, seller) {
-  const months = seller.created_at ? monthsSince(seller.created_at) : 0;
   const verified = seller.email_verified || seller.phone_verified;
   const mine = state.user?.id === p.seller_id;
-  const stats = h("div", { class: "text-[13px] text-muted flex flex-wrap items-center gap-x-2.5 gap-y-0.5" });
-  let following = false, followers = 0;
+  const tenure = (() => {
+    if (!seller.created_at) return "";
+    const m = monthsSince(seller.created_at);
+    if (m >= 12) return `${Math.floor(m / 12)} yıldır üretiyor`;
+    return m >= 1 ? `${m} aydır Femoria'da` : "Femoria'ya yeni katıldı";
+  })();
+  const sub = [p.city, tenure].filter(Boolean).join(" · ");
+  const stats = h("div", { class: "grid grid-cols-3 gap-px bg-line border border-line" },
+    ...[0, 1, 2].map(() => h("div", { class: "skeleton min-h-[52px] rounded-none" })));
+  let following = false, followers = 0, lastStats = null, respMin = null;
   const follow = h("button", { type: "button", class: "inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-wine text-sm font-semibold transition-colors", hidden: mine });
   const paintFollow = () => {
     follow.replaceChildren(icon(following ? "check" : "plus", 16), following ? "Takip ediliyor" : "Takip et");
@@ -275,21 +284,32 @@ function sellerCard(p, seller) {
       await setFollow(p.seller_id, !following);
       following = !following; followers += following ? 1 : -1;
       toast(following ? "Satıcıyı takip ediyorsunuz." : "Takipten çıktınız.");
-      paintFollow(); drawStats(lastStats);
+      paintFollow(); drawStats();
     } catch (e) { toast(e.message || "Şu an yapılamadı. Birazdan yeniden deneyin."); }
     follow.disabled = false;
   };
-  let lastStats = null;
-  const drawStats = (s) => {
-    const st = s || {};
-    const part = (t) => h("span", { class: "whitespace-nowrap" }, t);
-    stats.replaceChildren(...(st.rating
-      ? [h("span", { class: "whitespace-nowrap" }, starsText(st.rating), ` ${String(st.rating).replace(".", ",")}`), part(`${st.review_count} yorum`), part(`${followers} takipçi`)]
-      : [part(`${st.sold || 0} satış`), part(`${followers} takipçi`)]));
-  };
-  sellerStats(p.seller_id).then((s) => { lastStats = s || {}; following = !!lastStats.following; followers = Number(lastStats.followers) || 0; paintFollow(); drawStats(lastStats); }).catch(() => stats.remove());
+  const cell = (value, label) => h("div", { class: "bg-white px-2 py-2.5 text-center min-w-0" },
+    h("div", { class: "text-[15px] font-bold text-ink tabular-nums leading-tight truncate" }, value),
+    h("div", { class: "text-[11px] text-muted leading-tight mt-0.5" }, label));
+  const respText = (m) => m < 60 ? `~${Math.max(1, m)} dk` : m < 1440 ? `~${Math.round(m / 60)} saat` : `~${Math.round(m / 1440)} gün`;
+  function drawStats() {
+    const st = lastStats || {};
+    const cells = [];
+    if (st.rating && Number(st.review_count) > 0) cells.push(cell(`★ ${String(st.rating).replace(".", ",")}`, `${st.review_count} yorum`));
+    if (Number(st.sold) > 0) cells.push(cell(String(st.sold), "tamamlanan sipariş"));
+    if (respMin != null) cells.push(cell(respText(respMin), "yanıt süresi"));
+    if (!cells.length) { stats.hidden = true; return; }
+    stats.hidden = false;
+    stats.className = `grid gap-px bg-line border border-line ${cells.length === 1 ? "grid-cols-1" : cells.length === 2 ? "grid-cols-2" : "grid-cols-3"}`;
+    stats.replaceChildren(...cells);
+  }
+  sellerStats(p.seller_id).then((s) => {
+    lastStats = s && typeof s === "object" && !Array.isArray(s) ? s : {};
+    following = !!lastStats.following; followers = Number(lastStats.followers) || 0; paintFollow(); drawStats();
+  }).catch(() => { lastStats = {}; drawStats(); });
+  sellerResponseMinutes(p.seller_id).then((m) => { respMin = m; if (lastStats) drawStats(); });
 
-  return h("section", { class: "mx-4 md:mx-0 rounded-2xl border border-line bg-white p-4 space-y-3", "aria-label": "Satıcı" },
+  return h("section", { class: "mx-4 md:mx-0 rounded-none border border-line bg-white p-4 space-y-3", "aria-label": "Satıcı" },
     h("div", { class: "text-xs font-semibold uppercase tracking-wide text-muted" }, "Satıcı"),
     h("a", { href: `#/magaza/${p.seller_id}`, class: "flex items-center gap-3 min-h-[56px]" },
       h("span", { class: "w-14 h-14 rounded-full bg-wine-soft border border-[#E2C2CD] text-wine text-lg font-bold flex items-center justify-center overflow-hidden shrink-0 [&_img]:w-full [&_img]:h-full [&_img]:object-cover" },
@@ -298,11 +318,12 @@ function sellerCard(p, seller) {
         h("div", { class: "flex items-center gap-1.5" },
           h("span", { class: "text-base font-semibold text-ink truncate" }, seller.full_name || "Komşu"),
           verified ? h("span", { class: "text-[#275633] shrink-0", title: "Doğrulanmış satıcı" }, icon("shield-check", 16)) : null),
-        stats,
-        h("div", { class: "text-xs text-muted" }, months ? `Femoria'da ${months} aydır` : "Femoria'ya yeni katıldı")),
+        sub ? h("div", { class: "text-xs text-muted truncate" }, sub) : null),
       h("span", { class: "text-muted shrink-0" }, icon("chevron-right", 20))),
+    stats,
     badgeChips(p.sellerBadges),
-    h("div", { class: `grid gap-2.5 ${mine ? "grid-cols-1" : "grid-cols-2"}` },
+    h("div", { class: "grid gap-2.5 grid-cols-1 min-[400px]:grid-cols-2" },
+      mine ? null : h("button", { type: "button", class: "inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full bg-wine text-white text-sm font-semibold hover:bg-wine-hover transition-colors min-[400px]:col-span-2", onclick: () => writeSeller(p) }, icon("message", 16), "Satıcıya mesaj yaz"),
       h("a", { class: "inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-full border border-line text-sm font-semibold text-ink hover:border-wine hover:text-wine transition-colors", href: `#/magaza/${p.seller_id}` }, icon("bag", 16), "Mağazaya git"),
       follow));
 }
@@ -349,7 +370,7 @@ function moderationBand(p) {
   const rejected = p.status === "reddedildi";
   const reason = h("p", { class: "m-0 text-sm leading-relaxed text-ink/90" }, rejected ? (p.moderation_reason || "Ürün, Femoria'nın el emeği ürün kurallarına uygun görünmüyor.") : "Her ürün vitrine çıkmadan önce kısa bir kontrolden geçer. Genelde birkaç dakika sürer; sonucu bildirimle haber veririz. Bu sırada ürün yalnız sizin tarafınızdan görünür.");
   const band = h("section", {
-    class: `mx-4 md:mx-0 rounded-2xl border p-4 space-y-2 ${rejected ? "border-[#E9C3C3] bg-[#FDF0F0]" : "border-[#EBD3DB] bg-wine-soft"}`,
+    class: `mx-4 md:mx-0 rounded-none border p-4 space-y-2 ${rejected ? "border-[#E9C3C3] bg-[#FDF0F0]" : "border-[#EBD3DB] bg-wine-soft"}`,
     role: "status", "data-moderation-band": rejected ? "reddedildi" : "incelemede",
   },
     h("div", { class: `flex items-center gap-2 text-[15px] font-bold ${rejected ? "text-[#9A2E2E]" : "text-wine"}` }, icon(rejected ? "alert" : "shield-check", 18), rejected ? "Ürününüz yayına alınamadı" : "Ürününüz incelemede"),
