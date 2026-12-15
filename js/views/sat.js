@@ -174,7 +174,7 @@ export default async function render(root, { query = {} } = {}) {
         icon("sparkles", 13), draft.ai[i] ? "Tekrar düzenle" : "Arka plan"),
     ));
     const add = !draft.photos.length
-      ? h("button", { type: "button", "data-highlight": "fotograf-yukle", class: "col-span-2 flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-wine/40 bg-wine-soft px-6 text-center text-wine active:bg-wine-soft/60 group-[.has-error]:border-red-600", onclick: () => fileInput.click() },
+      ? h("button", { type: "button", "data-highlight": "fotograf-yukle", class: "col-span-2 flex aspect-[4/3] sm:aspect-[2/1] flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-wine/40 bg-wine-soft px-6 text-center text-wine active:bg-wine-soft/60 group-[.has-error]:border-red-600", onclick: () => fileInput.click() },
           h("span", { class: "grid h-16 w-16 place-items-center rounded-full bg-white shadow-sm" }, icon("camera", 30)),
           h("span", { class: "text-lg font-bold" }, "Fotoğraf ekle"),
           h("span", { class: "text-sm text-muted" }, "Galeriden seçin ya da şimdi çekin"))
