@@ -148,7 +148,7 @@ p { margin: 0 0 .75rem; }
 .config-banner code { font-size: .85em; }
 
 /* ---------- Sayfa gövdesi ---------- */
-.app { margin: 0 auto; padding: 24px 16px 64px; outline: none; min-height: 60vh; }
+.app { margin: 0 auto; padding: 24px 1rem 64px; outline: none; min-height: 60vh; }
 .app-wide { max-width: 1200px; }
 .app-medium { max-width: 820px; }
 .app-narrow { max-width: 560px; }
@@ -665,8 +665,10 @@ details > summary::-webkit-details-marker { display: none; }
 
 
 /* ---------- Telefon: kompakt başlık + alt menü ---------- */
-@media (max-width: 899px) {
+@media (max-width: 767px) {
   body { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 899px) {
   .header-inner { grid-template-columns: 1fr auto; grid-template-areas: "brand actions" "search search"; gap: 10px; padding: 10px 16px 12px; }
   .brand-tag, .header-sell, .header-link[data-route="mesajlar"], #account-label { display: none; }
   .header-search { max-width: none; }
@@ -674,7 +676,12 @@ details > summary::-webkit-details-marker { display: none; }
   .site-footer { margin-top: 24px; }
   .footer-inner { grid-template-columns: 1fr 1fr; gap: 24px; }
   .footer-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
   .app { padding-bottom: 120px; }
+}
+@media (min-width: 768px) {
+  .assistant-fab { bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 900px) {
   .bottom-nav { display: none; }
