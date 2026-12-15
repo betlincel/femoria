@@ -18,7 +18,7 @@ export default async function render(root, { query = {} } = {}) {
   const orderId = !offerId && /^[0-9a-f-]{36}$/i.test(query.siparis || "") ? query.siparis : null; // sohbet sipariş kartını kartla öde
   if (!requireAuth(offerId ? `/odeme?teklif=${offerId}` : orderId ? `/odeme?siparis=${orderId}` : "/odeme")) return;
   const body = h("div", {}, loading());
-  const bar = h("div", { class: "tw-scope fixed left-0 right-0 bottom-14 md:bottom-0 z-30 lg:hidden", hidden: true });
+  const bar = h("div", { class: "tw-scope fixed left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 z-30 lg:hidden", hidden: true });
   const fab = document.getElementById("assistant-fab"); // yapışık çubuğun üstüne binmesin
   // Adım göstergesi: Sepet → Teslimat → Ödeme
   const stepper = h("ol", { class: "list-none p-0 m-0 mb-5 flex items-center gap-2 text-sm", "aria-label": "Ödeme adımları" },

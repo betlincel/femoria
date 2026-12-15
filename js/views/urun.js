@@ -69,8 +69,8 @@ export default async function render(root, { params: [id] }) {
   }, { passive: true });
   paintGallery();
 
-  const gallery = h("div", { class: "min-w-0 md:space-y-4" },
-    h("div", { class: "relative aspect-square md:aspect-[4/5] max-h-[78vh] w-full md:rounded-2xl overflow-hidden bg-surface md:border md:border-line" },
+  const gallery = h("div", { class: "min-w-0 px-4 pt-3 md:px-0 md:pt-0 md:space-y-4" },
+    h("div", { class: "relative aspect-square md:aspect-[4/5] max-h-[78vh] w-full rounded-2xl overflow-hidden bg-surface border border-line" },
       rail,
       sold ? h("span", { class: "absolute top-3 left-3 px-3.5 py-1.5 rounded-lg bg-ink/90 text-white text-sm font-semibold pointer-events-none" }, "Satıldı") : null,
       h("div", { class: "absolute top-3 right-3 flex flex-col gap-2" },
@@ -150,7 +150,7 @@ function liftAssistant() {
   if (!window.matchMedia("(max-width: 767px)").matches) return;
   const fab = document.querySelector(".assistant-fab");
   if (!fab) return;
-  fab.style.bottom = "calc(7.5rem + env(safe-area-inset-bottom))";
+  fab.style.bottom = "calc(9.5rem + env(safe-area-inset-bottom))";
   window.addEventListener("hashchange", () => { fab.style.bottom = ""; }, { once: true });
 }
 
@@ -224,7 +224,7 @@ function buyerActions(p) {
 }
 
 // Ekranın altına yapışık satın alma çubuğu (yalnız telefon); alt gezinmenin hemen üstünde
-const BAR = "tw-scope md:hidden fixed inset-x-0 bottom-14 z-30 bg-white border-t border-line shadow-[0_-4px_16px_rgba(35,25,29,0.08)] px-4 py-2.5 flex items-center gap-2.5";
+const BAR = "tw-scope md:hidden fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 bg-white border-t border-line shadow-[0_-4px_16px_rgba(35,25,29,0.08)] px-4 py-2.5 flex items-center gap-2.5";
 
 function buyBar(p, sold) {
   const price = h("div", { class: "min-w-0 shrink-0" },
