@@ -911,3 +911,51 @@ export const adminModerationQueue = () => supabase.rpc("admin_moderation_queue")
 export const adminModerationRecent = () => supabase.rpc("admin_moderation_recent").then(ok);
 export const adminModerateProduct = (id, decision, reason = null) =>
   supabase.rpc("admin_moderate_product", { p_id: id, p_decision: decision, p_reason: reason }).then(ok);
+
+// ---------- Ürün sayfası güveni (20261206000033_urun_guven.sql) ----------
+/** Satıcının ortanca yanıt süresi (dakika). Yeterli veri ya da migration yoksa null. */
+export async function sellerResponseMinutes(sellerId) {
+  if (!isConfigured) return null;
+  try {
+    const r = await supabase.rpc("seller_response_time", { p_seller: sellerId }).then(ok);
+    const m = Number(r?.median_minutes);
+    return Number.isFinite(m) && m >= 0 ? m : null;
+  } catch { return null; }
+}
+
+// ---------- Satıcı paneli özeti ----------
+// Yalnız satıcının kendi verisi: RLS'e uygun doğrudan sorgular (yeni SQL gerekmez).
+// Ürün görüntülenme sayacı veri tabanında yok; bu yüzden özet "görüntülenme" içermez.
+/**
+ * { newOrders, toShip, earnedWeek, pendingPayout, live, inReview, rejected, unread } döndürür.
+ * Net kazanç: online ödenen siparişte komisyon düşülür; elden satışta tutar olduğu gibi. Alan yüklenemezse null.
+ */
+export async function sellerWeekSummary(commissionRate = 0) {
+  need();
+  const uid = state.user.id;
+  const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
+  const net = (o) => {
+    const gross = Number(o.quantity) * Number(o.unit_price);
+    return o.payment_status === "yok" ? gross : gross * (1 - commissionRate);
+  };
+  const cols = "id,status,payment_status,payout_status,shipping_status,quantity,unit_price,created_at,confirmed_at,delivered_at,delivery";
+  const [weekOrders, openOrders, prods, unread] = await Promise.all([
+    supabase.from("orders").select(cols).eq("seller_id", uid).neq("status", "teklif").neq("status", "iptal").gte("created_at", weekAgo).then(ok).catch(() => null),
+    supabase.from("orders").select(cols).eq("seller_id", uid).neq("status", "iptal")
+      .or("and(payment_status.eq.odendi,payout_status.eq.bekliyor),and(payment_status.eq.odendi,shipping_status.is.null),and(payment_status.eq.odendi,shipping_status.eq.hazirlaniyor)").then(ok).catch(() => null),
+    supabase.from("products").select("status").eq("seller_id", uid).in("status", ["satista", "incelemede", "reddedildi"]).then(ok).catch(() => null),
+    unreadCount().catch(() => null),
+  ]);
+  const doneWeek = await supabase.from("orders").select(cols).eq("seller_id", uid).neq("status", "iptal")
+    .or(`and(payout_status.eq.onaylandi,confirmed_at.gte.${weekAgo}),and(status.eq.teslim_edildi,payment_status.eq.yok,delivered_at.gte.${weekAgo})`).then(ok).catch(() => null);
+  const sum = (rows) => Math.round(rows.reduce((t, o) => t + net(o), 0) * 100) / 100;
+  const count = (st) => (prods ? prods.filter((p) => p.status === st).length : null);
+  return {
+    newOrders: weekOrders ? weekOrders.length : null,
+    toShip: openOrders ? openOrders.filter((o) => o.payment_status === "odendi" && o.shipping_status !== "kargoda" && o.shipping_status !== "teslim_edildi").length : null,
+    pendingPayout: openOrders ? sum(openOrders.filter((o) => o.payment_status === "odendi" && o.payout_status === "bekliyor")) : null,
+    earnedWeek: doneWeek ? sum(doneWeek) : null,
+    live: count("satista"), inReview: count("incelemede"), rejected: count("reddedildi"),
+    unread,
+  };
+}

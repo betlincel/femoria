@@ -5,6 +5,7 @@ import { isAdmin, myEarnings, myProducts, myPurchases, userBadges, uploadAvatar,
 import { productCard, badgeChips, productPhoto } from "../components.js";
 import { requireAuth, navigate } from "../router.js";
 import { needsPayout, payoutBadge, payoutBand } from "../payout-nudge.js";
+import { sellerPanelTop } from "../seller-panel.js";
 
 // tw-scope başlık sıfırlaması yüzünden boş durum başlığını elle biçimle
 function empty(...a) {
@@ -99,7 +100,8 @@ export default async function render(root) {
   const drawTabs = () => tabs.replaceChildren(...[["sattiklarim", "Sattıklarım"], ["aldiklarim", "Aldıklarım"]].map(([k, l]) =>
     h("button", { role: "tab", "aria-selected": String(tab === k), class: `min-h-11 rounded-lg text-sm font-semibold text-center ${tab === k ? "bg-white text-wine shadow-sm" : "text-muted"}`, onclick: () => { tab = k; drawTabs(); loadTab(); } }, l)));
 
-  root.append(h("div", { class: "tw-scope space-y-5 pb-4 lg:space-y-0 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-8 lg:items-start" },
+  root.append(sellerPanelTop());
+  root.append(h("div", { class: "tw-scope mt-5 space-y-5 pb-4 lg:space-y-0 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-8 lg:items-start" },
     h("div", { class: "space-y-5 lg:sticky lg:top-36" },
     h("div", { class: "bg-white border border-line rounded-2xl p-4 md:p-5 flex items-start gap-4" }, avatar, avatarInput,
       h("div", { class: "min-w-0 flex-1" },
@@ -137,9 +139,16 @@ export default async function render(root) {
     const review = it.status === "incelemede" || it.status === "reddedildi";
     const c = productCard(review ? { ...it, status: "satista" } : it);
     const meta = c.querySelector(".meta");
-    meta.prepend(h("span", { class: `chip ${it.status === "satista" ? "chip-ok" : it.status === "reddedildi" ? "chip-warn" : ""}`, "data-status": it.status }, STATUS[it.status] || it.status));
-    if (it.status === "incelemede") meta.append(h("p", { class: "m-0 mt-1 text-xs leading-snug text-muted" }, "Kontrol ediliyor. Sonucu bildirimle haber veririz."));
-    if (it.status === "reddedildi") meta.append(h("p", { class: "m-0 mt-1 text-xs leading-snug text-[#9A2E2E]", "data-mod-reason": it.id }, "Düzenleyip yeniden gönderebilirsiniz."));
+    const MOD = {
+      incelemede: ["İncelemede", "bg-[#FFF4DC] text-[#8A5A00]"],
+      satista: ["Yayında", "bg-[#EFF5F0] text-[#275633]"],
+      reddedildi: ["Yayına alınamadı", "bg-[#FBEAEA] text-[#9A2E2E]"],
+    }[it.status];
+    meta.prepend(h("span", { class: `inline-flex w-fit items-center rounded-none px-2 py-1 text-xs font-bold ${MOD ? MOD[1] : "bg-surface text-muted"}`, "data-status": it.status }, MOD ? MOD[0] : STATUS[it.status] || it.status));
+    if (it.status === "incelemede") meta.append(h("p", { class: "m-0 mt-1 text-xs leading-snug text-muted" }, "Genellikle birkaç dakika içinde sonuçlanır."));
+    if (it.status === "reddedildi") meta.append(
+      h("p", { class: "m-0 mt-1 text-xs leading-snug text-[#9A2E2E]", "data-mod-reason": it.id }, it.moderation_reason || "Ürün kurallara uygun görünmüyor."),
+      h("a", { class: "mt-2 inline-flex min-h-12 w-full items-center justify-center rounded-none bg-wine px-3 text-sm font-bold text-white", href: `#/sat?duzenle=${it.id}` }, "Düzenle ve tekrar gönder"));
     if (review) c.classList.add("opacity-90");
     return c;
   }
@@ -151,7 +160,7 @@ export default async function render(root) {
       const rejectedIds = items.filter((it) => it.status === "reddedildi").map((it) => it.id);
       if (rejectedIds.length) moderationNotes(rejectedIds).then((notes) => rejectedIds.forEach((id) => {
         const el = tabBody.querySelector(`[data-mod-reason="${id}"]`);
-        if (el && notes[id]?.moderation_reason) el.textContent = `${notes[id].moderation_reason} Düzenleyip yeniden gönderebilirsiniz.`;
+        if (el && notes[id]?.moderation_reason) el.textContent = notes[id].moderation_reason;
       }));
       tabBody.replaceChildren(...(items.length
         ? [h("div", { class: "space-y-3" }, payoutBand(), h("div", { class: "pgrid lg:grid-cols-3" }, items.map(sellerCard)))]
