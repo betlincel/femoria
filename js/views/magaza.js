@@ -1,7 +1,7 @@
 // Mağaza — satıcının herkese açık sayfası: tanıtım, puan, takipçi, satış sayısı, ürünleri ve yorumları.
 import { h, loading, emptyState, toast, icon, withIcon, monthsSince, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
-import { sellerStore, sellerReviewsV2, reviewRatingDist, setFollow } from "../api.js";
+import { sellerStore, sellerReviewsV2, reviewRatingDist, setFollow, track } from "../api.js";
 import { reviewsPanel } from "../reviews.js";
 import { productGrid, breadcrumb, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
 import { requireAuth } from "../router.js";
@@ -49,6 +49,17 @@ export default async function render(root, { params: [id] }) {
     followBtn.disabled = false;
   };
   paintFollow();
+
+  // Paylaş: /m/<id> sunucu sayfası WhatsApp / Facebook önizlemesini (mağaza adı, tanıtım) üretir ve tarayıcıyı #/magaza/<id>'ye yollar
+  const shareStore = async () => {
+    const url = `${location.origin}/m/${id}`;
+    try {
+      if (navigator.share) { await navigator.share({ title: `${name} · Femoria`, text: `Femoria'da ${name} mağazasındaki el emeği ürünlere bak`, url }); track("store_shared", { how: "native" }); return; }
+      await navigator.clipboard.writeText(url);
+      toast("Bağlantı kopyalandı.");
+      track("store_shared", { how: "copy" });
+    } catch (e) { if (e?.name !== "AbortError") toast("Paylaşılamadı. Adres çubuğundaki bağlantıyı kopyalayabilirsiniz."); }
+  };
 
   const stat = (value, label) => h("div", { class: "flex-1 min-w-0 py-2.5 text-center" }, h("div", { class: "text-lg font-bold text-ink tabular-nums leading-tight" }, value), h("div", { class: "text-xs text-muted" }, label));
   const tabs = h("div", { class: "grid grid-cols-2 border-b border-line", role: "tablist" });
@@ -116,7 +127,9 @@ export default async function render(root, { params: [id] }) {
         h("div", { class: "flex items-end justify-between gap-3 -mt-10" },
           h("span", { class: "w-20 h-20 rounded-full border-4 border-white bg-wine-soft text-wine text-2xl font-bold flex items-center justify-center overflow-hidden shrink-0 shadow-sm [&_img]:w-full [&_img]:h-full [&_img]:object-cover" },
             safeImageUrl(p.avatar_url) ? h("img", { src: safeImageUrl(p.avatar_url), alt: "" }) : initial),
-          h("div", { class: "pb-1 w-40" }, mine ? h("a", { class: "inline-flex w-full items-center justify-center min-h-[44px] rounded-full border border-wine text-wine text-sm font-semibold", href: "#/profil" }, "Profilime git") : followBtn)),
+          h("div", { class: "pb-1 flex items-center gap-2" },
+            h("button", { type: "button", "aria-label": "Mağazayı paylaş", title: "Paylaş", onclick: shareStore, class: "inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full border border-line bg-white text-ink hover:border-wine hover:text-wine transition-colors" }, icon("share", 18)),
+            h("div", { class: "w-36" }, mine ? h("a", { class: "inline-flex w-full items-center justify-center min-h-[44px] rounded-full border border-wine text-wine text-sm font-semibold", href: "#/profil" }, "Profilime git") : followBtn))),
         h("h1", { class: "mt-2 font-display text-2xl font-semibold text-ink break-words" }, name),
         h("div", { class: "mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted" },
           s.rating ? h("span", { class: "inline-flex items-center gap-1" }, starsText(s.rating), ` ${String(s.rating).replace(".", ",")} (${s.review_count} yorum)`) : h("span", {}, "Henüz puanı yok"),

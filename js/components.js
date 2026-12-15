@@ -2,7 +2,7 @@
 import { h, formatPrice, formatDistance, toast, sheet, icon, withIcon, emptyState } from "./ui.js";
 import { categoryBadge, categoryPlaceholder } from "./category-art.js";
 import { hasAiNote } from "./ai-images.js";
-import { photoUrl, getLocations } from "./api.js";
+import { photoUrl, photoThumb, photoSrcset, getLocations } from "./api.js";
 import { state, hasLocationConsent, recordLocationConsent } from "./store.js";
 import { LOCATION_SUMMARY } from "./kvkk.js";
 import { isFavorite, toggleFavorite } from "./favorites.js";
@@ -62,7 +62,7 @@ export function pageTitle(text, { back } = {}) {
 export function productPhoto(product, cls = "ph") {
   const url = photoUrl(product.photos?.[0]);
   return url
-    ? softImage(h("img", { class: cls, src: url, alt: product.title, loading: "lazy" }))
+    ? softImage(h("img", { class: cls, src: url, alt: product.title, loading: "lazy", decoding: "async" }))
     : h("div", { class: cls, "aria-hidden": "true" }, categoryBadge(product.category, { size: 64 }));
 }
 
@@ -170,7 +170,8 @@ export function sellerStars(rating, reviews, { size = "text-sm" } = {}) {
 const DELIVERY_LABEL = { kargo: "Kargo", elden: "Elden", ikisi: "Kargo + Elden" };
 
 export function productCard(p) {
-  const url = photoUrl(p.photos?.[0]);
+  const url = photoThumb(p.photos?.[0], 400);
+  const srcset = photoSrcset(p.photos?.[0]);
   const own = !!(state.user?.id && state.user.id === p.seller_id);
   const sold = !!(p.status && p.status !== "satista") || (p.stock != null && Number(p.stock) <= 0);
   const aiEdited = hasAiNote(p.description);
@@ -190,7 +191,7 @@ export function productCard(p) {
   },
     h("div", { class: "relative aspect-[4/5] bg-surface overflow-hidden" },
       h("a", { href: `#/urun/${p.id}`, class: "block w-full h-full active:opacity-90 transition-opacity", "aria-label": `${p.title} detayını aç` },
-        url ? softImage(h("img", { src: url, alt: p.title, loading: "lazy", decoding: "async", class: `w-full h-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none ${sold ? "opacity-55 grayscale-[40%]" : "group-hover:scale-105"}` }))
+        url ? softImage(h("img", { src: url, ...(srcset ? { srcset, sizes: "(min-width: 1024px) 25vw, 50vw" } : {}), width: 400, height: 500, alt: p.title, loading: "lazy", decoding: "async", class: `w-full h-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none ${sold ? "opacity-55 grayscale-[40%]" : "group-hover:scale-105"}` }))
           : categoryPlaceholder(p.category, p.title)),
       tag ? h("span", { class: `absolute top-2 left-2 px-2 py-0.5 rounded-none text-[11px] font-semibold shadow-xs pointer-events-none ${tag[1]}` }, tag[0]) : null,
       dLabel && !sold ? h("span", { class: "absolute bottom-2 left-2 inline-flex items-center px-2 py-0.5 rounded-full bg-white/95 text-ink text-[11px] font-medium shadow-xs pointer-events-none" }, dLabel) : null,

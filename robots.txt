@@ -1,0 +1,13 @@
+# Femoria — robots.txt
+#
+# ŞİMDİLİK (yayın öncesi): arama motorlarının dizine girmesi vercel.json'daki "X-Robots-Tag: noindex, nofollow" başlığıyla engellenir.
+# Burada kasıtlı olarak "Disallow: /" YOK: WhatsApp / Facebook / X paylaşım botları /p/<id> ve /m/<id> önizlemesini okuyabilsin,
+# ayrıca botlar noindex başlığını görebilsin (robots.txt ile engellenen sayfanın noindex'i okunmaz).
+#
+# CANLIYA GEÇİŞTE (docs/seo-yayin-listesi.md): 1) vercel.json'daki X-Robots-Tag başlığını kaldırın,
+# 2) api/_lib.js içinde INDEXABLE = true yapın, 3) aşağıdaki "Sitemap" satırının başındaki # işaretini kaldırın ve alan adını güncelleyin.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# Sitemap: https://femoriacom.vercel.app/sitemap.xml

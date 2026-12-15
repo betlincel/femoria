@@ -3,6 +3,7 @@ import { supabase, isConfigured, NOT_CONFIGURED } from "./supabase.js";
 import { state, clearPrivateData } from "./store.js";
 import { dataUrlToBlob, safeImageUrl } from "./ui.js";
 import { FLAT_CATEGORIES } from "./categories-data.js";
+import { IMAGE_TRANSFORM } from "./config.js";
 
 const need = () => { if (!isConfigured) throw new Error(NOT_CONFIGURED); };
 const ok = ({ data, error }) => { if (error) throw error; return data; };
@@ -76,6 +77,15 @@ export function photoUrl(path) {
   if (/^(https?:|data:|blob:)/i.test(path)) return safeImageUrl(path); // kullanıcı kaynaklı tam adresler yalnız güvenli ise
   return supabase?.storage.from("product-photos").getPublicUrl(path).data.publicUrl ?? null;
 }
+
+/** Küçültülmüş ürün görseli (yalnız IMAGE_TRANSFORM açıkken): /object/public/ → /render/image/public/?width=… Kapalıysa orijinal adres. */
+export function photoThumb(path, width) {
+  const url = photoUrl(path);
+  if (!url || !IMAGE_TRANSFORM || !/\/storage\/v1\/object\/public\//.test(url)) return url;
+  return `${url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/")}?width=${width}&quality=70&resize=cover`;
+}
+/** srcset metni (dönüşüm kapalıysa null: etiket eklenmez). */
+export const photoSrcset = (path, widths = [240, 400, 640]) => (IMAGE_TRANSFORM && photoUrl(path) ? widths.map((w) => `${photoThumb(path, w)} ${w}w`).join(", ") : null);
 
 /** LIKE/ILIKE kalıbında özel karakterleri kaçır ("%", "_", "\\") */
 const likeEscape = (v) => String(v).replace(/[\\%_]/g, (c) => "\\" + c);

@@ -54,7 +54,7 @@ export default async function render(root, { params: [id] }) {
     ? photos.map((u, i) => h("button", {
       type: "button", class: "w-full h-full shrink-0 snap-center bg-surface cursor-zoom-in", "aria-label": `Fotoğrafı büyüt (${i + 1}/${photos.length})`,
       onclick: () => openLightbox(photos, i, p.title, (n) => { cur = n; rail.scrollLeft = n * rail.clientWidth; paintGallery(); }),
-    }, softImage(h("img", { src: u, alt: i === 0 ? p.title : "", class: `w-full h-full object-cover ${sold ? "opacity-70" : ""}`, loading: i === 0 ? "eager" : "lazy", decoding: "async" }))))
+    }, softImage(h("img", { src: u, alt: i === 0 ? p.title : "", class: `w-full h-full object-cover ${sold ? "opacity-70" : ""}`, loading: i === 0 ? "eager" : "lazy", fetchpriority: i === 0 ? "high" : null, decoding: "async" }))))
     : [h("div", { class: "w-full h-full shrink-0 snap-center flex items-center justify-center bg-surface" }, categoryBadge(p.category, { size: 190 }))];
   const rail = h("div", { class: "flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar overscroll-x-contain" }, ...slides);
   const counter = photos.length > 1 ? h("span", { class: "absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-ink/75 text-white text-xs font-semibold tabular-nums pointer-events-none" }, `1/${photos.length}`) : null;
@@ -190,8 +190,9 @@ const chevron = () => h("span", { class: "text-muted transition-transform group-
 const chip = (ic, text) => h("span", { class: "inline-flex items-center gap-1.5 px-3 min-h-[32px] rounded-full bg-surface border border-line text-[13px] text-ink max-w-full" }, ic ? h("span", { class: "text-wine shrink-0" }, icon(ic, 15)) : null, h("span", { class: "truncate" }, text));
 // Paylaş: telefonda paylaşım menüsü, olmazsa bağlantıyı panoya kopyalar
 async function shareProduct(p) {
-  const url = `${location.origin}${location.pathname}#/urun/${p.id}`;
-  const data = { title: p.title, text: `${p.title} — ${formatPrice(p.price)} · Femoria`, url };
+  // /p/<id>: WhatsApp / Facebook önizlemesi (başlık, fiyat, fotoğraf) için sunucunun ürettiği paylaşım adresi; tarayıcıya anında #/urun/<id> açar
+  const url = `${location.origin}/p/${p.id}`;
+  const data = { title: p.title, text: `Femoria'da bu el emeği ürüne bak: ${p.title} — ${formatPrice(p.price)}`, url };
   try {
     if (navigator.share) { await navigator.share(data); track("product_shared", { how: "native" }); return; }
     await navigator.clipboard.writeText(url);

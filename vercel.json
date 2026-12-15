@@ -1,4 +1,10 @@
 {
+  "rewrites": [
+    { "source": "/p/:id", "destination": "/api/urun?t=p&id=:id" },
+    { "source": "/m/:id", "destination": "/api/urun?t=m&id=:id" },
+    { "source": "/k/:id", "destination": "/api/urun?t=k&id=:id" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
