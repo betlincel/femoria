@@ -69,7 +69,8 @@ export default async function render(root) {
                   h("div", { class: "text-sm text-muted mt-0.5" }, `${o.quantity} adet · ${new Date(o.created_at).toLocaleDateString("tr-TR")}`)),
                 h("div", { class: "text-right shrink-0" },
                   h("strong", { class: "block text-lg tabular-nums text-ink" }, formatPrice(online ? net(o.amount) : o.amount)),
-                  online ? h("div", { class: "text-xs text-muted tabular-nums" }, `brüt ${formatPrice(o.amount)}`) : null)),
+                  online ? h("div", { class: "text-xs text-muted tabular-nums" }, `brüt ${formatPrice(o.amount)}`) : null,
+                  Number(o.discount_amount) > 0 ? h("div", { class: "text-xs text-muted tabular-nums" }, `kupon −${formatPrice(o.discount_amount)}`) : null)),
               h("span", { class: `inline-flex mt-2.5 px-3 py-1 rounded-full text-sm font-medium ${TONE[tone]}` }, label));
           })
         : h("div", { class: "rounded-2xl bg-surface border border-line p-6 text-center [&_p]:mx-auto [&_p]:text-center" }, emptyState("package", "Henüz satış yok", "Siparişlerin burada görünür.")),

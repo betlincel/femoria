@@ -11,7 +11,7 @@ import { hasAiNote } from "../ai-images.js";
 import { navigate, requireAuth } from "../router.js";
 import { offerSheet } from "./siparislerim.js";
 import { starsText } from "./magaza.js";
-import { sellerStats, productReviews, setFollow, sellerResponseMinutes } from "../api.js";
+import { sellerStats, productReviews, setFollow, sellerResponseMinutes, firstOrderOffer } from "../api.js";
 import { COMMISSION_RATE } from "../config.js";
 
 const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine active:scale-90 transition-all [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_.icon]:w-5 [&_.icon]:h-5";
@@ -83,6 +83,17 @@ export default async function render(root, { params: [id] }) {
 
   // ----- Fiyat, başlık, kısa bilgiler -----
   const drop = sold ? null : priceDrop(p);
+  // Satıcının herkese açık "ilk sipariş" indirimi varsa küçük rozet (KOD gösterilmez; sepette otomatik uygulanır)
+  const firstOffer = h("div", { hidden: true, "data-first-order": "" });
+  if (!sold && state.user?.id !== p.seller_id) {
+    firstOrderOffer(p.seller_id).then((o) => {
+      if (!o) return;
+      const what = o.type === "yuzde" ? `%${Number(o.value)}` : formatPrice(o.value);
+      const min = o.min_basket ? ` · en az ${formatPrice(o.min_basket)}` : "";
+      firstOffer.replaceChildren(h("span", { class: "inline-flex items-center gap-1 rounded-full bg-[#EFF5F0] px-2.5 py-0.5 text-xs font-semibold text-[#275633]" }, icon("tag", 13), `İlk siparişe ${what} indirim${min}`));
+      firstOffer.hidden = false;
+    }).catch(() => {});
+  }
   const header = h("div", { class: "px-4 md:px-0 space-y-2.5" },
     h("div", { class: "flex items-end justify-between gap-3" },
       Number(p.price) > 0
@@ -96,6 +107,7 @@ export default async function render(root, { params: [id] }) {
       p.status === "satista" && p.stock != null ? h("span", { class: `text-sm font-semibold pb-0.5 ${p.stock <= 3 ? "text-[#9A5B00]" : "text-muted"}` },
         p.stock === 1 ? "Son 1 adet" : p.stock <= 3 ? `Son ${p.stock} adet` : `Stokta ${p.stock} adet`) : null,
       sold ? h("span", { class: "text-sm font-semibold text-[#9A2E2E] pb-0.5" }, "Satıldı") : null),
+    firstOffer,
     h("h1", { class: "font-display text-xl sm:text-3xl font-semibold text-ink leading-snug break-words" }, p.title),
     h("a", { href: `#/magaza/${p.seller_id}`, class: "flex items-center gap-2 min-h-[32px] text-sm text-muted hover:text-wine", "aria-label": "Satıcının puanı ve yorumları" },
       h("span", { class: "font-semibold text-ink truncate max-w-[10rem]" }, seller.full_name || "Komşu"), topRating(p.seller_id)),

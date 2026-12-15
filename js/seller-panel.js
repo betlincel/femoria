@@ -1,8 +1,8 @@
 // Satıcı paneli üst bölümü: "Bu hafta" özet kartları + "Yapılması gereken işler".
-// Veri sellerWeekSummary() ile satıcının kendi kayıtlarından gelir; uydurma sayı yok, veri alınamayan kart gizlenir.
+// Veri sellerWeekSummaryNet() ile (kupon indirimi düşülmüş ödenen tutar) satıcının kendi kayıtlarından gelir; uydurma sayı yok, veri alınamayan kart gizlenir.
 import { h, icon, formatPrice } from "./ui.js";
 import { state } from "./store.js";
-import { sellerWeekSummary } from "./api.js";
+import { sellerWeekSummaryNet } from "./api.js";
 import { COMMISSION_RATE } from "./config.js";
 import { needsPayout } from "./payout-nudge.js";
 
@@ -51,7 +51,9 @@ function build(s) {
       h("h2", { class: "px-1 text-xs font-bold uppercase tracking-wide text-muted" }, "Yapılması gereken işler"),
       todos.length
         ? h("div", { class: `${BOX} overflow-hidden` }, ...todos)
-        : h("p", { class: `${BOX} m-0 flex min-h-14 items-center gap-2 px-4 text-base text-muted` }, h("span", { class: "text-[#275633]" }, icon("check", 20)), "Şu an yapmanız gereken bir iş yok.")));
+        : h("p", { class: `${BOX} m-0 flex min-h-14 items-center gap-2 px-4 text-base text-muted` }, h("span", { class: "text-[#275633]" }, icon("check", 20)), "Şu an yapmanız gereken bir iş yok.")),
+    h("section", { class: "space-y-2" },
+      h("div", { class: `${BOX} overflow-hidden` }, todoRow("#/kuponlarim", "tag", "Kuponlarım", "İndirim kodu ya da \"yeni müşteriye %10\" oluşturun."))));
 }
 
 /** Panelin en üstüne konacak öğe; veri sonradan dolar. Giriş yoksa null. */
@@ -60,6 +62,6 @@ export function sellerPanelTop() {
   const box = h("div", { class: "tw-scope" });
   // Önce yalnız ödeme işi (veri beklemeden), sonra gerçek veriyle yenilenir.
   box.append(build({}));
-  sellerWeekSummary(COMMISSION_RATE).then((s) => box.replaceChildren(build(s))).catch(() => {});
+  sellerWeekSummaryNet(COMMISSION_RATE).then((s) => box.replaceChildren(build(s))).catch(() => {});
   return box;
 }

@@ -12,6 +12,7 @@ import { cartItems, setQty, setDeliveryChoice, removeFromCart, refreshItem, clea
 import { requireAuth, navigate } from "../router.js";
 import { remindButton } from "../payout-nudge.js";
 import { shelf, shelfHost, recentlyViewed, byCategories, bySellers } from "../discover.js";
+import { couponState, couponBox } from "../coupon.js";
 
 export default async function render(root) {
   const countEl = h("p", { class: "text-base text-muted tabular-nums m-0" });
@@ -31,6 +32,10 @@ export default async function render(root) {
   let offers = {};       // ürün kimliği → kabul edilmiş teklif (alıcının)
   const priceChanged = new Set();
   let busy = false;
+  // Kupon (yalnız kartla ödenecek ürünlerde; önizleme — asıl indirim ödeme sırasında sunucuda hesaplanır)
+  const cs = couponState(() => cartItems().filter((i) => !problemOf(i) && payable(i)).map((i) => ({ product_id: i.id, qty: i.qty })));
+  const couponEl = couponBox(cs);
+  const offCoupon = cs.onChange(() => { if (!busy) draw(); });
 
   // Sunucudaki güncel hali: satılan/kaldırılan ürünler ve fiyat değişiklikleri
   async function refresh() {
@@ -129,7 +134,9 @@ export default async function render(root) {
     const online = ok.filter(payable);
     const offline = ok.filter((i) => !payable(i));
     const qty = ok.reduce((n, i) => n + i.qty, 0);
-    const total = ok.reduce((n, i) => n + unitOf(i) * i.qty, 0);
+    const subtotal = ok.reduce((n, i) => n + unitOf(i) * i.qty, 0);
+    const disc = online.length && cs.valid ? Math.min(cs.discount, Math.max(0, subtotal - 1)) : 0; // önizleme; sunucu asıl hesabı yapar
+    const total = Math.round((subtotal - disc) * 100) / 100;
     countEl.textContent = items.length ? `${items.reduce((n, i) => n + i.qty, 0)} ürün` : "";
     bar.hidden = !items.length;
 
@@ -196,11 +203,13 @@ export default async function render(root) {
       h("aside", { class: "lg:col-span-4 rounded-none border border-line bg-white p-5 space-y-4 lg:sticky lg:top-32", "aria-label": "Sipariş özeti" },
         h("h2", { class: "font-display text-xl font-semibold text-ink" }, "Sipariş özeti"),
         h("div", { class: "space-y-2 text-base" },
-          row(`Ara toplam (${qty} adet)`, formatPrice(total)),
+          row(`Ara toplam (${qty} adet)`, formatPrice(subtotal)),
+          disc > 0 ? h("div", { class: "flex justify-between gap-3 text-[#275633]", "data-discount": "" }, h("span", {}, cs.auto ? "İlk sipariş indirimi" : `Kupon (${cs.code})`), h("span", { class: "tabular-nums font-semibold" }, `−${formatPrice(disc)}`)) : null,
           row("Kargo", ok.some((i) => deliveryOf(i) === "kargo") ? (offline.some((i) => deliveryOf(i) === "kargo") ? "Satıcıyla anlaşılır" : "Fiyata dahil") : "Elden teslim, ücretsiz"),
           row("Komisyon", "Size yansımaz"),
           h("div", { class: "pt-3 border-t border-line flex justify-between items-baseline" },
             h("span", { class: "text-lg font-semibold text-ink" }, "Toplam"), h("span", { class: "text-2xl font-bold text-wine tabular-nums" }, formatPrice(total)))),
+        online.length ? couponEl : null,
         mainAction(primaryBtn + " hidden lg:flex"),
         h("ul", { class: "list-none p-0 m-0 space-y-2.5 text-sm text-muted" },
           [["lock", "Kart bilgileriniz Femoria'ya gelmez; ödeme iyzico üzerinden yapılır."], ["shield-check", "Paranız, ürünü teslim aldığınızı onaylayana kadar satıcıya geçmez."], ["alert", "Satıcı önceden kapora isterse göndermeyin."]]
@@ -304,9 +313,10 @@ export default async function render(root) {
 
   const fab = document.getElementById("assistant-fab"); // yapışık çubuğun üstüne binmesin
   if (fab) fab.style.display = "none";
-  const onCart = () => { if (!busy) { draw(); loadMore().catch(() => {}); } };
+  const onCart = () => { if (!busy) { draw(); cs.refresh(); loadMore().catch(() => {}); } };
   window.addEventListener("femoria:cart", onCart);
   await refresh();
+  cs.refresh();
   loadMore().catch(() => {});
-  return () => { gone = true; host.stop(); window.removeEventListener("femoria:cart", onCart); bar.remove(); if (fab) fab.style.display = ""; };
+  return () => { gone = true; offCoupon(); host.stop(); window.removeEventListener("femoria:cart", onCart); bar.remove(); if (fab) fab.style.display = ""; };
 }
