@@ -1052,3 +1052,15 @@ export async function myPurchasesNet() {
     .select("id,quantity,unit_price,discount_amount,status,delivery,promised_date,created_at,conversation_id,products(id,title,photos,category),conversations(product_title,product_category)")
     .eq("buyer_id", state.user.id).neq("status", "iptal").order("created_at", { ascending: false }).then(ok);
 }
+
+// ---------- Canlı için yönetim araçları (20261206000044_admin_tools.sql) ----------
+export const adminDailySummary = () => supabase.rpc("admin_daily_summary").then(ok);
+export const adminUsers = (q = "", limit = 40) => supabase.rpc("admin_users", { p_q: q, p_limit: limit }).then(ok);
+export const adminUserDetail = (userId) => supabase.rpc("admin_user_detail", { p_user: userId }).then(ok);
+export const adminSuspendUser = (userId, reason) => supabase.rpc("admin_suspend_user", { p_user: userId, p_reason: reason }).then(ok);
+export const adminUnsuspendUser = (userId, note = null) => supabase.rpc("admin_unsuspend_user", { p_user: userId, p_note: note }).then(ok);
+export const adminDisputeList = (status = "acik") => supabase.rpc("admin_dispute_list", { p_status: status }).then(ok);
+/** Para hareketi olmadan sorunu kapatır (kayıt + bildirim). */
+export const adminResolveDispute = (orderId, note = null) => supabase.rpc("admin_resolve_dispute", { p_order_id: orderId, p_note: note }).then(ok);
+/** İade ("refund") ya da satıcıya ödeme ("release"): "odeme" Edge Function'ının admin_dispute kipi (refundOrder / approveOrder). */
+export const adminDisputeDecide = (orderId, decision, note = "") => payFn({ mode: "admin_dispute", order_id: orderId, decision, note });

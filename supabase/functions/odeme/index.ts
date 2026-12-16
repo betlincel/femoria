@@ -20,6 +20,11 @@
 //       Ödeme olmazsa sipariş iptal EDİLMEZ; ödemeden ayrılır, yeniden ödenebilir. Başarıda odeme-sonuc aynı siparişi "odendi" yapar.
 //   { mode: "confirm", order_id }  Alıcı ürünü teslim aldı → satıcının parası serbest bırakılır (iyzico onay).
 //   { mode: "cancel",  order_id }  Kargoya verilmeden (alıcı) ya da teslimden önce (satıcı) iptal → para iadesi.
+//   { mode: "admin_dispute", order_id, decision: "refund" | "release", note? }
+//       YALNIZ YÖNETİCİ (public.admins). Açık sorun bildirimi olan siparişte karar: "refund" = refundOrder (alıcıya iade),
+//       "release" = approveOrder (ödeme satıcıya). Yeni para mantığı yoktur; mevcut, test edilmiş yollar çağrılır.
+//       Başarıdan sonra _admin_dispute_finish: audit kaydı + iki tarafa bildirim. Hesabı askıdaki kullanıcı checkout /
+//       offer_checkout / order_checkout yapamaz (devam eden siparişin confirm / cancel işlemleri serbesttir).
 //
 // Gizli değerler: IYZICO_API_KEY, IYZICO_SECRET_KEY, IYZICO_BASE_URL (varsayılan: sandbox),
 //                 PLATFORM_COMMISSION (varsayılan 0.10 = %10), SITE_URL (ödeme sonrası dönüş için yedek adres).
@@ -42,7 +47,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // Kullanıcı başına hız sınırı (rate_hit: veritabanında, işlev örnekleri arasında paylaşılır). true = sınır aşıldı.
 // Sınırlayıcı çalışmazsa ödeme akışı kilitlenmesin diye reddetmez, yalnız günlüğe yazar.
-const LIMITS: Record<string, [number, number]> = { payout_setup: [3, 10], checkout: [6, 40], offer_checkout: [6, 40], order_checkout: [6, 40], confirm: [20, 200], cancel: [10, 60] };
+const LIMITS: Record<string, [number, number]> = { payout_setup: [3, 10], checkout: [6, 40], offer_checkout: [6, 40], order_checkout: [6, 40], confirm: [20, 200], cancel: [10, 60], admin_dispute: [20, 200] };
 async function limited(userId: string, mode: string): Promise<boolean> {
   const lim = LIMITS[mode];
   if (!lim) return false;
@@ -506,6 +511,36 @@ async function cancel(req: Request, user: { id: string }, body: Record<string, u
   return json({ ok: true });
 }
 
+// ---------- Yönetici: sorun bildirimi kararı (iade / satıcıya öde) ----------
+async function adminDispute(req: Request, user: { id: string }, body: Record<string, unknown>) {
+  const db = admin();
+  const { data: adm } = await db.from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
+  if (!adm) return fail("Bu işlem için yetkiniz yok.", 403);
+  const decision = body.decision === "refund" ? "refund" : body.decision === "release" ? "release" : null;
+  if (!decision) return fail("Karar seçilmedi.");
+  const note = clean(body.note, 500);
+  const { data: o } = await db.from("orders").select("*").eq("id", String(body.order_id ?? "")).maybeSingle();
+  if (!o) return fail("Sipariş bulunamadı.", 404);
+  if (o.dispute_status !== "acik") return fail("Bu siparişte açık bir sorun bildirimi yok.");
+  if (o.payment_status !== "odendi" || o.payout_status !== "bekliyor" || o.status === "iptal" || o.status === "teslim_edildi") {
+    return fail("Bu siparişin ödemesi artık işlem görmüyor (iade edilmiş, aktarılmış ya da işleniyor olabilir).");
+  }
+  if (decision === "refund") await refundOrder(db, o, { by: "admin", ip: clientIp(req) });
+  else await approveOrder(db, o, { admin: true });
+  // Para hareketi tamamlandı; kayıt/bildirim hata verse bile işlem geri alınamaz, yöneticiye bildirilir
+  const { error } = await db.rpc("_admin_dispute_finish", {
+    p_actor: user.id, p_order: o.id, p_action: decision === "refund" ? "dispute_refund" : "dispute_release", p_note: note || null,
+  });
+  if (error) { console.error("[odeme] admin_dispute finish", error.message); return json({ ok: true, warning: "İşlem yapıldı ama kayıt/bildirim yazılamadı." }); }
+  return json({ ok: true });
+}
+
+// Askıdaki hesap yeni ödeme başlatamaz (sunucuda ayrıca orders/coupon tetikleyicileri de engeller)
+async function suspendedGuard(userId: string): Promise<Response | null> {
+  const { data } = await admin().rpc("is_suspended", { p_user: userId });
+  return data === true ? fail("Hesabınız askıya alındığı için yeni sipariş veremezsiniz.", 403) : null;
+}
+
 Deno.serve(withCors(async (req) => {
   if (req.method !== "POST") return fail("Yalnız POST", 405);
   if (!iyzicoConfigured()) return fail("Online ödeme henüz açılmadı (iyzico anahtarları tanımlı değil).", 503);
@@ -521,6 +556,10 @@ Deno.serve(withCors(async (req) => {
   if (await limited(user.id, String(body.mode ?? ""))) return fail("Çok sık işlem yaptınız. Biraz bekleyip tekrar deneyin.", 429);
 
   try {
+    if (body.mode === "checkout" || body.mode === "offer_checkout" || body.mode === "order_checkout") {
+      const blocked = await suspendedGuard(user.id);
+      if (blocked) return blocked;
+    }
     switch (body.mode) {
       case "payout_setup": return await payoutSetup(user, body);
       case "checkout": return await checkout(req, user, body);
@@ -528,6 +567,7 @@ Deno.serve(withCors(async (req) => {
       case "order_checkout": return await orderCheckout(req, user, body);
       case "confirm": return await confirm(user, body);
       case "cancel": return await cancel(req, user, body);
+      case "admin_dispute": return await adminDispute(req, user, body);
       default: return fail("Bilinmeyen işlem");
     }
   } catch (e) {
