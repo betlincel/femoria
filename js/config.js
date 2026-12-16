@@ -75,6 +75,10 @@ export const paymentsEnabled = () => {
   } catch { return false; }
 };
 
+// Bot koruması (Cloudflare Turnstile). GENEL site anahtarını buraya yazın; boşsa CAPTCHA çizilmez.
+// Supabase'de CAPTCHA'yı siteKey yayınlandıktan SONRA açın (docs/captcha.md).
+export const CAPTCHA = { provider: "turnstile", siteKey: "" };
+
 // Bakım modu: true yapıp yeniden yayınlayınca site yerine bakım sayfası görünür (yönetici girişi dahil hiçbir sayfa açılmaz).
 // Veritabanı geçişi / kesintili iş için. Rollback: Vercel'de önceki dağıtıma dönmek de yeterlidir.
 export const MAINTENANCE = { on: false, message: "Femoria kısa bir bakımda. Birazdan yeniden buradayız; anlayışınız için teşekkürler.", until: "" };
