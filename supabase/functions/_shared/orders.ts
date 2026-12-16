@@ -2,7 +2,7 @@
 // Hepsi service_role istemcisiyle çalışır; yetki kontrolü çağıran fonksiyondadır.
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { iyzico, price } from "./iyzico.ts";
-import { fromCents, toCents } from "./coupon.ts";
+import { couponRefundAllowed, fromCents, toCents } from "./coupon.ts";
 
 type Db = SupabaseClient;
 type Order = Record<string, any>;
@@ -164,6 +164,12 @@ export async function refundOrder(db: Db, o: Order, { by, ip = "85.34.78.112" }:
     dispute_status: o.dispute_status === "acik" ? "kapandi" : o.dispute_status,
   }).eq("id", o.id).eq("payout_status", "isleniyor");
   if (o.checkout_id) await releaseCheckoutStock(db, o.checkout_id, [o.id]);
+  // Kupon hakkı: YALNIZ iyzico iadesi başarılı olduktan sonra ve yetkili yolda (satıcı iptali / süre dolumu); alıcının kendi iptalinde verilmez.
+  // Idempotent ve hata verse de iadeyi bozmaz (SQL: coupon_refund_order; sayaç/limit kuralları orada).
+  if (o.coupon_id && couponRefundAllowed(by)) {
+    await db.rpc("coupon_refund_order", { p_order: o.id, p_by: by })
+      .then((r: any) => { if (r?.error) console.error("[orders] coupon_refund", r.error.message); }, (e) => console.error("[orders] coupon_refund", e?.message));
+  }
   await note(db, o.conversation_id, {
     buyer: "Alıcı siparişi iptal etti. Ödeme iade edildi.",
     seller: "Satıcı siparişi iptal etti. Ödeme iade edildi.",

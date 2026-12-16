@@ -1,9 +1,9 @@
 // Kuponlarım — satıcı kendi indirim kodlarını oluşturur / kapatır. İndirim SATICININ payından düşer; Femoria komisyonu
-// indirimli tutar üzerinden alınır. Değer sınırları sunucuda zorunludur (yüzde 1–50; tutar ürün fiyatından küçük).
+// indirimli tutar üzerinden alınır. Değer sınırları sunucuda zorunludur (yüzde 1–50; tutar en ucuz ürün fiyatının en çok %50'si).
 import { h, loading, toast, icon, formatPrice, ask, emptyState } from "../ui.js";
 import { state } from "../store.js";
 import { pageTitle } from "../components.js";
-import { myCoupons, createCoupon, setCouponActive } from "../api.js";
+import { myCoupons, createCoupon, setCouponActive, myProducts } from "../api.js";
 import { requireAuth } from "../router.js";
 
 const FIELD = "w-full min-h-[52px] px-4 rounded-none border border-line bg-white text-base text-ink focus:outline-none focus:border-wine focus-visible:ring-2 focus-visible:ring-wine/25 disabled:opacity-60";
@@ -11,7 +11,11 @@ const PILL = "inline-flex items-center justify-center gap-2 min-h-[48px] px-6 ro
 const PRIMARY = `${PILL} bg-wine text-white hover:bg-wine-hover`;
 const SECONDARY = `${PILL} border border-wine text-wine hover:bg-wine-soft`;
 const TR = { ç: "C", ğ: "G", ı: "I", i: "I", ö: "O", ş: "S", ü: "U", Ç: "C", Ğ: "G", İ: "I", I: "I", Ö: "O", Ş: "S", Ü: "U" };
-const asciiUpper = (t) => String(t || "").replace(/[çğıiöşüÇĞİIÖŞÜ]/g, (c) => TR[c]).toUpperCase().replace(/[^A-Z0-9]/g, "");
+const asciiUpper = (t) => String(t || "").replace(/[çğıiöşüÇĞİIÖŞÜ]/g, (c) => TR[c]).toUpperCase().replace(/[^A-Z0-9-]/g, "");
+// Yeni kupon kodu: 5–20 karakter, A–Z 0–9 ve tire (başta/sonda tire yok). Sunucuda da zorunludur (coupons_guard).
+const CODE_OK = /^[A-Z0-9][A-Z0-9-]{3,18}[A-Z0-9]$/;
+const MAX_PCT_MSG = "İndirim ürün fiyatının en çok %50'si kadar olabilir";
+const trTl = (n) => `${Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺`;
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 const label = (c) => (c.type === "yuzde" ? `%${Number(c.value)} indirim` : `${formatPrice(c.value)} indirim`);
@@ -29,7 +33,7 @@ function friendly(e) {
   const m = String(e?.message || "");
   if (e?.code === "23505" && /auto/i.test(`${e.message} ${e.details}`)) return "Zaten etkin bir otomatik ilk sipariş kuponunuz var. Önce onu kapatın.";
   if (e?.code === "23505") return "Bu kodu daha önce kullandınız. Başka bir kod seçin.";
-  if (e?.code === "23514") return "Değerler geçersiz: yüzde 1 ile 50 arasında tam sayı olmalı; tutar sıfırdan büyük olmalı; otomatik uygulama yalnız ilk sipariş kuponunda olur.";
+  if (e?.code === "23514") return "Değerler geçersiz: yüzde 1 ile 50 arasında tam sayı olmalı; tutar sıfırdan büyük ve ürün fiyatının en çok %50'si olmalı; kod 5–20 karakter olmalı; otomatik uygulama yalnız ilk sipariş kuponunda olur.";
   if (e?.code === "42501") return "Bu işlem için yetkiniz yok. Giriş yaptığınızdan emin olun.";
   if (m && /[a-zçğıöşü]/i.test(m) && !/violates|constraint|row-level|policy|jwt|fetch|network|PGRST/i.test(m)) return m;
   return "Kupon kaydedilemedi. Bilgilerinizi kontrol edip tekrar deneyin.";
@@ -74,8 +78,20 @@ export default async function render(root) {
   }
   const inDays = (n) => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const suggest = () => {
-    const first = asciiUpper((state.profile?.full_name || "").trim().split(/\s+/)[0]).slice(0, 8);
-    return `${first || "INDIRIM"}${f.type === "yuzde" ? Math.round(Number(f.value) || 10) : ""}`.slice(0, 20);
+    const first = asciiUpper((state.profile?.full_name || "").trim().split(/\s+/)[0]).replace(/-/g, "").slice(0, 8);
+    const num = f.type === "yuzde" ? String(Math.round(Number(f.value) || 10)) : "";
+    let c = `${first}${num}`;
+    if (c.length < 5) c = `${first}INDIRIM${num}`; // en az 5 karakter
+    return c.slice(0, 20);
+  };
+  // En ucuz yayındaki ürün fiyatı (yalnız önizleme; kural sunucuda zorunlu). Yüklenemezse null: sunucu mesajı gösterilir.
+  let minPrice = null;
+  myProducts().then((ps) => { const v = (ps || []).filter((p) => p.status === "satista").map((p) => Number(p.price)).filter((x) => x > 0); if (v.length) minPrice = Math.min(...v); }).catch(() => {});
+  const fixedCap = (minBasket) => {
+    if (minPrice == null) return null;
+    let cap = Math.floor(minPrice * 50) / 100;
+    if (minBasket > 0) cap = Math.min(cap, Math.floor(minBasket * 50) / 100);
+    return cap;
   };
 
   const submit = h("button", { type: "submit", class: `${PRIMARY} w-full` }, icon("plus", 18), "Kuponu oluştur");
@@ -83,9 +99,11 @@ export default async function render(root) {
     e.preventDefault();
     err.hidden = true;
     const value = Number(String(f.value).replace(",", "."));
-    const bad = !/^[A-Z0-9]{3,20}$/.test(f.code) ? "Kod 3–20 karakter olmalı; yalnız harf ve rakam kullanın."
+    const cap = f.type === "tutar" ? fixedCap(Number(f.min_basket) || 0) : null;
+    const bad = !CODE_OK.test(f.code) ? "Kod 5–20 karakter olmalı; yalnız harf (Türkçe karakter olmadan), rakam ve tire kullanın."
       : !(value > 0) ? "İndirim değerini yazın."
       : f.type === "yuzde" && !(Number.isInteger(value) && value >= 1 && value <= 50) ? "Yüzde 1 ile 50 arasında tam sayı olmalı."
+      : f.type === "tutar" && cap != null && value > cap ? `${MAX_PCT_MSG}${f.min_basket ? " (minimum sepet tutarının da en çok %50'si)" : ""}. Bu kupon için en fazla ${trTl(cap)} girebilirsiniz.`
       : f.min_basket && !(Number(f.min_basket) > 0) ? "Minimum sepet tutarı sıfırdan büyük olmalı."
       : f.max_uses && !(Number.isInteger(Number(f.max_uses)) && Number(f.max_uses) > 0) ? "Kullanım limiti 1 ya da daha büyük bir tam sayı olmalı."
       : f.expires && new Date(`${f.expires}T23:59:59+03:00`) <= new Date() ? "Bitiş tarihi bugünden sonra olmalı." : null;
@@ -109,10 +127,10 @@ export default async function render(root) {
       icon("sparkles", 18), "Yeni müşteriye %10"),
     h("div", {}, h("label", { for: "k-kod", class: "mb-1.5 block text-sm font-medium text-ink" }, "Kupon kodu"),
       h("div", { class: "flex gap-2" }, codeIn, h("button", { type: "button", class: `${SECONDARY} shrink-0 px-4`, onclick: () => { f.code = suggest(); codeIn.value = f.code; } }, "Öner")),
-      h("p", { class: "mt-1.5 text-sm text-muted m-0" }, "Müşteri bu kodu sepette yazar. Harf ve rakam, 3–20 karakter.")),
+      h("p", { class: "mt-1.5 text-sm text-muted m-0" }, "Müşteri bu kodu sepette yazar. Harf, rakam ve tire; 5–20 karakter.")),
     h("div", { role: "radiogroup", "aria-label": "İndirim türü", class: "flex gap-2" }, ...typeBtns),
     h("div", {}, valueLbl, valueIn,
-      h("p", { class: "mt-1.5 text-sm text-muted m-0" }, "İndirim sizin payınızdan düşer; Femoria komisyonu indirimli tutar üzerinden alınır.")),
+      h("p", { class: "mt-1.5 text-sm text-muted m-0" }, "İndirim sizin payınızdan düşer; Femoria komisyonu indirimli tutar üzerinden alınır. Tutar kuponunda indirim ürün fiyatının en çok %50'si kadar olabilir.")),
     h("div", { class: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1" },
       h("div", {}, h("label", { for: "k-min", class: "mb-1.5 block text-sm font-medium text-ink" }, "Minimum sepet tutarı (₺)"), minIn),
       h("div", {}, h("label", { for: "k-limit", class: "mb-1.5 block text-sm font-medium text-ink" }, "Toplam kullanım limiti"), maxIn)),

@@ -1,6 +1,6 @@
 // deno test supabase/functions/_shared/coupon.test.ts   ya da   node supabase/functions/_shared/coupon.test.ts
 import assert from "node:assert/strict";
-import { priceLines, sellerShareCents, toCents } from "./coupon.ts";
+import { canRestoreCoupon, couponRefundAllowed, isValidNewCouponCode, maxFixedCouponCents, priceLines, sellerShareCents, toCents } from "./coupon.ts";
 
 const test: (name: string, fn: () => void) => void =
   (globalThis as any).Deno?.test ? (n, f) => (globalThis as any).Deno.test(n, f) : (await import("node:test")).test;
@@ -71,4 +71,34 @@ test("sellerShareCents: tam sayı yuvarlama, her zaman <= ödenen ve komisyon + 
     assert.ok(s <= c && s >= 0 && Math.abs(c - s - c * 0.1) <= 0.5 + 1e-9);
   }
   assert.equal(toCents(12.35), 1235);
+});
+
+// ---------- Kupon kuralları v2 (migration 20261206000042) ----------
+
+test("yeni kupon kodu: 5–20 karakter, A–Z 0–9 tire; Türkçe karakter ve uç tireler yok", () => {
+  for (const ok of ["ABCDE", "YENI-MUSTERI-10", "A2345678901234567890", "HOSGELDIN10"]) assert.equal(isValidNewCouponCode(ok), true, ok);
+  for (const bad of ["ABCD", "", "A2345678901234567890X", "-ABCDE", "ABCDE-", "HOŞGELDİN", "abcde", "AB CDE", "AB_CDE", "ABC--"]) {
+    assert.equal(isValidNewCouponCode(bad), false, bad);
+  }
+  assert.equal(isValidNewCouponCode("A--BC"), true); // iç tire serbest (SQL ile aynı)
+});
+
+test("sabit tutar kuponu: en ucuz ürünün %50'si ve min sepetin %50'si", () => {
+  assert.equal(maxFixedCouponCents(20000), 10000); // 200 TL -> en çok 100 TL
+  assert.equal(maxFixedCouponCents(10001), 5000); // 100,01 -> 50,00 (aşağı)
+  assert.equal(maxFixedCouponCents(20000, 10000), 5000); // min sepet 100 -> 50
+  assert.equal(maxFixedCouponCents(20000, 80000), 10000); // sepet sınırı ürün sınırından büyükse ürün sınırı
+  assert.equal(maxFixedCouponCents(1), 0);
+  assert.equal(60 * 100 > maxFixedCouponCents(20000, 10000), true);
+});
+
+test("iadede kupon hakkı: yalnız yetkili yol; alıcı kendi iptalinde yok", () => {
+  assert.equal(couponRefundAllowed("seller"), true);
+  assert.equal(couponRefundAllowed("auto"), true);
+  assert.equal(couponRefundAllowed("admin"), true);
+  assert.equal(couponRefundAllowed("buyer"), false);
+});
+
+test("al-iade-al: 30 günde 3 hak geri verilir, 4.'sü verilmez", () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(canRestoreCoupon), [true, true, true, false, false]);
 });

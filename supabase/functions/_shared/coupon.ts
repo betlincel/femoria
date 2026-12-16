@@ -50,3 +50,23 @@ export function sellerShareCents(paidCents: number, commission: number): number 
   const bp = Math.min(10000, Math.max(0, Math.round(commission * 10000))); // 0,10 -> 1000
   return Math.floor((paidCents * (10000 - bp) + 5000) / 10000);
 }
+
+// ---------- Kupon kuralları (migration 20261206000042) — SQL tarafının birebir aynası, sunucuda zorunlu olan SQL'dir ----------
+
+/** Yeni kupon kodu: 5–20 karakter, A–Z 0–9 ve tire; başta/sonda tire yok. */
+export const COUPON_CODE_RE = /^[A-Z0-9][A-Z0-9-]{3,18}[A-Z0-9]$/;
+export const isValidNewCouponCode = (code: string): boolean => COUPON_CODE_RE.test(code);
+
+/** Sabit tutar (TL) kuponu üst sınırı (kuruş): en ucuz satıştaki ürünün %50'si; minimum sepet varsa onun %50'sini de aşamaz. */
+export function maxFixedCouponCents(minPriceCents: number, minBasketCents?: number | null): number {
+  let cap = Math.floor(minPriceCents / 2);
+  if (minBasketCents != null) cap = Math.min(cap, Math.floor(minBasketCents / 2));
+  return Math.max(0, cap);
+}
+
+/** İadede kupon hakkı yalnız yetkili yoldan serbest bırakılır: satıcı iptali ve süre dolumu (otomatik iade). Alıcının kendi iptalinde verilmez. */
+export const couponRefundAllowed = (by: "buyer" | "seller" | "auto" | "admin"): boolean => by === "seller" || by === "auto" || by === "admin";
+
+/** Kullanıcı başına 30 günde en çok 3 hak geri verme (SQL: coupon_refund_order). `restoredLast30d` = son 30 gündeki geri verilmiş hak sayısı. */
+export const MAX_COUPON_RESTORES_30D = 3;
+export const canRestoreCoupon = (restoredLast30d: number): boolean => restoredLast30d < MAX_COUPON_RESTORES_30D;
