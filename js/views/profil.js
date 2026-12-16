@@ -6,6 +6,7 @@ import { productCard, badgeChips, productPhoto } from "../components.js";
 import { requireAuth, navigate } from "../router.js";
 import { needsPayout, payoutBadge, payoutBand } from "../payout-nudge.js";
 import { sellerPanelTop, loadViews } from "../seller-panel.js";
+import { applyPendingReferral } from "../referral.js";
 
 // tw-scope başlık sıfırlaması yüzünden boş durum başlığını elle biçimle
 function empty(...a) {
@@ -74,6 +75,7 @@ export default async function render(root) {
     return;
   }
 
+  applyPendingReferral(); // davetle gelip e-posta onayından sonra ilk kez açıldıysa kod burada uygulanır (sessiz)
   const p = state.profile || {};
   const months = monthsSince(p.created_at || Date.now());
   const avatarInput = h("input", { type: "file", accept: "image/*", hidden: true, onchange: async (e) => {
@@ -86,6 +88,7 @@ export default async function render(root) {
       const url = await uploadAvatar(await prepareImage(f, 512));
       await updateProfile({ avatar_url: url });
       toast("Fotoğrafınız güncellendi.");
+      document.dispatchEvent(new CustomEvent("femoria:journey")); // yolculuk kartı yeniden hesaplansın
       avatar.replaceChildren(h("img", { src: safeImageUrl(url) || "", alt: "" }));
     } catch { toast("Fotoğraf yüklenemedi."); }
   } });

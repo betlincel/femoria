@@ -4,7 +4,7 @@ import { h, icon, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
 import {
   followedProducts, recentProducts, getCategories, categoryTree, listProducts, photoUrl,
-  priceDropProducts, newestProducts, bestSellers, budgetProducts, forYouProducts, popularProducts, categoryShelfProducts, topSellers,
+  myProductCount, priceDropProducts, newestProducts, bestSellers, budgetProducts, forYouProducts, popularProducts, categoryShelfProducts, topSellers,
 } from "../api.js";
 import { productRow, productCard } from "../components.js";
 import { recentIds } from "../recent.js";
@@ -12,6 +12,7 @@ import { listFavoriteProducts } from "../favorites.js";
 import { categoryBadge, allBadge, collectionArt } from "../category-art.js";
 import { getBrowsePlace } from "../components.js";
 import { COMMISSION_RATE } from "../config.js";
+import { applyPendingReferral } from "../referral.js";
 
 const PCT = Math.round(COMMISSION_RATE * 100);
 const WRAP = "tw-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8";
@@ -341,6 +342,20 @@ export default async function render(root) {
       h("div", { class: "flex-1" }, h("h3", { class: "font-display text-lg font-semibold text-ink" }, "Size nasıl hitap edelim?"),
         h("p", { class: "text-sm text-muted" }, "Cinsiyetinizi seçerseniz size “Hanım” ya da “Bey” diye hitap ederiz. Başkalarına gösterilmez.")),
       icon("chevron-right", 20))));
+  }
+
+  // Giriş yapmış, hiç ürünü olmayan üyeye küçük "Siz de satın" kartı (tek hafif sorgu; hata olursa hiçbir şey eklenmez)
+  if (state.user) {
+    applyPendingReferral(); // davetle gelip e-posta onayından dönenler: kod sessizce uygulanır
+    myProductCount().then((n) => {
+      if (n !== 0) return;
+      slots.extras.append(h("div", { class: WRAP + " w-full", "data-sell-promo": "" },
+        h("div", { class: "flex flex-col gap-3 rounded-none border border-line bg-surface p-5 sm:flex-row sm:items-center sm:justify-between" },
+          h("div", { class: "min-w-0" },
+            h("h3", { class: "m-0 text-xl font-bold text-ink" }, "Siz de satın"),
+            h("p", { class: "m-0 mt-1 text-base leading-snug text-muted" }, "Evde yaptığınız şeyi komşularınıza ulaştırın. İlan açmak ücretsiz.")),
+          h("a", { href: "#/sat", class: "inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-wine px-6 text-base font-bold text-white hover:bg-wine-hover" }, "Satmaya başla"))));
+    }).catch(() => {});
   }
 
   return () => stops.forEach((s) => s && s());

@@ -6,6 +6,7 @@ import { state, syncSession, updateProfile } from "../store.js";
 import { navigate } from "../router.js";
 import { track } from "../api.js";
 import { KVKK_VERSION } from "../kvkk.js";
+import { captureReferral, applyPendingReferral } from "../referral.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const MIN_PASSWORD = 8;
@@ -103,7 +104,9 @@ export const afterLogin = (next) => (RESUME.some((re) => re.test(next || "")) ? 
 
 export default async function render(root, { query }) {
   const next = query.next || "/";
-  let mode = query.mod === "kayit" ? "signup" : "signin";
+  // Davet bağlantısı (#/giris?davet=KOD ya da #/kayit?davet=KOD): kodu sakla; davetle gelen çoğunlukla yeni üyedir → "Üye ol" açılır
+  const invited = !!captureReferral(query.davet);
+  let mode = query.mod === "kayit" || invited || location.hash.startsWith("#/kayit") ? "signup" : "signin";
   const body = h("div", { class: "grid gap-5" });
   const tabs = h("div", { class: "grid grid-cols-2 gap-1 rounded-full bg-wine-soft p-1", role: "tablist" });
   const heading = h("h1", { class: "font-display text-3xl leading-tight text-wine" });
@@ -317,6 +320,7 @@ export default async function render(root, { query }) {
   function finish() {
     const p = state.profile;
     if (!p?.full_name || !p?.gender) return stepProfile();
+    applyPendingReferral(); // davet kodu varsa sessizce uygulanır; sonuç beklenmez, geçersizse hiçbir şey görünmez
     toast("Hoş geldiniz! Artık hem satabilir hem alışveriş yapabilirsiniz.");
     navigate(afterLogin(next), { replace: true });
   }
