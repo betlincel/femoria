@@ -2,7 +2,8 @@
 // T.C. kimlik numarası ve IBAN yalnızca iyzico'ya iletilir; Femoria saklamaz (IBAN'ın son 4 hanesi hariç).
 import { h, loading, toast, icon, withIcon } from "../ui.js";
 import { state } from "../store.js";
-import { myPayoutAccount, setupPayout } from "../api.js";
+import { myPayoutAccount, setupPayout, recordConsent } from "../api.js";
+import { LEGAL_VERSION } from "../legal.js";
 import { breadcrumb } from "../components.js";
 import { navigate, requireAuth } from "../router.js";
 import { COMMISSION_RATE } from "../config.js";
@@ -39,15 +40,18 @@ export default async function render(root) {
   const err = h("p", { class: "text-sm font-medium text-[#9A2E2E] bg-[#FDF0F0] p-3 rounded-xl m-0", hidden: true, role: "alert" });
   const btn = h("button", { type: "submit", class: "w-full min-h-[54px] rounded-full bg-wine text-white text-base font-semibold hover:bg-wine-hover transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60" }, ...withIcon("lock", account ? "Bilgilerimi güncelle" : "Ödeme hesabımı bağla"));
 
+  const sellerOk = h("input", { type: "checkbox", id: "pa-sozlesme", class: "w-6 h-6 mt-0 accent-wine shrink-0", "aria-required": "true" });
   const form = h("form", { class: "rounded-2xl border border-line bg-white p-4 sm:p-6 flex flex-col gap-4", novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     err.hidden = true;
     const missing = [[f.name.trim() && f.surname.trim(), "Adınızı ve soyadınızı yazın."], [f.gsm.trim(), "Cep telefonu numaranızı yazın."], [f.address.trim(), "Adresinizi yazın."], [f.iban.trim(), "IBAN'ınızı yazın."], [f.identityNumber.trim(), "T.C. kimlik numaranızı yazın."]].find(([ok]) => !ok);
     if (missing) { err.textContent = missing[1]; err.hidden = false; return; }
+    if (!sellerOk.checked) { err.textContent = "Devam etmek için satıcı sözleşmesini onaylayın."; err.hidden = false; return; }
     btn.disabled = true;
     btn.replaceChildren("iyzico'ya kaydediliyor…");
     try {
       const r = await setupPayout({ ...f });
+      recordConsent("satici_sozlesmesi", LEGAL_VERSION); // onay kaydı; başarısızlık işlemi engellemez
       state.profile && (state.profile.payout_ready = true);
       toast(`Ödeme hesabınız hazır. IBAN ••••${r.iban_last4}`);
       const next = new URLSearchParams((location.hash.split("?")[1] || "")).get("next");
@@ -65,6 +69,8 @@ export default async function render(root) {
     field("pa-addr", "Adres", "address", { rows: 2, placeholder: "Mahalle, sokak, kapı no, ilçe / il" }),
     field("pa-iban", "IBAN", "iban", { placeholder: "TR00 0000 0000 0000 0000 0000 00", autocomplete: "off", spellcheck: "false" }, "Hesap sizin adınıza olmalı."),
     field("pa-tc", "T.C. kimlik numarası", "identityNumber", { inputmode: "numeric", maxlength: 11, autocomplete: "off" }, "iyzico, yasal zorunluluk gereği satıcının kimliğini doğrular."),
+    h("label", { class: "flex items-start gap-3 p-3.5 min-h-[48px] rounded-xl bg-surface border border-line cursor-pointer text-sm text-ink/90 leading-snug [&_a]:text-wine [&_a]:underline", for: "pa-sozlesme" }, sellerOk,
+      h("span", {}, h("a", { href: "#/yasal/satici-sozlesmesi", target: "_blank", rel: "noopener" }, "Satıcı sözleşmesini"), ", ", h("a", { href: "#/yasal/komisyon", target: "_blank", rel: "noopener" }, "komisyon bilgisini"), " ve ", h("a", { href: "#/yasal/yasakli-urunler", target: "_blank", rel: "noopener" }, "yasaklı ürünler politikasını"), " okudum, kabul ediyorum.")),
     err, btn,
     h("div", { class: "flex flex-col gap-2.5 text-sm text-muted bg-surface p-4 rounded-xl" },
       h("p", { class: "flex items-start gap-2 m-0" }, h("span", { class: "text-wine shrink-0 mt-0.5" }, icon("shield-check", 16)), "T.C. kimlik numaranız ve IBAN'ınız yalnızca iyzico'ya iletilir; Femoria bunları saklamaz."),

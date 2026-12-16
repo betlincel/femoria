@@ -7,6 +7,15 @@ const API_KEY = Deno.env.get("IYZICO_API_KEY") ?? "";
 const SECRET_KEY = Deno.env.get("IYZICO_SECRET_KEY") ?? "";
 export const IYZICO_BASE_URL = (Deno.env.get("IYZICO_BASE_URL") ?? "https://sandbox-api.iyzipay.com").replace(/\/$/, "");
 export const iyzicoConfigured = () => !!(API_KEY && SECRET_KEY);
+/** true: iyzico SANDBOX'a (sahte para) bağlı. Canlıda IYZICO_BASE_URL=https://api.iyzipay.com olmalıdır. */
+export const iyzicoIsSandbox = IYZICO_BASE_URL.includes("sandbox");
+// Canlı site adresi (https, localhost değil) tanımlıyken sandbox'ta kalmak gerçek ödeme almayı sessizce engeller: günlüğe uyarı düşer.
+{
+  const site = Deno.env.get("SITE_URL") ?? "";
+  if (iyzicoIsSandbox && /^https:\/\//i.test(site) && !/vercel\.app|localhost/i.test(site)) {
+    console.warn("[iyzico] UYARI: SITE_URL canlı görünüyor ama IYZICO_BASE_URL hâlâ sandbox. Canlı anahtarlar + IYZICO_BASE_URL=https://api.iyzipay.com gerekir.");
+  }
+}
 
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");

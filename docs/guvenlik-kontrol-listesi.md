@@ -1,6 +1,6 @@
 # Güvenlik kontrol listesi (canlıya almadan önce)
 
-Kod tarafındaki düzeltmeler depoda. Canlı sistemde SİZİN yapmanız gerekenler, bu sırayla:
+Kod tarafındaki düzeltmeler depoda. Canlı sistemde SİZİN yapmanız gerekenler, bu sırayla. **Genel canlıya geçiş sırası için [canliya-gecis-kontrol-listesi.md](canliya-gecis-kontrol-listesi.md)'ne bakın; bu belge yalnız güvenlik odaklıdır.** Not: migration'ları tek tek yapıştırmak yerine `supabase db push` ile **tümünü sırayla** uygulayın (22, 23, 26'dan sonra gelenler dahil; son: 45 onay kayıtları).
 
 ## 1. Veritabanı
 1. Supabase → SQL Editor (Database modu, yeni sekme) → `supabase/migrations/20261121000022_security_hardening.sql` dosyasını yapıştırıp Run.
@@ -47,4 +47,4 @@ Başlıklar (`_headers`, `vercel.json`, `serve.json`) CSP, HSTS, nosniff, iframe
 - Supabase istemci kütüphanesi `js/vendor/` altında barındırılıyor (2.45.4); sürüm yükseltirken dosyayı elle güncelleyin.
 - 5. tur açıkları: elden teslim siparişinde alıcı iptali (iş kuralı), anonim `events/search_requests/assistant_feedback` yazma sınırı (WAF), `orders.iyzico_tx_id` karşı tarafa görünür, Google Fonts üçüncü taraf, Edge Function'larda `supabase-js@2` sabitlenmemiş. Ayrıntı: `docs/guvenlik-denetimi-2026-12.md`.
 - Hesap silmede sipariş kayıtları: yasal saklama süresi için avukata danışın.
-- `SECURITY.md` ve KVKK metnindeki iletişim e-postası yer tutucu.
+- İletişim/şirket bilgileri artık tek yerde (`js/config.js → LEGAL`); doldurulmadıkça yasal metinlerde yer tutucu görünür. `SECURITY.md` içindeki e-posta statik yer tutucudur, elle doldurun.

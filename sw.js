@@ -1,8 +1,11 @@
 // Femoria servis çalışanı: önce ağ, ağ yoksa son kopya. Yalnızca aynı siteden gelen GET istekleri.
 // Supabase, ödeme ve harita istekleri (başka alan adları) hiç önbelleğe alınmaz.
-const CACHE = "femoria-v2";
+const CACHE = "femoria-v3";
+const OFFLINE = ["offline.html", "css/static-page.css", "js/offline.js"]; // çevrimdışı yedek sayfası ve varlıkları
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(OFFLINE)).catch(() => {}).then(() => self.skipWaiting()));
+});
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -24,7 +27,12 @@ self.addEventListener("fetch", (e) => {
     } catch (err) {
       const hit = await caches.match(req);
       if (hit) return hit;
-      if (req.mode === "navigate") { const home = await caches.match("./") || await caches.match("index.html"); if (home) return home; }
+      if (req.mode === "navigate") {
+        const home = await caches.match("./") || await caches.match("index.html");
+        if (home) return home;
+        const off = await caches.match("offline.html"); // hiç kopya yoksa (ilk ziyaret çevrimdışı) sade çevrimdışı sayfası
+        if (off) return off;
+      }
       throw err;
     }
   })());

@@ -1052,3 +1052,16 @@ export async function myPurchasesNet() {
     .select("id,quantity,unit_price,discount_amount,status,delivery,promised_date,created_at,conversation_id,products(id,title,photos,category),conversations(product_title,product_category)")
     .eq("buyer_id", state.user.id).neq("status", "iptal").order("created_at", { ascending: false }).then(ok);
 }
+
+/**
+ * Onay kaydı (consents tablosu, migration 45): hangi metin, hangi sürüm, ne zaman. En iyi çaba: hata fırlatmaz,
+ * kaydedilemezse işlem engellenmez (false döner). kind: kvkk | kullanim_kosullari | mesafeli_satis | on_bilgilendirme | iade | satici_sozlesmesi
+ */
+export async function recordConsent(kind, version, refId = null) {
+  if (!isConfigured || !state.user) return false;
+  const ref = typeof refId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refId) ? refId : null;
+  try {
+    const { error } = await supabase.rpc("record_consent", { p_kind: kind, p_version: String(version).slice(0, 20), p_ref: ref });
+    return !error;
+  } catch { return false; }
+}

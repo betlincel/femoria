@@ -12,8 +12,50 @@
 export const SUPABASE_URL = "https://hxikkkdimeykmwzhrvjt.supabase.co";
 export const SUPABASE_ANON_KEY = "sb_publishable_KdeZVXQMZAmgrOrOIvzpKA_4aPnrdaq";
 
-// Yasal metinlerde görünen işletme bilgileri (boş bırakılanlar köşeli parantezle görünür; yayından önce doldurun).
-export const LEGAL = { company: "", address: "", email: "", taxNo: "" };
+// ---------------------------------------------------------------------------------------------
+// TEK YAPILANDIRMA: yasal / iletişim bilgileri. Yasal sayfalar, KVKK metni, destek sayfası ve
+// "Güvenlik" iletişimi YALNIZ buradan okunur. Gerçek şirket kurulunca bu alanları doldurun;
+// hepsi dolana dek metinlerde köşeli parantezli yer tutucu görünür ve yöneticiye uyarı çıkar.
+// Boş bırakılan her alan: metinde "[...]" olarak işaretlenir (bkz. js/legal.js: legalValue).
+// Ayrıntı: docs/canliya-gecis-kontrol-listesi.md
+// ---------------------------------------------------------------------------------------------
+export const LEGAL = {
+  company: "",      // Tam ticari unvan (ör. "… Anonim/Limited Şirketi" ya da şahıs işletmesi adı)
+  brand: "Femoria", // Marka adı (genellikle değişmez)
+  address: "",      // Tebligat / merkez adresi (açık adres, il/ilçe)
+  taxNo: "",        // Vergi kimlik no ya da MERSİS no
+  taxOffice: "",    // Vergi dairesi
+  mersis: "",       // MERSİS no (ayrıysa)
+  kep: "",          // KEP adresi (varsa)
+  phone: "",        // Müşteri hizmetleri telefonu (mesafeli satışta zorunlu bilgidir)
+  email: "",        // Destek / iletişim e-postası
+  kvkkEmail: "",    // KVKK başvuru e-postası (boşsa email kullanılır)
+  securityEmail: "",// Güvenlik açığı bildirimi (boşsa email kullanılır) — SECURITY.md ile aynı olsun
+  verbis: "",       // VERBİS kayıt no (kayıt gerekiyorsa; gerekip gerekmediğini avukata danışın)
+};
+
+// Canlıda mutlaka dolu olması gereken alanlar (etiketleriyle). Eksik varsa yalnız yöneticiye uyarı gösterilir.
+export const LEGAL_REQUIRED = {
+  company: "Şirket unvanı", address: "Adres", taxNo: "Vergi/MERSİS no", taxOffice: "Vergi dairesi",
+  phone: "Telefon", email: "Destek e-postası",
+};
+export const legalMissing = () => Object.entries(LEGAL_REQUIRED).filter(([k]) => !String(LEGAL[k] || "").trim()).map(([, label]) => label);
+/** KVKK / güvenlik e-postası: özel alan yoksa genel destek e-postasına düşer. */
+export const kvkkMail = () => LEGAL.kvkkEmail || LEGAL.email || "";
+export const securityMail = () => LEGAL.securityEmail || LEGAL.email || "";
+
+// Ortam: ayrı bir "canlı" bayrağı gerekmez; adres belirler. localhost / *.vercel.app / *.pages.dev = TEST yayını.
+// Canlı alan adı (ör. femoria.com.tr) bağlanınca otomatik "canlı" sayılır. Yalnız yöneticiye gösterilen uyarıda kullanılır.
+export const APP_ENV = (() => {
+  try {
+    const host = location.hostname;
+    return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) || /\.(vercel\.app|pages\.dev|netlify\.app)$/.test(host) ? "test" : "canli";
+  } catch { return "test"; }
+})();
+
+// Bakım modu: true yapıp yeniden yayınlayınca site yerine bakım sayfası görünür (yönetici girişi dahil hiçbir sayfa açılmaz).
+// Veritabanı geçişi / kesintili iş için. Rollback: Vercel'de önceki dağıtıma dönmek de yeterlidir.
+export const MAINTENANCE = { on: false, message: "Femoria kısa bir bakımda. Birazdan yeniden buradayız; anlayışınız için teşekkürler.", until: "" };
 
 // Femoria'nın her online satıştan aldığı pay. Edge Function'daki PLATFORM_COMMISSION gizli değeriyle AYNI olmalı;
 // yalnız kazanç ekranında "kesinti" tahmini göstermek için kullanılır (ödeme tutarını etkilemez).
