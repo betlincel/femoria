@@ -2,7 +2,8 @@
 // Veri güvenliği sunucudadır: her RPC içeride admin_guard() ile yönetici denetler; iade / satıcıya ödeme ise "odeme" Edge Function'ında
 // mevcut refundOrder / approveOrder yollarını çağırır. Kişisel veri en az: yalnız ad (ve kullanıcı aramada yalnız yöneticiye e-posta).
 import { h, formatPrice, toast, ask, sheet, setBusy, loading, emptyState, icon } from "../ui.js";
-import { adminDailySummary, adminOverview, adminDisputeList, adminResolveDispute, adminDisputeDecide, adminUsers, adminUserDetail, adminSuspendUser, adminUnsuspendUser } from "../api.js";
+import { adminDailySummary, adminOverview, adminDisputeList, adminResolveDispute, adminDisputeDecide, adminUsers, adminUserDetail, adminSuspendUser, adminUnsuspendUser, adminShipments, adminSetDropoff, adminSetTracking, orderNo } from "../api.js";
+import { CARGO_NAMES as CARGO } from "../shipping.js";
 
 const date = (d) => new Date(d).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const day = (d) => new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
@@ -253,4 +254,62 @@ export async function kullanicilar() {
   let t; input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(draw, 350); });
   draw();
   return [input, list];
+}
+
+// =====================================================================
+// Gönderimler (aracılı kargo): adres YALNIZ burada görünür. Satıcı adresi görmez.
+// =====================================================================
+export async function gonderimler(reload) {
+  const [wait, way] = await Promise.all([adminShipments("bekleyen"), adminShipments("yolda")]);
+  const addrText = (a) => a ? `${a.name || ""} ${a.surname || ""} · ${a.phone || ""}\n${a.line || ""}, ${a.district || ""}/${a.city || ""}${a.zip ? ` ${a.zip}` : ""}` : "Adres kaydı bulunamadı";
+  const copyBtn = (text, label) => h("button", { type: "button", class: "btn btn-secondary", onclick: async () => {
+    try { await navigator.clipboard.writeText(text); toast("Kopyalandı."); } catch { toast("Kopyalanamadı."); }
+  } }, label);
+  const head = (o) => [
+    h("div", { class: "flex min-w-0 items-start justify-between gap-3" },
+      h("strong", { class: "min-w-0 break-words" }, `${orderNo(o.id)} · ${o.product_title}`), h("span", { class: "shrink-0 tabular-nums" }, `${o.quantity} adet`)),
+    h("div", { class: "small muted break-words" }, `Satıcı: ${o.seller_name || "—"} · Alıcı: ${o.buyer_name || "—"} · ödeme ${o.paid_at ? date(o.paid_at) : "—"}`),
+  ];
+  const waitCard = (o) => {
+    const company = h("select", { class: "input", "aria-label": "Kargo firması" }, CARGO.map((c) => h("option", { value: c, selected: c === o.drop_company }, c)));
+    const code = h("input", { class: "input", maxlength: "60", placeholder: "Gönderi / teslim kodu", "aria-label": "Gönderi kodu", value: o.drop_code || "" });
+    const save = h("button", { type: "button", class: "btn btn-primary", onclick: async (e) => {
+      const btn = e.currentTarget;
+      if (code.value.trim().length < 3) return toast("Gönderi kodunu yazın.");
+      setBusy(btn, true);
+      try { await adminSetDropoff(o.id, company.value, code.value.trim()); toast("Kod kaydedildi, satıcıya bildirim gitti."); reload(); }
+      catch (err) { setBusy(btn, false); toast(errMsg(err)); }
+    } }, o.drop_code ? "Kodu güncelle" : "Kodu kaydet ve satıcıya bildir");
+    return h("div", { class: "card stack", "data-shipment": o.id },
+      ...head(o),
+      h("div", { class: "flex flex-wrap gap-1" },
+        h("span", { class: `chip ${o.pack_ready_at ? "chip-ok" : "chip-warn"}` }, o.pack_ready_at ? `paket hazır ${date(o.pack_ready_at)}` : "satıcı paketi henüz hazırlamadı"),
+        o.drop_code ? h("span", { class: "chip" }, `kod verildi: ${o.drop_company} ${o.drop_code}`) : null),
+      h("pre", { class: "m-0 whitespace-pre-wrap break-words border border-line bg-surface p-3 text-[15px]" }, addrText(o.address)),
+      h("div", { class: "btn-row" }, copyBtn(addrText(o.address), "Adresi kopyala"), copyBtn(orderNo(o.id), "Sipariş no kopyala")),
+      company, code, save);
+  };
+  const wayCard = (o) => {
+    const tr = h("input", { class: "input", maxlength: "60", placeholder: "Takip numarası", "aria-label": "Takip numarası", value: o.tracking_no || "" });
+    const save = h("button", { type: "button", class: "btn btn-primary", onclick: async (e) => {
+      const btn = e.currentTarget;
+      if (tr.value.trim().length < 4) return toast("Takip numarasını yazın.");
+      setBusy(btn, true);
+      try { await adminSetTracking(o.id, tr.value.trim()); toast("Takip numarası kaydedildi, alıcıya bildirim gitti."); reload(); }
+      catch (err) { setBusy(btn, false); toast(errMsg(err)); }
+    } }, o.tracking_no ? "Takip numarasını güncelle" : "Takip numarasını kaydet");
+    return h("div", { class: "card stack", "data-shipment": o.id },
+      ...head(o),
+      h("div", { class: "flex flex-wrap gap-1" }, h("span", { class: "chip" }, `${o.cargo_company || "Kargo"} · şubeye bırakıldı ${o.drop_confirmed_at ? date(o.drop_confirmed_at) : ""}`)),
+      tr, save);
+  };
+  return [
+    h("div", { class: "card" },
+      h("strong", {}, "Aracılı kargo nasıl çalışır?"),
+      h("p", { class: "small muted" }, "Satıcı paketi hazırlar. Siz alıcının adresiyle kargo firmasında gönderi oluşturur, gönderi/teslim kodunu buraya girersiniz; satıcı kodla şubeye bırakır. Sonra takip numarasını buradan eklersiniz. Adres yalnız bu sayfada görünür, satıcıya gösterilmez.")),
+    sectionTitle(`Bekleyen gönderiler (${wait.length})`),
+    ...(wait.length ? wait.map(waitCard) : [h("div", { class: "card" }, emptyState("check", "Bekleyen gönderi yok"))]),
+    sectionTitle(`Yolda (${way.length})`),
+    ...(way.length ? way.map(wayCard) : [h("div", { class: "card" }, emptyState("truck", "Yolda gönderi yok"))]),
+  ];
 }

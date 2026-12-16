@@ -8,6 +8,7 @@ import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
 import {
   myPaidOrders, confirmOrder, cancelPaidOrder, setShipment, writeReview, openDispute, myOffers, respondOffer, makeOffer, photoUrl, track,
+  markPackReady, confirmDropoff, orderNo,
 } from "../api.js";
 import { breadcrumb, addProductToCart, emptyBlock } from "../components.js";
 import { removeFromCart } from "../cart.js";
@@ -180,11 +181,8 @@ export default async function render(root, { query }) {
     let cancelBtn = null, editShip = null;
 
     if (o.status !== "iptal" && o.status !== "teslim_edildi") {
-      if (asSeller && o.shipping_status === "kargoda" && o.delivery === "kargo") {
-        editShip = h("details", { class: "ship-edit" }, h("summary", {}, "Takip numarasını düzelt"), shipForm(o, true));
-      }
       if (asSeller && o.shipping_status !== "kargoda") {
-        if (o.delivery === "kargo") primary = shipForm(o);
+        if (o.delivery === "kargo") primary = dropFlow(o, busy);
         else {
           const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("package", "Teslime hazır"));
           b.onclick = busy(b, async () => { await setShipment(o.id, "", ""); toast("Alıcıya bildirildi."); load(); });
@@ -226,10 +224,10 @@ export default async function render(root, { query }) {
     secondary.unshift(h("a", { class: B_S, href: `#/siparis/${o.id}` }, ...withIcon("truck", "Sipariş takibi")));
     if (o.conversation_id) secondary.push(h("a", { class: B_S, href: `#/sohbet/${o.conversation_id}` }, ...withIcon("message", asSeller ? "Alıcıya yaz" : "Satıcıya yaz")));
 
-    const addr = asSeller && o.shipping_address && o.delivery === "kargo" && o.status !== "iptal"
-      ? h("div", { class: "flex items-start gap-2.5 p-3 rounded-xl bg-surface text-sm text-ink" }, icon("map-pin", 16),
-          h("span", {}, h("strong", {}, `${o.shipping_address.name} ${o.shipping_address.surname}`), ` · ${o.shipping_address.phone}`, h("br"),
-            `${o.shipping_address.line}, ${o.shipping_address.district}/${o.shipping_address.city}`))
+    const addr = asSeller && o.delivery === "kargo" && o.status !== "iptal" && o.status !== "teslim_edildi"
+      ? h("div", { class: "flex items-start gap-2.5 p-3 rounded-xl bg-surface text-sm text-ink" }, icon("receipt", 16),
+          h("span", {}, "Sipariş no: ", h("strong", { class: "mono" }, orderNo(o.id)), h("br"),
+            "Alıcının adresi güvenliği için sizinle paylaşılmaz; gönderiyi Femoria hazırlar."))
       : null;
 
     return h("article", { class: "rounded-2xl border border-line bg-white overflow-hidden" },
@@ -301,6 +299,32 @@ export default async function render(root, { query }) {
         h("textarea", { class: "input", rows: 3, maxlength: 1000, placeholder: "Ne oldu? Kısaca yazın (isteğe bağlı)", "aria-label": "Açıklama", oninput: (e) => (note = e.target.value) }),
         send);
     });
+  }
+
+  // Aracılı kargo (satıcı tarafı): paketle -> Femoria gönderi kodunu girer -> şubeye bırak
+  function dropFlow(o, busy) {
+    const no = h("strong", { class: "mono" }, orderNo(o.id));
+    if (!o.pack_ready_at) {
+      const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("package", "Paketi hazırladım"));
+      b.onclick = busy(b, async () => { await markPackReady(o.id); toast("Tamam. Femoria ekibi gönderi kodunu hazırlayacak; hazır olunca bildirim alırsınız."); load(); });
+      return h("div", { class: "grid gap-2.5" },
+        h("p", { class: "m-0 text-sm text-ink" }, "Ürünü paketleyin ve paketin üstüne sipariş numarasını yazın: ", no, ". Hazır olunca aşağıya dokunun."), b);
+    }
+    if (!o.drop_code) {
+      return h("div", { class: "flex items-start gap-2.5 p-3 rounded-xl bg-[#FFF4DC] text-sm text-ink" }, icon("clock", 16),
+        h("span", {}, "Paketiniz hazır. Femoria ekibi kargo gönderi kodunu hazırlıyor; hazır olunca bildirim alırsınız. Sipariş no: ", no));
+    }
+    const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("check", "Şubeye bıraktım"));
+    b.onclick = busy(b, async () => {
+      if (!(await ask("Paketi şubeye bıraktınız mı?", "Onayladığınızda alıcıya \"kargoya verildi\" bildirimi gider.", "Evet, bıraktım", "Vazgeç"))) { b.disabled = false; return; }
+      await confirmDropoff(o.id); toast("Alıcıya bildirildi."); load();
+    });
+    return h("div", { class: "grid gap-2.5" },
+      h("div", { class: "p-3 rounded-xl bg-wine-soft text-sm text-ink space-y-1" },
+        h("div", { class: "font-semibold" }, `Paketi ${o.drop_company || "kargo"} şubesine bırakın`),
+        h("div", {}, "Gönderi kodu: ", h("strong", { class: "mono text-base break-all" }, o.drop_code)),
+        h("div", {}, "Sipariş no: ", no)),
+      b);
   }
 
   // Takip kutusu: firma, numara, kopyala ve firmanın takip sayfası
