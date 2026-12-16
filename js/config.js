@@ -54,7 +54,7 @@ export const APP_ENV = (() => {
 })();
 
 // ---------------------------------------------------------------------------------------------
-// VİTRİN MODU (ödeme kapalı). Şirket / iyzico canlı hesabı hazır olana dek false kalır:
+// VİTRİN MODU (ödeme kapalı). Şu an ÖDEME AÇIK (true, iyzico sandbox). Kapatmak için false. Şirket / iyzico canlı hesabı hazır olana dek false kalır:
 //   • Sepet ve ürün sayfası "kartla öde" yerine "Siparişi gönder" (satıcıya sipariş talebi, ödeme teslimde) çalışır.
 //   • Satıcılardan ödeme hesabı (IBAN) istenmez; ilan yayınlamaları serbesttir.
 //   • Kart, kupon, "Kartla öde" düğmeleri ve ödeme hesabı hatırlatmaları gizlenir.
@@ -63,7 +63,7 @@ export const APP_ENV = (() => {
 // Test sitelerinde (localhost, *.vercel.app) kendi denemeniz için adrese ?odeme=1 ekleyerek ödemeyi geçici açabilirsiniz
 // (bu yalnız sizin tarayıcınızı etkiler; sunucu bayrağı kapalıysa ödeme yine reddedilir).
 // ---------------------------------------------------------------------------------------------
-export const PAYMENTS_ENABLED = false;
+export const PAYMENTS_ENABLED = true;
 export const paymentsEnabled = () => {
   if (PAYMENTS_ENABLED) return true;
   if (APP_ENV !== "test") return false;
