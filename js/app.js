@@ -14,7 +14,6 @@ import { ensureKvkkConsent } from "./consent.js";
 import { loadFavorites } from "./favorites.js";
 import { cartCount } from "./cart.js";
 import { pushCardDue, showPushCard, closePushCard, syncPush, dropLocalPush } from "./push.js";
-import { LEGAL } from "./config.js";
 import { pickBrowsePlace, getBrowsePlace, placeLabel } from "./components.js";
 
 route(/^\/$/, "vitrin", () => import("./views/vitrin.js"), "bleed");

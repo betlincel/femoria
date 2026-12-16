@@ -4,12 +4,13 @@ import { h, toast, icon, GENDERS } from "../ui.js";
 import { supabase, isConfigured, NOT_CONFIGURED, authRedirectUrl } from "../supabase.js";
 import { state, syncSession, updateProfile } from "../store.js";
 import { navigate } from "../router.js";
-import { track } from "../api.js";
+import { track, recordConsent } from "../api.js";
 import { KVKK_VERSION } from "../kvkk.js";
+import { LEGAL_VERSION } from "../legal.js";
 import { captureReferral, applyPendingReferral } from "../referral.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-export const MIN_PASSWORD = 8;
+export const MIN_PASSWORD = 10; // Supabase panelindeki "minimum password length" da 10 olmalı (docs/canliya-gecis-kontrol-listesi.md)
 
 /** Supabase hata mesajlarını sade Türkçeye çevirir (önce hata koduna, sonra mesaja bakar). */
 export function authError(error) {
@@ -211,7 +212,8 @@ export default async function render(root, { query }) {
         if (!gender.value()) return toast("Cinsiyetinizi seçin. İsterseniz \"Belirtmek istemiyorum\"u seçebilirsiniz.");
         if (!EMAIL_RE.test(email.value.trim())) return toast("E-posta adresini kontrol edin.");
         if (pw.input.value.length < MIN_PASSWORD) return toast(`Şifre en az ${MIN_PASSWORD} karakter olmalı.`);
-        if (!kvkk.checked) return toast("Devam etmek için aydınlatma metnini onaylayın.");
+        if (!kvkk.checked) return toast("Devam etmek için aydınlatma metnini ve kullanım koşullarını onaylayın.");
+        try { localStorage.setItem("femoria:consent-pending", LEGAL_VERSION); } catch { /* özel gezinti */ }
         btn.disabled = true;
         const { data, error } = await supabase.auth.signUp({
           email: email.value.trim(),
@@ -238,7 +240,7 @@ export default async function render(root, { query }) {
         pw.el,
         h("label", { for: "kvkk", class: "flex cursor-pointer items-start gap-3 rounded-xl bg-wine-soft/60 p-3.5 text-sm leading-snug text-ink" },
           kvkk,
-          h("span", { class: "flex-1" }, h("a", { href: "#/aydinlatma", target: "_blank", rel: "noopener", class: "font-bold text-wine underline" }, "Aydınlatma metnini"), " okudum ve anladım."),
+          h("span", { class: "flex-1" }, h("a", { href: "#/aydinlatma", target: "_blank", rel: "noopener", class: "font-bold text-wine underline" }, "Aydınlatma metnini"), " okudum ve anladım; ", h("a", { href: "#/yasal/kullanim-kosullari", target: "_blank", rel: "noopener", class: "font-bold text-wine underline" }, "Kullanım Koşulları"), "nı kabul ediyorum."),
         ),
         errSlot,
         btn,
@@ -320,6 +322,10 @@ export default async function render(root, { query }) {
   function finish() {
     const p = state.profile;
     if (!p?.full_name || !p?.gender) return stepProfile();
+    try { // kayıt sırasında verilen kullanım koşulları onayı (e-posta onayıyla başka sekmede dönülse de) giriş yapılınca kaydedilir
+      const v = localStorage.getItem("femoria:consent-pending");
+      if (v) recordConsent("kullanim_kosullari", v).then((ok) => { if (ok) { try { localStorage.removeItem("femoria:consent-pending"); } catch { /* yok say */ } } });
+    } catch { /* yok say */ }
     applyPendingReferral(); // davet kodu varsa sessizce uygulanır; sonuç beklenmez, geçersizse hiçbir şey görünmez
     toast("Hoş geldiniz! Artık hem satabilir hem alışveriş yapabilirsiniz.");
     navigate(afterLogin(next), { replace: true });
