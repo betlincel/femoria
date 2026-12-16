@@ -7,6 +7,7 @@ import { navigate } from "../router.js";
 import { track, recordConsent } from "../api.js";
 import { KVKK_VERSION } from "../kvkk.js";
 import { LEGAL_VERSION } from "../legal.js";
+import { captchaWidget, CAPTCHA_MSG } from "../captcha.js";
 import { captureReferral, applyPendingReferral } from "../referral.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -164,17 +165,20 @@ export default async function render(root, { query }) {
     setHead("Tekrar hoş geldiniz", "Satmak, mesajlaşmak ve alışveriş yapmak için hesabınıza girin.");
     const email = emailInput(prefillEmail);
     const pw = passwordField("password", "Şifre");
+    const cap = captchaWidget();
     const btn = h("button", { class: BTN_MAIN, type: "submit" }, "Giriş yap");
     const errSlot = h("div");
     body.replaceChildren(
       h("form", { class: "grid gap-4", novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
         if (!EMAIL_RE.test(email.value.trim())) return toast("E-posta adresini kontrol edin.");
+        if (cap.enabled && !cap.token()) return toast(CAPTCHA_MSG);
         btn.disabled = true;
-        const { data, error } = await supabase.auth.signInWithPassword({ email: email.value.trim(), password: pw.input.value });
+        const { data, error } = await supabase.auth.signInWithPassword({ email: email.value.trim(), password: pw.input.value, options: cap.enabled ? { captchaToken: cap.token() } : undefined });
         btn.disabled = false;
         errSlot.replaceChildren();
         if (error) {
+          cap.reset();
           errSlot.append(errorBox(error));
           if (String(error.message).toLowerCase().includes("not confirmed")) checkInbox(email.value.trim());
           return;
@@ -185,6 +189,7 @@ export default async function render(root, { query }) {
       } },
         fieldWrap("email", "E-posta adresiniz", email),
         pw.el,
+        cap.el,
         errSlot,
         btn,
       ),
@@ -203,6 +208,7 @@ export default async function render(root, { query }) {
     const pw = passwordField("password", "Şifre", { autocomplete: "new-password", hint: `En az ${MIN_PASSWORD} karakter. Hatırlaması kolay, tahmini zor bir şey seçin.` });
     const gender = genderField();
     const kvkk = h("input", { type: "checkbox", id: "kvkk", required: true, class: "mt-0.5 h-6 w-6 shrink-0 accent-[#6e1e39]" });
+    const cap = captchaWidget();
     const btn = h("button", { class: BTN_MAIN, type: "submit" }, "Üye ol");
     const errSlot = h("div");
     body.replaceChildren(
@@ -213,15 +219,17 @@ export default async function render(root, { query }) {
         if (!EMAIL_RE.test(email.value.trim())) return toast("E-posta adresini kontrol edin.");
         if (pw.input.value.length < MIN_PASSWORD) return toast(`Şifre en az ${MIN_PASSWORD} karakter olmalı.`);
         if (!kvkk.checked) return toast("Devam etmek için aydınlatma metnini ve kullanım koşullarını onaylayın.");
+        if (cap.enabled && !cap.token()) return toast(CAPTCHA_MSG);
         try { localStorage.setItem("femoria:consent-pending", LEGAL_VERSION); } catch { /* özel gezinti */ }
         btn.disabled = true;
         const { data, error } = await supabase.auth.signUp({
           email: email.value.trim(),
           password: pw.input.value,
-          options: { data: { full_name: name.value.trim(), gender: gender.value(), kvkk_version: KVKK_VERSION }, emailRedirectTo: authRedirectUrl() },
+          options: { data: { full_name: name.value.trim(), gender: gender.value(), kvkk_version: KVKK_VERSION }, emailRedirectTo: authRedirectUrl(), ...(cap.enabled ? { captchaToken: cap.token() } : {}) },
         });
         btn.disabled = false;
         errSlot.replaceChildren();
+        cap.reset();
         if (error) { errSlot.append(errorBox(error)); errSlot.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
         // Supabase, var olan bir e-posta için de hata vermeden döner (identities boş gelir).
         // Hesap numaralandırmayı önlemek için yeni ve var olan adreste AYNI ekran gösterilir (hangi adresin kayıtlı olduğu sızmaz).
@@ -242,6 +250,7 @@ export default async function render(root, { query }) {
           kvkk,
           h("span", { class: "flex-1" }, h("a", { href: "#/aydinlatma", target: "_blank", rel: "noopener", class: "font-bold text-wine underline" }, "Aydınlatma metnini"), " okudum ve anladım; ", h("a", { href: "#/yasal/kullanim-kosullari", target: "_blank", rel: "noopener", class: "font-bold text-wine underline" }, "Kullanım Koşulları"), "nı kabul ediyorum."),
         ),
+        cap.el,
         errSlot,
         btn,
       ),
@@ -276,13 +285,15 @@ export default async function render(root, { query }) {
     tabs.hidden = true;
     setHead("Şifrenizi mi unuttunuz?", "E-posta adresinizi yazın; şifrenizi yenilemeniz için bir bağlantı gönderelim.");
     const email = emailInput(prefill);
+    const cap = captchaWidget();
     const back = () => { tabs.hidden = false; signInForm(email.value.trim()); };
     body.replaceChildren(
       h("form", { class: "grid gap-4", novalidate: true, onsubmit: async (e) => {
         e.preventDefault();
         if (!EMAIL_RE.test(email.value.trim())) return toast("E-posta adresini kontrol edin.");
-        const { error } = await supabase.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: authRedirectUrl() });
-        if (error) { console.error("Supabase Auth hatası:", error); return toast(authError(error)); }
+        if (cap.enabled && !cap.token()) return toast(CAPTCHA_MSG);
+        const { error } = await supabase.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: authRedirectUrl(), ...(cap.enabled ? { captchaToken: cap.token() } : {}) });
+        if (error) { cap.reset(); console.error("Supabase Auth hatası:", error); return toast(authError(error)); }
         setHead("Bağlantı gönderildi", "");
         body.replaceChildren(
           bigIcon("check", true),
@@ -291,6 +302,7 @@ export default async function render(root, { query }) {
         );
       } },
         fieldWrap("email", "E-posta adresiniz", email),
+        cap.el,
         h("button", { class: BTN_MAIN, type: "submit" }, "Bağlantı gönder"),
       ),
       h("button", { type: "button", class: BTN_LINK, onclick: back }, icon("chevron-left", 18), "Girişe dön"),
