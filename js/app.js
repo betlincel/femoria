@@ -13,6 +13,7 @@ import { ensureKvkkConsent } from "./consent.js";
 import { loadFavorites } from "./favorites.js";
 import { cartCount } from "./cart.js";
 import { pushCardDue, showPushCard, closePushCard, syncPush, dropLocalPush } from "./push.js";
+import { LEGAL } from "./config.js";
 import { pickBrowsePlace, getBrowsePlace, placeLabel } from "./components.js";
 
 route(/^\/$/, "vitrin", () => import("./views/vitrin.js"), "bleed");
@@ -85,6 +86,20 @@ function renderAvatar() {
   document.getElementById("account-link").hidden = !state.user;
   document.querySelector(".fab-face").innerHTML = ayseAvatarSVG(40);
 }
+
+// Askıdaki hesap: üstte bilgi bandı (giriş serbest; yeni ilan/sipariş/mesaj sunucuda engellenir)
+function paintSuspendBanner() {
+  const reason = state.user && state.profile?.suspended_at ? (state.profile.suspended_reason || "Ayrıntı için destekle iletişime geçin") : null;
+  let el = document.getElementById("suspend-banner");
+  if (!reason) { el?.remove(); return; }
+  const mail = LEGAL.email;
+  const next = h("div", { id: "suspend-banner", role: "alert", class: "tw-scope bg-wine px-4 py-3 text-center text-[14px] font-semibold leading-snug text-white" },
+    `Hesabınız askıya alındı: ${reason}. Destek: `,
+    mail ? h("a", { href: `mailto:${mail}`, class: "inline-flex min-h-11 items-center break-all underline" }, mail)
+      : h("a", { href: "#/destek", class: "inline-flex min-h-11 items-center underline" }, "Destek sayfası"));
+  if (el) el.replaceWith(next); else document.body.prepend(next);
+}
+onChange(paintSuspendBanner);
 
 // Yeni mesaj: alt menüde kırmızı nokta + Ayşe Abla'nın ilk mesaj yardımı
 let stopInbox = () => {};
