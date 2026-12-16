@@ -4,16 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FFFFFF">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Femoria">
+  <meta name="format-detection" content="telephone=no">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta property="og:site_name" content="Femoria">
+  <meta property="og:locale" content="tr_TR">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Femoria — mahallenin el emeği pazarı">
   <meta property="og:description" content="Evde üretim yapan kadınların el emeği ürünlerini mahallesindeki insanlarla buluşturan pazar yeri.">
-  <meta property="og:image" content="https://femoriacom.vercel.app/assets/icon-512.png">
+  <!-- CANLIDA: og:image / og:url / twitter:image MUTLAK adres olmalı. Alan adı bağlanınca femoriacom.vercel.app → ALANADI yapın; bkz. docs/canliya-gecis-kontrol-listesi.md -->
+  <meta property="og:image" content="https://femoriacom.vercel.app/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://femoriacom.vercel.app/">
   <meta property="og:locale" content="tr_TR">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:image" content="https://femoriacom.vercel.app/assets/icon-512.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://femoriacom.vercel.app/assets/og-image.png">
   <meta name="description" content="Femoria — evde üretim yapan kadınların el emeği ürünlerini mahallesindeki insanlarla buluşturan pazar yeri.">
   <title>Femoria — mahallenin el emeği pazarı</title>
   <link rel="canonical" href="https://femoriacom.vercel.app/">
@@ -167,7 +175,13 @@
             <li><a class="hover:text-wine transition-colors" href="#/rehber#mesajlasmak">Güvenli alışveriş</a></li>
             <li><a class="hover:text-wine transition-colors" href="#/yasal/kullanim-kosullari">Kullanım koşulları</a></li>
             <li><a class="hover:text-wine transition-colors" href="#/yasal/mesafeli-satis">Mesafeli satış sözleşmesi</a></li>
+            <li><a class="hover:text-wine transition-colors" href="#/yasal/on-bilgilendirme">Ön bilgilendirme formu</a></li>
             <li><a class="hover:text-wine transition-colors" href="#/yasal/iade-politikasi">İade ve iptal</a></li>
+            <li><a class="hover:text-wine transition-colors" href="#/yasal/kargo-teslimat">Kargo ve teslimat</a></li>
+            <li><a class="hover:text-wine transition-colors" href="#/yasal/odeme-guvenligi">Ödeme güvenliği</a></li>
+            <li><a class="hover:text-wine transition-colors" href="#/yasal/komisyon">Komisyon bilgisi</a></li>
+            <li><a class="hover:text-wine transition-colors" href="#/yasal/satici-sozlesmesi">Satıcı sözleşmesi</a></li>
+            <li><a class="hover:text-wine transition-colors" href="#/yasal/yasakli-urunler">Yasaklı ürünler</a></li>
             <li><a class="hover:text-wine transition-colors" href="#/yasal/gizlilik">Gizlilik politikası</a></li>
             <li><a class="hover:text-wine transition-colors" href="#/aydinlatma">Aydınlatma metni (KVKK)</a></li>
             <li><a class="hover:text-wine transition-colors" href="#/yasal/cerez">Çerez bilgisi</a></li>
@@ -177,7 +191,7 @@
         </details>
       </div>
       <div class="mt-6 md:mt-10 md:pt-6 md:border-t border-line flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs text-muted">
-        <span class="pr-16 md:pr-0">© 2026 Femoria · Kadın emeğinin mahalle pazarı</span>
+        <span class="pr-16 md:pr-0" id="footer-legal">© 2026 Femoria · Kadın emeğinin mahalle pazarı</span>
         <span>TÜBİTAK 2209-B projesi</span>
       </div>
     </div>

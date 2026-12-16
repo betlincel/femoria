@@ -1169,3 +1169,16 @@ export const adminDisputeList = (status = "acik") => supabase.rpc("admin_dispute
 export const adminResolveDispute = (orderId, note = null) => supabase.rpc("admin_resolve_dispute", { p_order_id: orderId, p_note: note }).then(ok);
 /** İade ("refund") ya da satıcıya ödeme ("release"): "odeme" Edge Function'ının admin_dispute kipi (refundOrder / approveOrder). */
 export const adminDisputeDecide = (orderId, decision, note = "") => payFn({ mode: "admin_dispute", order_id: orderId, decision, note });
+
+/**
+ * Onay kaydı (consents tablosu, migration 45): hangi metin, hangi sürüm, ne zaman. En iyi çaba: hata fırlatmaz,
+ * kaydedilemezse işlem engellenmez (false döner). kind: kvkk | kullanim_kosullari | mesafeli_satis | on_bilgilendirme | iade | satici_sozlesmesi
+ */
+export async function recordConsent(kind, version, refId = null) {
+  if (!isConfigured || !state.user) return false;
+  const ref = typeof refId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refId) ? refId : null;
+  try {
+    const { error } = await supabase.rpc("record_consent", { p_kind: kind, p_version: String(version).slice(0, 20), p_ref: ref });
+    return !error;
+  } catch { return false; }
+}

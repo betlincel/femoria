@@ -1,10 +1,11 @@
 // Femoria — uygulama girişi
 import { isConfigured } from "./supabase.js";
+import { MAINTENANCE, LEGAL, APP_ENV, legalMissing } from "./config.js";
 import { initErrorTracking } from "./errors.js";
 initErrorTracking();
 import { state, initAuth, onChange, LS } from "./store.js";
 import { route, startRouter, onRoute, navigate, currentScreen } from "./router.js";
-import { subscribeIncoming, track, resetAdminCache, unreadCount, getCategories, categoryTree, notificationUnreadCount, subscribeNotifications } from "./api.js";
+import { subscribeIncoming, track, isAdmin, resetAdminCache, unreadCount, getCategories, categoryTree, notificationUnreadCount, subscribeNotifications } from "./api.js";
 import { initAssistant, assistantEvent } from "./assistant.js";
 import { toast, h, icon, safeImageUrl } from "./ui.js";
 import { iconSVG, ayseAvatarSVG } from "./icons.js";
@@ -54,6 +55,22 @@ route(/^\/yonetim$/, "urunler", () => import("./views/yonetim.js"), "medium");
 route(/^\/yasal\/([\w-]+)$/, "aydinlatma", () => import("./views/yasal.js"), "medium");
 route(/^\/destek$/, "aydinlatma", () => import("./views/destek.js"), "medium");
 route(/^\/aydinlatma$/, "aydinlatma", () => import("./views/aydinlatma.js"), "medium");
+
+// Sekme başlığı: rota başına varsayılan (kendi başlığını koyan sayfalar — ürün, yasal, destek, yazılar — bunu sonradan ezer)
+const TITLES = [
+  [/^\/$/, "Femoria — mahallenin el emeği pazarı"], [/^\/urunler$/, "Ürünler"], [/^\/sat$/, "Ürün sat"], [/^\/mesajlar$/, "Mesajlar"],
+  [/^\/sohbet\//, "Sohbet"], [/^\/favoriler$/, "Favorilerim"], [/^\/bildirimler$/, "Bildirimler"], [/^\/sepet$/, "Sepetim"],
+  [/^\/odeme$/, "Ödeme"], [/^\/siparislerim$/, "Siparişlerim"], [/^\/odeme-hesabi$/, "Ödeme hesabım"], [/^\/magaza\//, "Mağaza"],
+  [/^\/profil$/, "Profilim"], [/^\/ayarlar$/, "Ayarlar"], [/^\/rehber$/, "Kullanım rehberi"], [/^\/yazilar/, "Yazılar"],
+  [/^\/giris$/, "Giriş yap / Üye ol"], [/^\/sifre-yenile$/, "Şifre yenile"], [/^\/kazanclarim$/, "Kazançlarım"], [/^\/kuponlarim$/, "Kuponlarım"],
+  [/^\/yonetim$/, "Yönetim"], [/^\/aydinlatma$/, "Aydınlatma metni (KVKK)"], [/^\/destek$/, "Destek ve iletişim"], [/^\/fiyat-hesaplayici$/, "Fiyat hesaplayıcı"],
+];
+onRoute(({ path, screen }) => {
+  if (screen === "yok") return; // 404 kendi başlığını koyar
+  const hit = TITLES.find(([re]) => re.test(path));
+  const base = hit ? (hit[1].includes("Femoria") ? hit[1] : `${hit[1]} — Femoria`) : "Femoria";
+  document.title = unread ? `(${unread > 99 ? "99+" : unread}) ${base}` : base;
+});
 
 // Rehber bağlantısı: rehbere hiç bakmamış kullanıcıda küçük bir dikkat noktası durur
 function paintGuideHint() {
@@ -492,8 +509,26 @@ function paintCartCount() {
 window.addEventListener("femoria:cart", paintCartCount);
 window.addEventListener("storage", (e) => e.key === "femoria:cart" && paintCartCount()); // başka sekmede değişirse
 
+// Alt bilgideki telif satırı: şirket unvanı girildiyse o görünür
+function paintLegalFooter() {
+  const el = document.getElementById("footer-legal");
+  if (el && LEGAL.company) el.textContent = `© ${new Date().getFullYear()} ${LEGAL.company} · Femoria — kadın emeğinin mahalle pazarı`;
+}
+
+// Eksik yasal/iletişim bilgisi: yalnız YÖNETİCİYE (oturum başına bir kez) ve konsola
+let legalWarned = false;
+async function warnLegalAdmin() {
+  const miss = legalMissing();
+  if (legalWarned || !miss.length || !state.user) return;
+  legalWarned = true;
+  console.warn(`[Femoria] Yasal/iletişim bilgisi eksik (js/config.js → LEGAL): ${miss.join(", ")}. Ortam: ${APP_ENV}.`);
+  if (await isAdmin().catch(() => false)) toast(`Yönetici uyarısı: yasal bilgiler eksik (${miss.join(", ")}). js/config.js → LEGAL`, 9000);
+}
+
 async function main() {
+  if (MAINTENANCE.on) { (await import("./maintenance.js")).showMaintenance(); return; }
   paintShell();
+  paintLegalFooter();
   paintPlace();
   fillCategoryBar();
   document.getElementById("config-banner").hidden = isConfigured;
@@ -504,6 +539,7 @@ async function main() {
   welcomeQuietly();
   initAssistant();
   startRouter();
+  warnLegalAdmin();
   if (state.authLinkError) toast("Bağlantının süresi dolmuş ya da daha önce kullanılmış. Lütfen yeni bir bağlantı isteyin.", 6000);
   if (state.passwordRecovery) { state.passwordRecovery = false; navigate("/sifre-yenile", { replace: true }); }
 
@@ -517,4 +553,9 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
-main();
+// Açılışta beklenmedik bir hata (ör. ağ yok) olursa boş sayfa yerine "tekrar dene" göster
+main().catch((err) => {
+  console.error(err);
+  const app = document.getElementById("app");
+  if (app) import("./ui.js").then(({ errorState }) => app.replaceChildren(errorState("Femoria şu an açılamadı. Bağlantınızı kontrol edip bir daha deneyelim mi?", () => location.reload())));
+});

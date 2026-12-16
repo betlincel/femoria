@@ -89,7 +89,10 @@ function failureText(err) {
 export async function render() {
   const mine = ++seq;
   const { path, query } = parse();
-  const match = routes.map((r) => ({ r, m: path.match(r.pattern) })).find((x) => x.m);
+  let match = routes.map((r) => ({ r, m: path.match(r.pattern) })).find((x) => x.m);
+  // "#/olmayan-sayfa": ana sayfaya atmak yerine 404 gösterilir (geri tuşu çalışır, adres bozulmaz).
+  // "#access_token=…" gibi "/" ile başlamayan parçalar (e-posta bağlantısı kalıntısı) eskisi gibi ana sayfaya gider.
+  if (!match && path.startsWith("/") && path !== "/") match = { r: { screen: "yok", layout: "narrow", load: () => import("./views/yok.js") }, m: [] };
   if (typeof cleanup === "function") { try { cleanup(); } catch { /* yoksay */ } }
   cleanup = null;
 

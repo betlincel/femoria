@@ -8,7 +8,14 @@
 export const KVKK_VERSION = "2026-11-20";
 
 // Başvuru ve sorular için iletişim adresi (yayından önce doldurun).
-export const KVKK_CONTACT = "[iletişim e-posta adresi]";
+// js/config.js → LEGAL.kvkkEmail (boşsa LEGAL.email). Doldurulmamışsa köşeli parantezli yer tutucu görünür.
+import { LEGAL, kvkkMail } from "./config.js";
+export const KVKK_CONTACT = kvkkMail() || "[KVKK başvuru e-posta adresi]";
+
+// Veri sorumlusu satırı: şirket bilgisi girilmişse o; girilmemişse proje ekibi (test yayını) ifadesi.
+const CONTROLLER = LEGAL.company
+  ? `Veri sorumlusu: ${LEGAL.company}${LEGAL.address ? `, ${LEGAL.address}` : ""}${LEGAL.taxNo ? ` (Vergi/MERSİS no: ${LEGAL.taxNo})` : ""}. Femoria markasıyla hizmet verir.`
+  : "Veri sorumlusu: Femoria proje ekibi (TÜBİTAK 2209-B Üniversite Öğrencileri Araştırma Projeleri, Karadeniz Teknik Üniversitesi). [Şirket unvanı ve adresi — yayından önce js/config.js içinde doldurulacak]";
 
 /** Konum izni ekranında gösterilen kısa özet (aydınlatma metninin "Konum" bölümüyle aynı içerik). */
 export const LOCATION_SUMMARY = [
@@ -25,7 +32,7 @@ export const KVKK_SECTIONS = [
     title: "Bu metin ne anlatıyor?",
     body: [
       "Femoria'yı kullanırken hangi bilgilerinizi, neden ve nasıl işlediğimizi; bu bilgilerin kimlerle paylaşıldığını ve sizin haklarınızı 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında anlatır.",
-      "Veri sorumlusu: Femoria proje ekibi (TÜBİTAK 2209-B Üniversite Öğrencileri Araştırma Projeleri, Karadeniz Teknik Üniversitesi).",
+      CONTROLLER,
     ],
   },
   {
@@ -43,6 +50,8 @@ export const KVKK_SECTIONS = [
       "Teklifler, puanlar ve takip: verdiğiniz ve aldığınız fiyat teklifleri (yalnızca alıcı ve satıcı görür); satıcıya verdiğiniz puan ve yorum (adınızla birlikte mağaza sayfasında herkese görünür); takip ettiğiniz satıcılar (yalnızca siz görürsünüz; satıcı yalnızca toplam takipçi sayısını görür). Mağaza tanıtımı yazarsanız mağaza sayfanızda herkese görünür.",
       "Bildirimler ve sorun bildirimleri: size gönderdiğimiz e-posta bildirimlerinin konusu ve içeriği (yeni sipariş, kargo, teklif, mesaj); bir sipariş için bildirdiğiniz sorun ve açıklaması (satıcı ve Femoria ekibi görür).",
       "Güvenlik bilgileri: engellediğiniz kişiler ve şikayetler.",
+      "Hata kayıtları: uygulama bir hata verdiğinde, hatanın kısaltılmış metni, açılan sayfanın adı (sorgusuz) ve kısa bir tarayıcı özeti kaydedilir; e-posta, telefon, adres ve mesaj içeriği kaydedilmez.",
+      "Onay kayıtları: aydınlatma metni, satış sözleşmesi vb. metinleri hangi sürümüyle ve ne zaman onayladığınız kanıt olarak saklanır.",
       "Kullanım bilgileri: hangi ekranların ne sıklıkla kullanıldığı (ör. \"ürün yükleme tamamlandı\"). Bunlar uygulamayı geliştirmek için sayılır.",
     ],
   },
@@ -79,6 +88,8 @@ export const KVKK_SECTIONS = [
       "iyzico (İyzi Ödeme ve Elektronik Para Hizmetleri A.Ş., lisanslı ödeme kuruluşu): online ödemede ad, soyad, e-posta, cep telefonu, adres ve sepet tutarı; satıcılar için ödeme hesabı bilgileri (T.C. kimlik no, IBAN dahil). Kart bilgilerini doğrudan iyzico alır. iyzico bu bilgileri kendi aydınlatma metni ve yasal saklama süreleri kapsamında işler.",
       "Satıcı ve alıcı: siparişin karşı tarafı, sipariş için gereken bilgileri görür (satıcı: kargo adresi ve telefon; alıcı: kargo takip numarası).",
       "Resend (e-posta gönderimi): bildirim e-postası gönderebilmek için e-posta adresiniz ve bildirimin içeriği. Ayarlar'dan e-posta bildirimlerini kapatabilirsiniz.",
+      "Vercel (siteyi barındırma): siteyi açtığınızda IP adresiniz ve tarayıcı bilginiz, sayfaları size ulaştırmak ve güvenliği sağlamak için olağan sunucu kayıtlarına düşer.",
+      "Google Fonts (yazı tipi): sitenin yazı tipi Google'ın sunucularından yüklenir; bu sırada IP adresiniz Google'a iletilir. Google reklam çerezi bırakmaz.",
       "OpenStreetMap Vakfı (Nominatim): yalnızca yuvarlanmış konum (mahalle adını bulmak için) ya da listeden seçtiğiniz il, ilçe, mahalle adı (konumunu bulmak için).",
       "Yurt dışına aktarım: Yukarıdaki hizmet sağlayıcıların sunucuları Türkiye dışındadır; aktarım KVKK m. 9 kapsamında yapılır.",
       "Kanunen yetkili kurumlar: yalnızca yasal bir talep olduğunda.",
