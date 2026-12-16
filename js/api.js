@@ -1182,3 +1182,12 @@ export async function recordConsent(kind, version, refId = null) {
     return !error;
   } catch { return false; }
 }
+
+// ---------- Aracılı kargo (satıcı adresi görmez; gönderiyi Femoria açar) ----------
+/** Sipariş numarası: kargo paketinin üstüne yazılır; yöneticiyle konuşurken kullanılır. */
+export const orderNo = (id) => "FM-" + String(id || "").replace(/-/g, "").slice(0, 8).toUpperCase();
+export const markPackReady = (orderId) => supabase.rpc("mark_pack_ready", { p_order_id: orderId }).then(ok);
+export const confirmDropoff = (orderId) => supabase.rpc("confirm_dropoff", { p_order_id: orderId }).then(ok);
+export const adminShipments = (status = "bekleyen") => supabase.rpc("admin_shipments", { p_status: status }).then(ok);
+export const adminSetDropoff = (orderId, company, code) => supabase.rpc("admin_set_dropoff", { p_order_id: orderId, p_company: company, p_code: code }).then(ok);
+export const adminSetTracking = (orderId, tracking) => supabase.rpc("admin_set_tracking", { p_order_id: orderId, p_tracking: tracking }).then(ok);

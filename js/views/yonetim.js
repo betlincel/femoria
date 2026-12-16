@@ -3,10 +3,10 @@
 import { h, loading, emptyState, formatPrice, toast, ask, icon } from "../ui.js";
 import { pageTitle } from "../components.js";
 import { requireAuth } from "../router.js";
-import { ozet, uyusmazliklar, kullanicilar } from "./yonetim-araclar.js";
+import { ozet, uyusmazliklar, kullanicilar, gonderimler } from "./yonetim-araclar.js";
 import { isAdmin, adminReports, adminDismissReport, adminProducts, adminRemoveProduct, adminOrders, adminModerationQueue, adminModerationRecent, adminModerateProduct, adminClientErrors, adminClearClientErrors, photoUrl } from "../api.js";
 
-const TABS = [["ozet", "Özet"], ["uyusmazliklar", "Uyuşmazlıklar"], ["kullanicilar", "Kullanıcılar"], ["inceleme", "Ürün incelemesi"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"], ["hatalar", "Hatalar"]];
+const TABS = [["ozet", "Özet"], ["uyusmazliklar", "Uyuşmazlıklar"], ["gonderimler", "Gönderimler"], ["kullanicilar", "Kullanıcılar"], ["inceleme", "Ürün incelemesi"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"], ["hatalar", "Hatalar"]];
 const ALIAS = { sorunlar: "uyusmazliklar" }; // eski bağlantılar
 const date = (d) => new Date(d).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const errMsg = (e) => e?.message || "İşlem yapılamadı.";
@@ -140,6 +140,7 @@ const VIEWS = {
 
   ozet: (reload, goTab) => ozet({ goTab, reload }),
   uyusmazliklar: (reload) => uyusmazliklar(reload),
+  gonderimler: (reload) => gonderimler(reload),
   kullanicilar: () => kullanicilar(),
 
   async sikayetler(reload) {
