@@ -1135,3 +1135,50 @@ export async function orderForTracking(orderId) {
   ]);
   return { ...o, other_name: names[otherId] || "Komşu", review: review || null };
 }
+
+// ---------- Davet / satıcı kazanımı (migration 20261206000043) ----------
+/** Kayıt sonrası davet kodunu uygular. Sunucu geçersiz kodu, kendi kodunu ve ikinci kullanımı sessizce yok sayar; davet edenin kimliği dönmez. */
+export async function applyReferral(code) {
+  need();
+  await supabase.rpc("apply_referral", { p_code: code }).then(ok);
+}
+
+/** Davetimle katılanların YALNIZ sayısı. */
+export async function referralCount() {
+  need();
+  return Number(await supabase.rpc("referral_count").then(ok)) || 0;
+}
+
+/** Kaldırılmamış ürün sayısım (ana sayfadaki "Siz de satın" kartı için hafif sorgu). */
+export async function myProductCount() {
+  need();
+  const { count, error } = await supabase.from("products").select("id", { count: "exact", head: true })
+    .eq("seller_id", state.user.id).neq("status", "kaldirildi");
+  if (error) throw error;
+  return count || 0;
+}
+
+// ---------- Canlı için yönetim araçları (20261206000044_admin_tools.sql) ----------
+export const adminDailySummary = () => supabase.rpc("admin_daily_summary").then(ok);
+export const adminUsers = (q = "", limit = 40) => supabase.rpc("admin_users", { p_q: q, p_limit: limit }).then(ok);
+export const adminUserDetail = (userId) => supabase.rpc("admin_user_detail", { p_user: userId }).then(ok);
+export const adminSuspendUser = (userId, reason) => supabase.rpc("admin_suspend_user", { p_user: userId, p_reason: reason }).then(ok);
+export const adminUnsuspendUser = (userId, note = null) => supabase.rpc("admin_unsuspend_user", { p_user: userId, p_note: note }).then(ok);
+export const adminDisputeList = (status = "acik") => supabase.rpc("admin_dispute_list", { p_status: status }).then(ok);
+/** Para hareketi olmadan sorunu kapatır (kayıt + bildirim). */
+export const adminResolveDispute = (orderId, note = null) => supabase.rpc("admin_resolve_dispute", { p_order_id: orderId, p_note: note }).then(ok);
+/** İade ("refund") ya da satıcıya ödeme ("release"): "odeme" Edge Function'ının admin_dispute kipi (refundOrder / approveOrder). */
+export const adminDisputeDecide = (orderId, decision, note = "") => payFn({ mode: "admin_dispute", order_id: orderId, decision, note });
+
+/**
+ * Onay kaydı (consents tablosu, migration 45): hangi metin, hangi sürüm, ne zaman. En iyi çaba: hata fırlatmaz,
+ * kaydedilemezse işlem engellenmez (false döner). kind: kvkk | kullanim_kosullari | mesafeli_satis | on_bilgilendirme | iade | satici_sozlesmesi
+ */
+export async function recordConsent(kind, version, refId = null) {
+  if (!isConfigured || !state.user) return false;
+  const ref = typeof refId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(refId) ? refId : null;
+  try {
+    const { error } = await supabase.rpc("record_consent", { p_kind: kind, p_version: String(version).slice(0, 20), p_ref: ref });
+    return !error;
+  } catch { return false; }
+}

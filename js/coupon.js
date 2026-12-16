@@ -9,7 +9,7 @@ import { isConfigured } from "./supabase.js";
 
 const KEY = "coupon_code";
 const readCode = () => { const c = LS.get(KEY, ""); return typeof c === "string" ? c.slice(0, 40) : ""; };
-const normalize = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
+const normalize = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20);
 const money = (n) => Math.round(Number(n) * 100) / 100;
 
 export function couponState(getItems) {

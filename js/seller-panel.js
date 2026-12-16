@@ -2,7 +2,10 @@
 // Veri sellerWeekSummaryNet() ile (kupon indirimi düşülmüş ödenen tutar) satıcının kendi kayıtlarından gelir; uydurma sayı yok, veri alınamayan kart gizlenir.
 import { h, icon, formatPrice } from "./ui.js";
 import { state } from "./store.js";
-import { sellerWeekSummaryNet, myViewStats } from "./api.js";
+import { sellerWeekSummaryNet, myViewStats, myProducts, photoUrl } from "./api.js";
+import { journeyCard } from "./journey.js";
+import { shareCard } from "./share-card.js";
+import { inviteCard } from "./referral.js";
 import { COMMISSION_RATE } from "./config.js";
 import { needsPayout } from "./payout-nudge.js";
 
@@ -141,11 +144,36 @@ function build(s) {
 /** Panelin en üstüne konacak öğe; veri sonradan dolar. Giriş yoksa null. */
 export function sellerPanelTop() {
   if (!state.user) return null;
+  const wrap = h("div", { class: "space-y-4" });
+  const journeySlot = h("div", { class: "empty:hidden" });
   const box = h("div", { class: "tw-scope" });
+  const shareSlot = h("div", { class: "empty:hidden" });
+  const inviteSlot = h("div", { class: "empty:hidden" });
+  wrap.append(journeySlot, box, shareSlot, inviteSlot);
+
+  // İlk satıcı yolculuğu + paylaşım kartı: ürün sayısı ve ilk fotoğraf gerçek ürünlerden gelir
+  let productCount = null;
+  const paintJourney = () => {
+    const c = journeyCard({ productCount });
+    if (c) journeySlot.replaceChildren(c); else journeySlot.replaceChildren();
+  };
+  paintJourney();
+  const onShared = () => { if (!wrap.isConnected) return document.removeEventListener("femoria:journey", onShared); paintJourney(); };
+  document.addEventListener("femoria:journey", onShared);
+  const invite = inviteCard();
+  if (invite) inviteSlot.replaceChildren(invite);
+  myProducts().then((items) => {
+    productCount = (items || []).length;
+    paintJourney();
+    if (!productCount) return;
+    const live = items.find((it) => it.status === "satista" && it.photos?.length) || items.find((it) => it.photos?.length);
+    shareSlot.replaceChildren(shareCard({ kind: "store", id: state.user.id, name: state.profile?.full_name || "Tezgâhım", photoUrl: live ? photoUrl(live.photos[0]) : null }));
+  }).catch(() => {});
+
   // Önce yalnız ödeme işi (veri beklemeden), sonra gerçek veriyle yenilenir.
   box.append(build({}));
   Promise.all([sellerWeekSummaryNet(COMMISSION_RATE), loadViews()]).then(([s, views]) => box.replaceChildren(build({ ...s, views }))).catch(() => {
     loadViews().then((views) => { if (views) box.replaceChildren(build({ views })); });
   });
-  return box;
+  return wrap;
 }

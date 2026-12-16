@@ -7,8 +7,11 @@
 // Sürüm yenileme: CACHE adı değişince eski önbellek activate'te silinir; skipWaiting + clients.claim yeni çalışanı hemen devreye alır.
 const CACHE = "femoria-v3";
 const NET_TIMEOUT_MS = 4000;
+const OFFLINE = ["offline.html", "css/static-page.css", "js/offline.js"]; // çevrimdışı yedek sayfası ve varlıkları
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(OFFLINE)).catch(() => {}).then(() => self.skipWaiting()));
+});
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -24,7 +27,11 @@ async function networkFirst(req) {
   } catch (err) {
     const hit = await caches.match(req);
     if (hit) { net.catch(() => {}); return hit; } // zaman aşımında son kopya; ağ isteği arka planda önbelleği yine tazeler
-    if (req.mode === "navigate") { const home = await caches.match("./") || await caches.match("index.html"); if (home) return home; }
+    if (req.mode === "navigate") {
+      const home = await caches.match("./") || await caches.match("index.html"); if (home) return home;
+      const off = await caches.match("offline.html"); // hiç kopya yoksa (ilk ziyaret çevrimdışı) sade çevrimdışı sayfası
+      if (off) { net.catch(() => {}); return off; }
+    }
     return net; // kopya yoksa ağın sonucunu (ya da hatasını) bekle
   }
 }

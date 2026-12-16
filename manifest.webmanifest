@@ -3,10 +3,14 @@
   "short_name": "Femoria",
   "description": "Mahallenizin el emeği pazarı",
   "lang": "tr",
+  "dir": "ltr",
+  "id": "./",
+  "scope": "./",
+  "categories": ["shopping", "lifestyle"],
   "start_url": "./#/",
   "display": "standalone",
   "background_color": "#F5ECE7",
-  "theme_color": "#6e1e39",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "assets/icon-192.png",

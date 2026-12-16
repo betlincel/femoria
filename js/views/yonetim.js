@@ -3,10 +3,11 @@
 import { h, loading, emptyState, formatPrice, toast, ask, icon } from "../ui.js";
 import { pageTitle } from "../components.js";
 import { requireAuth } from "../router.js";
-import { LS } from "../store.js";
-import { isAdmin, adminOverview, adminDisputes, adminCloseDispute, adminReports, adminDismissReport, adminProducts, adminRemoveProduct, adminOrders, adminModerationQueue, adminModerationRecent, adminModerateProduct, adminClientErrors, adminClearClientErrors, photoUrl } from "../api.js";
+import { ozet, uyusmazliklar, kullanicilar } from "./yonetim-araclar.js";
+import { isAdmin, adminReports, adminDismissReport, adminProducts, adminRemoveProduct, adminOrders, adminModerationQueue, adminModerationRecent, adminModerateProduct, adminClientErrors, adminClearClientErrors, photoUrl } from "../api.js";
 
-const TABS = [["ozet", "Özet"], ["inceleme", "Ürün incelemesi"], ["sorunlar", "Sorunlar"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"], ["hatalar", "Hatalar"]];
+const TABS = [["ozet", "Özet"], ["uyusmazliklar", "Uyuşmazlıklar"], ["kullanicilar", "Kullanıcılar"], ["inceleme", "Ürün incelemesi"], ["sikayetler", "Şikayetler"], ["urunler", "Ürünler"], ["siparisler", "Siparişler"], ["hatalar", "Hatalar"]];
+const ALIAS = { sorunlar: "uyusmazliklar" }; // eski bağlantılar
 const date = (d) => new Date(d).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const errMsg = (e) => e?.message || "İşlem yapılamadı.";
 const REJECT_PRESETS = [
@@ -25,7 +26,8 @@ export default async function render(root, { query }) {
     root.append(pageTitle("Yönetim", { back: true }), h("div", { class: "card" }, emptyState("shield-check", "Bu sayfa yalnız yöneticiler içindir", "Yönetici yetkisi veritabanında verilir.")));
     return;
   }
-  let tab = TABS.some(([k]) => k === query.sekme) ? query.sekme : (LS.get("admin_tab") || "ozet");
+  const wanted = ALIAS[query.sekme] || query.sekme;
+  let tab = TABS.some(([k]) => k === wanted) ? wanted : "ozet"; // açılış sekmesi her zaman Özet
   root.className = "app app-wide"; // masaüstünde sol sekme menüsü + geniş içerik
   const body = h("div", { class: "stack min-w-0 xl:grid xl:grid-cols-2 xl:items-start" });
   const tabs = h("div", { class: "tw-scope no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 lg:sticky lg:top-36 lg:flex-col lg:gap-1 lg:self-start lg:overflow-visible lg:pb-0", role: "tablist" });
@@ -34,13 +36,15 @@ export default async function render(root, { query }) {
   const drawTabs = () => tabs.replaceChildren(...TABS.map(([k, l]) => h("button", {
     type: "button", role: "tab", "aria-selected": String(tab === k),
     class: `min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-[15px] font-bold lg:rounded-xl lg:text-left ${tab === k ? "border-wine bg-wine text-white" : "border-line bg-white text-ink"}`,
-    onclick: () => { tab = k; LS.set("admin_tab", k); drawTabs(); load(); },
+    onclick: () => goTab(k),
   }, l)));
+
+  const goTab = (k) => { tab = k; drawTabs(); load(); window.scrollTo?.({ top: 0 }); };
 
   async function load() {
     body.replaceChildren(loading());
     try {
-      body.replaceChildren(...(await VIEWS[tab](load)));
+      body.replaceChildren(...(await VIEWS[tab](load, goTab)));
       // masaüstünde kartlar iki kolon; başlık, istatistik ve liste gibi geniş öğeler tam satır
       [...body.children].forEach((el) => { if (!el.classList.contains("card") || el.classList.contains("admin-product")) el.classList.add("xl:col-span-full"); });
     }
@@ -134,36 +138,9 @@ const VIEWS = {
     ];
   },
 
-  async ozet() {
-    const o = await adminOverview();
-    const s = (n, l) => h("div", { class: "stat" }, h("div", { class: "num" }, n), h("div", { class: "lbl" }, l));
-    return [h("div", { class: "stats admin-stats md:grid-cols-2 lg:grid-cols-4" },
-      s(o.users, `üye (son 7 günde +${o.users_week})`), s(o.products_live, "satışta ürün"), s(o.orders_paid, "online ödenen sipariş"),
-      s(formatPrice(o.gmv), "toplam satış hacmi"), s(formatPrice(o.pending_payout), "emanette bekleyen"),
-      s(o.open_disputes, "açık sorun bildirimi"), s(o.reports_week, "şikayet (7 gün)"), s(o.reports_total, "toplam şikayet")),
-      h("p", { class: "small muted" }, "İade ve ödeme aktarımı iyzico panelinden yapılır; burada sorun kaydı kapatılır, taraflara bildirim gider.")];
-  },
-
-  async sorunlar(reload) {
-    const [open, closed] = await Promise.all([adminDisputes("acik"), adminDisputes("kapandi")]);
-    const card = (o, isOpen) => h("div", { class: "card stack" },
-      h("div", { style: { display: "flex", justifyContent: "space-between", gap: "8px" } }, h("strong", {}, o.product_title || "Ürün"), h("strong", {}, formatPrice(o.amount))),
-      h("div", { class: "small muted" }, `Alıcı: ${o.buyer_name || "—"} · Satıcı: ${o.seller_name || "—"} · ${date(o.disputed_at)}`),
-      h("div", {}, h("span", { class: "chip chip-warn" }, o.dispute_reason || "Sorun"), " ", h("span", { class: "chip" }, `ödeme: ${o.payment_status}`), " ", h("span", { class: "chip" }, `aktarım: ${o.payout_status}`)),
-      o.dispute_note ? h("p", { style: { margin: 0, whiteSpace: "pre-line" } }, o.dispute_note) : null,
-      h("div", { class: "btn-row" },
-        h("a", { class: "btn btn-secondary", href: `#/sohbet/${o.conversation_id}` }, "Sohbeti aç"),
-        isOpen ? h("button", { type: "button", class: "btn btn-primary", onclick: async () => {
-          const note = window.prompt("Taraflara gidecek kısa not (isteğe bağlı):", "");
-          if (note === null) return;
-          try { await adminCloseDispute(o.id, note); toast("Sorun kapatıldı, taraflara bildirim gitti."); reload(); } catch (e) { toast(errMsg(e)); }
-        } }, "Sorunu kapat") : null));
-    return [
-      h("h2", {}, `Açık (${open.length})`),
-      ...(open.length ? open.map((o) => card(o, true)) : [h("div", { class: "card" }, emptyState("check", "Açık sorun yok"))]),
-      closed.length ? h("h2", {}, "Kapanan") : null, ...closed.slice(0, 20).map((o) => card(o, false)),
-    ];
-  },
+  ozet: (reload, goTab) => ozet({ goTab, reload }),
+  uyusmazliklar: (reload) => uyusmazliklar(reload),
+  kullanicilar: () => kullanicilar(),
 
   async sikayetler(reload) {
     const rows = await adminReports();

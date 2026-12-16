@@ -1,7 +1,7 @@
 # Güvenlik Politikası
 
 ## Zafiyet bildirimi
-Femoria'da bir güvenlik açığı bulduysanız lütfen **[güvenlik e-postası]** adresine yazın.
+Femoria'da bir güvenlik açığı bulduysanız lütfen **[güvenlik e-postası — yayından önce doldurun; js/config.js → LEGAL.securityEmail ile aynı olsun]** adresine yazın.
 Açığı herkese açık bir issue, sosyal medya ya da sohbet kanalında paylaşmayın.
 
 Bildiriminize şunları ekleyin: açığın tanımı, yeniden üretme adımları, etkilenen sayfa/işlev ve (varsa) kanıt.

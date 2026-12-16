@@ -2,7 +2,7 @@
 // Hepsi service_role istemcisiyle çalışır; yetki kontrolü çağıran fonksiyondadır.
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { iyzico, price } from "./iyzico.ts";
-import { fromCents, toCents } from "./coupon.ts";
+import { couponRefundAllowed, fromCents, toCents } from "./coupon.ts";
 
 type Db = SupabaseClient;
 type Order = Record<string, any>;
@@ -131,7 +131,7 @@ async function txIdOf(db: Db, o: Order): Promise<string> {
 }
 
 /** Teslim onayı: iyzico'da satıcının payını serbest bırakır. */
-export async function approveOrder(db: Db, o: Order, { auto = false } = {}) {
+export async function approveOrder(db: Db, o: Order, { auto = false, admin = false }: { auto?: boolean; admin?: boolean } = {}) {
   await claimPayout(db, o.id);
   try { await iyzico("POST", "/payment/iyzipos/item/approve", { conversationId: o.id, paymentTransactionId: await txIdOf(db, o) }); }
   catch (e) { await releasePayout(db, o.id); throw e; }
@@ -140,9 +140,11 @@ export async function approveOrder(db: Db, o: Order, { auto = false } = {}) {
     status: "teslim_edildi", shipping_status: "teslim_edildi", payout_status: "onaylandi", delivered_at: now, confirmed_at: now,
     auto_confirmed: auto, dispute_status: o.dispute_status === "acik" ? "kapandi" : o.dispute_status,
   }).eq("id", o.id).eq("payout_status", "isleniyor");
-  await note(db, o.conversation_id, auto
-    ? "Teslim süresi dolduğu için sipariş kendiliğinden onaylandı. Ödeme satıcıya aktarılıyor."
-    : "Alıcı ürünü teslim aldığını onayladı. Ödeme satıcıya aktarılıyor.");
+  await note(db, o.conversation_id, admin
+    ? "Femoria ekibi sorun bildirimini inceledi. Ödeme satıcıya aktarılıyor."
+    : auto
+      ? "Teslim süresi dolduğu için sipariş kendiliğinden onaylandı. Ödeme satıcıya aktarılıyor."
+      : "Alıcı ürünü teslim aldığını onayladı. Ödeme satıcıya aktarılıyor.");
   await db.rpc("refresh_badges", { p_user: o.seller_id }).then(() => {}, () => {});
 }
 
@@ -152,7 +154,7 @@ export function orderPaidTl(o: Order): number {
 }
 
 /** İptal + iade (alıcı, satıcı ya da süre dolduğu için otomatik). Stok geri eklenir. */
-export async function refundOrder(db: Db, o: Order, { by, ip = "85.34.78.112" }: { by: "buyer" | "seller" | "auto"; ip?: string }) {
+export async function refundOrder(db: Db, o: Order, { by, ip = "85.34.78.112" }: { by: "buyer" | "seller" | "auto" | "admin"; ip?: string }) {
   await claimPayout(db, o.id);
   try {
     await iyzico("POST", "/payment/refund", {
@@ -164,9 +166,16 @@ export async function refundOrder(db: Db, o: Order, { by, ip = "85.34.78.112" }:
     dispute_status: o.dispute_status === "acik" ? "kapandi" : o.dispute_status,
   }).eq("id", o.id).eq("payout_status", "isleniyor");
   if (o.checkout_id) await releaseCheckoutStock(db, o.checkout_id, [o.id]);
+  // Kupon hakkı: YALNIZ iyzico iadesi başarılı olduktan sonra ve yetkili yolda (satıcı iptali / süre dolumu); alıcının kendi iptalinde verilmez.
+  // Idempotent ve hata verse de iadeyi bozmaz (SQL: coupon_refund_order; sayaç/limit kuralları orada).
+  if (o.coupon_id && couponRefundAllowed(by)) {
+    await db.rpc("coupon_refund_order", { p_order: o.id, p_by: by })
+      .then((r: any) => { if (r?.error) console.error("[orders] coupon_refund", r.error.message); }, (e) => console.error("[orders] coupon_refund", e?.message));
+  }
   await note(db, o.conversation_id, {
     buyer: "Alıcı siparişi iptal etti. Ödeme iade edildi.",
     seller: "Satıcı siparişi iptal etti. Ödeme iade edildi.",
     auto: "Satıcı ürünü süresinde göndermediği için sipariş iptal edildi. Ödeme iade edildi.",
+    admin: "Femoria ekibi sorun bildirimini inceledi ve siparişi iptal etti. Ödeme alıcıya iade edildi.",
   }[by]);
 }

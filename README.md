@@ -160,7 +160,7 @@ Femoria, Dolap/Gardrops'taki gibi **emanet** modeliyle çalışır: alıcı kart
 2. **Veritabanı:** SQL Editor'de `supabase/migrations/20261114000015_commerce.sql` dosyasını çalıştırın.
 3. **Gizli değerler:**
    ```bash
-   supabase secrets set IYZICO_API_KEY=sandbox-... IYZICO_SECRET_KEY=sandbox-... IYZICO_BASE_URL=https://sandbox-api.iyzipay.com PLATFORM_COMMISSION=0.10 SITE_URL=https://siteniz.netlify.app
+   supabase secrets set IYZICO_API_KEY=sandbox-... IYZICO_SECRET_KEY=sandbox-... IYZICO_BASE_URL=https://sandbox-api.iyzipay.com PLATFORM_COMMISSION=0.10 SITE_URL=https://alanadiniz.com
    ```
    `PLATFORM_COMMISSION`: Femoria'nın her satıştan aldığı pay (0.10 = %10). `SITE_URL`: ödeme sonrası dönülecek site adresi (yedek; normalde ödemeyi başlatan sayfanın adresi kullanılır).
 4. **Fonksiyonlar:**
@@ -170,7 +170,7 @@ Femoria, Dolap/Gardrops'taki gibi **emanet** modeliyle çalışır: alıcı kart
    supabase functions deploy ayse-abla
    ```
 5. **Deneme:** Bir hesapla *Ayarlar → Ödeme hesabım*'dan satıcı bilgilerini girin (sandbox'ta test T.C. no ve IBAN kullanılabilir), ürün ekleyin; başka bir hesapla sepete ekleyip ödeyin. Ödemede iyzico'nun **test kartlarından** birini kullanın (listesi iyzico belgelerinde "Test Kartları" başlığında; gerçek kartla sandbox'ta ödeme yapılmaz).
-6. **Canlıya geçiş:** Şirket kuruluşu ve iyzico Pazaryeri sözleşmesi tamamlanınca canlı anahtarları girip `IYZICO_BASE_URL=https://api.iyzipay.com` yapmanız yeterli; kod değişmez.
+6. **Canlıya geçiş:** Şirket kuruluşu ve iyzico Pazaryeri sözleşmesi tamamlanınca canlı anahtarları girip `IYZICO_BASE_URL=https://api.iyzipay.com` yapmanız yeterli; kod değişmez. Tam liste: `docs/canliya-gecis-kontrol-listesi.md`.
 
 Akış: Sepet → *Ödemeye geç* (`#/odeme`, adres) → iyzico ödeme sayfası → `odeme-sonuc` sonucu iyzico'dan yeniden sorgular → *Siparişlerim*. Satıcı kargo firması ve takip numarasını girer; alıcı *Teslim aldım* deyince `odeme` fonksiyonu iyzico'ya onay gönderir ve para satıcıya geçer. Online ödeme hesabı olmayan satıcıların ürünleri için eski "sipariş kartı + teslimde ödeme" yolu sürer.
 
@@ -189,7 +189,7 @@ Kurulum:
 2. Resend'e üye olun, API anahtarı alın. Kendi alan adınızı doğrulayana kadar Resend yalnızca hesabınızın e-posta adresine gönderir.
 3. Gizli değerler:
    ```bash
-   supabase secrets set ZAMANLAYICI_SECRET=<uzun-rastgele-değer> RESEND_API_KEY=re_... MAIL_FROM="Femoria <bildirim@alanadiniz.com>" ADMIN_EMAIL=<yönetici e-postası> SITE_URL=https://siteniz.netlify.app SHIP_DAYS=5 CONFIRM_DAYS=7
+   supabase secrets set ZAMANLAYICI_SECRET=<uzun-rastgele-değer> RESEND_API_KEY=re_... MAIL_FROM="Femoria <bildirim@alanadiniz.com>" ADMIN_EMAIL=<yönetici e-postası> SITE_URL=https://alanadiniz.com SHIP_DAYS=5 CONFIRM_DAYS=7
    ```
 4. Yayınlayın: `supabase functions deploy zamanlayici --no-verify-jwt` (ve güncellenen `odeme`, `odeme-sonuc`).
 5. `supabase/cron/zamanlayici-schedule.sql` dosyasındaki `<...>` alanlarını doldurup SQL Editor'de bir kez çalıştırın.

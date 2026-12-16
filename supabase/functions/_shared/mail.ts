@@ -1,8 +1,15 @@
 // E-posta gönderimi (Resend). Anahtar yoksa gönderim yapılmaz; bildirimler kuyrukta bekler.
 //   supabase secrets set RESEND_API_KEY=re_... MAIL_FROM="Femoria <bildirim@alanadiniz.com>"
+//   İsteğe bağlı: MAIL_LEGAL_FOOTER="Şirket unvanı · Adres · destek@alanadiniz.com" (alt bilgide gönderen kimliği; ticari iletide önerilir)
+// Gönderen adı HER ZAMAN "Femoria" olmalı (Supabase Auth SMTP "Sender name" ile aynı; bkz. docs/eposta-sablonlari.md).
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const MAIL_FROM = Deno.env.get("MAIL_FROM") ?? "Femoria <onboarding@resend.dev>";
+const LEGAL_FOOTER = Deno.env.get("MAIL_LEGAL_FOOTER") ?? "";
 export const mailConfigured = () => !!RESEND_API_KEY;
+// Resend'in ortak test adresi yalnız hesap sahibine gönderebilir; canlıda doğrulanmış kendi alan adınız gerekir.
+if (RESEND_API_KEY && /onboarding@resend\.dev/i.test(MAIL_FROM)) {
+  console.warn("[mail] UYARI: MAIL_FROM tanımlı değil (onboarding@resend.dev). Canlıda doğrulanmış alan adından MAIL_FROM ayarlayın.");
+}
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const safeUrl = (u: string | null | undefined) => (u && /^https?:\/\//i.test(u) ? u : null);
@@ -69,7 +76,7 @@ ${buttons.length ? `<tr><td style="padding-bottom:6px">${buttons.map(btn).join("
 ${esc(why)}${footLinks ? `<br><span style="display:inline-block;padding-top:6px">${footLinks}</span>` : ""}
 </td></tr>
 </table>
-<div class="mut" style="max-width:560px;font-size:12px;line-height:18px;color:#65575C;padding:14px 8px 0;text-align:center">Femoria · kadın üreticilerin pazarı</div>
+<div class="mut" style="max-width:560px;font-size:12px;line-height:18px;color:#65575C;padding:14px 8px 0;text-align:center">Femoria · kadın emeğinin mahalle pazarı${LEGAL_FOOTER ? `<br>${esc(LEGAL_FOOTER)}` : ""}</div>
 </td></tr></table></body></html>`;
 }
 

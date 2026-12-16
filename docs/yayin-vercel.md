@@ -27,10 +27,12 @@ npx supabase secrets set SITE_URL=https://femoria-xxxx.vercel.app --remote=hxikk
 Yayındaki adreste: kayıt/giriş, ürün ekleme, sohbet, sepet → iyzico (sandbox) ödeme → siparişlerim. Ödeme sonrası dönüşün yayındaki adrese geldiğini kontrol edin.
 
 ## 4. Arama motorlarından gizli
-`vercel.json` içinde `X-Robots-Tag: noindex, nofollow` başlığı var; yani bu test yayını Google'da çıkmaz. **Gerçek açılışta bu başlığı silin.**
+`vercel.json` içinde `X-Robots-Tag: noindex, nofollow` başlığı var; yani bu test yayını Google'da çıkmaz. **Gerçek açılışta (avukat onayı ve checklist sonrası) bu başlığı silin** (kontrol listesi §10). `_headers`/`serve.json` aynı başlığı taşımaz; yalnız `vercel.json` kullanılır.
 
 ## Gerçek açılıştan önce
-- İşletme bilgileri: `js/config.js` içindeki `LEGAL` (firma, adres, e-posta, vergi no), `SECURITY.md` ve `js/kvkk.js` içindeki iletişim e-postası.
-- Avukat ve mali müşavir görüşü (yasal metinler, vergi).
-- iyzico canlı anahtarları (`IYZICO_BASE_URL=https://api.iyzipay.com`) ve sandbox anahtarlarının yenilenmesi.
+**Tam ve sıralı liste: [canliya-gecis-kontrol-listesi.md](canliya-gecis-kontrol-listesi.md)** (şirket/vergi, iyzico canlı, alan adı, Resend, Supabase ayarları, yedek, avukat, test matrisi, ilk gün, geri alma). Risk özeti: [lansman-risk-tablosu.md](lansman-risk-tablosu.md). Kısaca:
+- İşletme bilgileri tek yerde: `js/config.js` içindeki `LEGAL` (unvan, adres, vergi/MERSİS, telefon, destek/KVKK/güvenlik e-postası). Doldurunca yasal sayfalar, KVKK metni ve destek sayfası kendiliğinden güncellenir. `SECURITY.md` içindeki e-posta ise statik metindir, elle değiştirin.
+- Avukat ve mali müşavir görüşü (yasal metinler, vergi): [yasal-metinler-taslak-notu.md](yasal-metinler-taslak-notu.md).
+- iyzico canlı anahtarları ve `IYZICO_BASE_URL=https://api.iyzipay.com` (kodda gömülü sandbox adresi yoktur; yalnız ortam değişkeni tanımsızsa varsayılan sandbox'tır).
+- Ortam adı otomatik: `localhost`, `*.vercel.app` = test; kendi alan adınız = canlı. Bakım ekranı gerekirse `js/config.js → MAINTENANCE.on = true`.
 - Kalan maddeler için `docs/guvenlik-kontrol-listesi.md`.

@@ -5,7 +5,8 @@ import { reportError } from "../errors.js";
 import { h, loading, emptyState, toast, icon, withIcon, formatPrice, safePaymentUrl } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
-import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCouponCheckout, startOfferCheckout, getCustomOffer, startOrderCheckout, getPayableOrder, track } from "../api.js";
+import { getProductsByIds, sellerInfo, acceptedOffers, photoUrl, startCouponCheckout, startOfferCheckout, getCustomOffer, startOrderCheckout, getPayableOrder, track, recordConsent } from "../api.js";
+import { LEGAL_VERSION } from "../legal.js";
 import { offerTotal, shippingText, leftText } from "../offers.js";
 import { breadcrumb, emptyBlock, checkoutSteps, hideBarOnKeyboard } from "../components.js";
 import { cartItems } from "../cart.js";
@@ -177,7 +178,7 @@ export default async function render(root, { query = {} } = {}) {
   }
   const focusField = (id) => { const el = document.getElementById(id); el?.focus(); el?.scrollIntoView?.({ block: "center", behavior: "smooth" }); };
   function validateLegal() {
-    setErr("legal-ok", legalOk ? "" : "Devam etmek için sözleşmeyi ve iade koşullarını onaylamanız gerekiyor.");
+    setErr("legal-ok", legalOk ? "" : "Devam etmek için ön bilgilendirme formunu, sözleşmeyi ve iade koşullarını onaylamanız gerekiyor.");
     if (!legalOk) focusField("legal-ok");
     return legalOk;
   }
@@ -218,7 +219,7 @@ export default async function render(root, { query = {} } = {}) {
     h("div", {},
       h("label", { class: "flex items-start gap-3 p-3.5 min-h-[48px] rounded-none bg-surface border border-line cursor-pointer text-sm text-ink/90 leading-snug [&_a]:text-wine [&_a]:underline" },
         h("input", { type: "checkbox", id: "legal-ok", class: "w-6 h-6 mt-0 accent-wine shrink-0", "aria-required": "true", onchange: (e) => { legalOk = e.target.checked; if (legalOk) setErr("legal-ok", ""); } }),
-        h("span", {}, h("a", { href: "#/yasal/mesafeli-satis", target: "_blank", rel: "noopener" }, "Ön bilgilendirme ve mesafeli satış sözleşmesini"), " ve ", h("a", { href: "#/yasal/iade-politikasi", target: "_blank", rel: "noopener" }, "iade koşullarını"), " okudum, kabul ediyorum.")),
+        h("span", {}, h("a", { href: "#/yasal/on-bilgilendirme", target: "_blank", rel: "noopener" }, "Ön bilgilendirme formunu"), ", ", h("a", { href: "#/yasal/mesafeli-satis", target: "_blank", rel: "noopener" }, "mesafeli satış sözleşmesini"), " ve ", h("a", { href: "#/yasal/iade-politikasi", target: "_blank", rel: "noopener" }, "iade koşullarını"), " okudum, kabul ediyorum.")),
       fieldErr("legal-ok")),
     h("a", { href: "#/yasal/iade-politikasi", target: "_blank", rel: "noopener", class: "inline-flex items-center gap-2 min-h-[48px] text-sm font-semibold text-wine underline" }, icon("receipt", 16), "İade ve cayma hakkı bilgisi"),
     err,
@@ -265,6 +266,11 @@ export default async function render(root, { query = {} } = {}) {
       track("checkout_started", { items: lines.length, total });
       const payUrl = safePaymentUrl(res.payment_page_url); // yalnız iyzico'ya (https) yönlendir
       if (!payUrl) throw new Error("Ödeme sayfası açılamadı. Lütfen yeniden deneyin.");
+      // Onay kaydı (hangi sürüm, ne zaman): en çok 2 sn beklenir, başarısızlık ödemeyi engellemez
+      await Promise.race([
+        Promise.all(["on_bilgilendirme", "mesafeli_satis", "iade"].map((k) => recordConsent(k, LEGAL_VERSION, res.checkout_id))),
+        new Promise((r) => setTimeout(r, 2000)),
+      ]);
       location.href = payUrl; // iyzico ödeme sayfası
     } catch (e2) {
       reportError(e2, { ctx: "odeme" });
