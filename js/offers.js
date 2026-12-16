@@ -2,7 +2,7 @@
 // Sunucu kuralları migration 20261206000027'dedir (custom_offers + create_offer / withdraw_offer / reject_offer);
 // buradaki denetimler yalnız kullanıcıya erken ve anlaşılır geri bildirim içindir, güvenlik sunucudadır.
 import { h, toast, sheet, ask, icon, formatPrice, shieldCheck } from "./ui.js";
-import { COMMISSION_RATE } from "./config.js";
+import { COMMISSION_RATE, paymentsEnabled } from "./config.js";
 import { createOffer, withdrawOffer, rejectOffer, track } from "./api.js";
 import { navigate } from "./router.js";
 

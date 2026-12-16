@@ -2,6 +2,7 @@
 //  1) profil: ad + tanıtım + fotoğraf   2) ödeme hesabı bağlı   3) en az bir ürün   4) mağaza bağlantısı paylaşıldı
 // Hepsi bitince kutlama kartı gösterilir; "Kapat" ile kalıcı kapanır (localStorage, try/catch).
 import { h, icon } from "./ui.js";
+import { paymentsEnabled } from "./config.js";
 import { state, LS } from "./store.js";
 import { wasShared } from "./share-card.js";
 
@@ -33,9 +34,9 @@ export function journeyCard({ productCount }) {
       // Fotoğraf eksikse profil sayfasındaki fotoğraf düğmesini aç; yoksa tanıtım düzenleyiciye git
       href: gaps.length === 1 && gaps[0] === "fotoğraf" ? null : "#/ayarlar?bolum=magaza",
       click: gaps.length === 1 && gaps[0] === "fotoğraf" ? () => document.querySelector('[aria-label="Profil fotoğrafını değiştir"]')?.click() : null },
-    { done: !!state.profile.payout_ready, title: "Ödeme hesabınızı bağlayın",
+    paymentsEnabled() ? { done: !!state.profile.payout_ready, title: "Ödeme hesabınızı bağlayın",
       sub: state.profile.payout_ready ? "Alıcılar kartla ödeme yapabiliyor." : "Alıcılar kartla ödeme yapabilsin.",
-      label: "Ödeme hesabımı bağla", href: "#/odeme-hesabi" },
+      label: "Ödeme hesabımı bağla", href: "#/odeme-hesabi" } : null,
     { done: (productCount || 0) > 0, title: "İlk ürününüzü yükleyin",
       sub: (productCount || 0) > 0 ? "Ürününüz yüklendi." : "Fotoğrafını çekin, gerisini birlikte hazırlarız.",
       label: "Ürün yükle", href: "#/sat" },
@@ -43,7 +44,7 @@ export function journeyCard({ productCount }) {
       sub: wasShared() ? "Bağlantınızı paylaştınız." : "Tanıdıklarınız ürünlerinizi görsün.",
       label: "Mağazamı paylaş", href: null,
       click: () => document.getElementById("magaza-paylas")?.scrollIntoView({ behavior: "smooth", block: "center" }) },
-  ];
+  ].filter(Boolean);
   const n = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done);
 

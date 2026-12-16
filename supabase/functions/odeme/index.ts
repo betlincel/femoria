@@ -556,6 +556,11 @@ Deno.serve(withCors(async (req) => {
   if (await limited(user.id, String(body.mode ?? ""))) return fail("Çok sık işlem yaptınız. Biraz bekleyip tekrar deneyin.", 429);
 
   try {
+    if (body.mode === "checkout" || body.mode === "offer_checkout" || body.mode === "order_checkout" || body.mode === "payout_setup") {
+      // Vitrin modu: veritabanındaki app_flags.payments_enabled kapalıysa yeni ödeme / ödeme hesabı açılmaz (docs/vitrin-modu.md)
+      const { data: on } = await admin().rpc("payments_enabled");
+      if (on !== true) return fail("Kartla ödeme şu an kapalı. Siparişinizi satıcıya gönderebilirsiniz.", 403);
+    }
     if (body.mode === "checkout" || body.mode === "offer_checkout" || body.mode === "order_checkout") {
       const blocked = await suspendedGuard(user.id);
       if (blocked) return blocked;

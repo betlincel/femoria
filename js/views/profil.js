@@ -1,4 +1,5 @@
 // Profil — tek hesap: alıcı ve satıcı. "Sattıklarım" / "Aldıklarım" + "Kazancım".
+import { paymentsEnabled } from "../config.js";
 import { h, loading, emptyState, formatPrice, monthsSince, toast, prepareImage, icon, withIcon, safeImageUrl, imageFileProblem } from "../ui.js";
 import { state, updateProfile, signOut } from "../store.js";
 import { isAdmin, myEarnings, myProducts, myPurchasesNet, userBadges, uploadAvatar, moderationNotes } from "../api.js";
@@ -47,9 +48,9 @@ function linkList() {
       row("#/favoriler?sekme=saticilar", "users", "Takip ettiklerim", "Takip ettiğiniz satıcılar")) : null,
     state.user ? group("Satış",
       row("#/siparislerim?sekme=satislarim", "receipt", "Satışlarım", "Gelen siparişler"),
-      row("#/kazanclarim", "receipt", "Kazançlarım / Hakediş", "Ne zaman yatar, sipariş sipariş"),
-      row("#/kuponlarim", "tag", "Kuponlarım", "İndirim kodları ve ilk sipariş indirimi"),
-      row("#/odeme-hesabi", "wallet", "Ödeme hesabım", state.profile?.payout_ready ? "Kartla ödeme alıyorsunuz" : needsPayout() ? null : "Online satış için", needsPayout() ? { badge: payoutBadge("Açın") } : {}),
+      paymentsEnabled() ? row("#/kazanclarim", "receipt", "Kazançlarım / Hakediş", "Ne zaman yatar, sipariş sipariş") : null,
+      paymentsEnabled() ? row("#/kuponlarim", "tag", "Kuponlarım", "İndirim kodları ve ilk sipariş indirimi") : null,
+      paymentsEnabled() ? row("#/odeme-hesabi", "wallet", "Ödeme hesabım", state.profile?.payout_ready ? "Kartla ödeme alıyorsunuz" : needsPayout() ? null : "Online satış için", needsPayout() ? { badge: payoutBadge("Açın") } : {}) : null,
       row(`#/magaza/${state.user.id}`, "bag", "Mağazamı gör"),
       adminSlot) : null,
     group("Hesap ve yardım",

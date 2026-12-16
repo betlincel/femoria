@@ -183,3 +183,7 @@ Her satırı **gerçek cihazda** (emülatör değil) deneyin; hata bulursanız n
 - ☐ İzleme/uyarılar ve nöbetçi hazır.
 
 > Bir madde bu belgedeki bilgiyle çelişiyorsa **gerçeği Supabase/iyzico/Vercel panelleri belirler**; sonra bu belgeyi düzeltin.
+
+
+## Vitrin modu (ödeme kapalı yayın)
+Şirket/iyzico canlı hazır değilse site ödemesiz açılır; ayrıntı ve ödemeyi açma adımları: `docs/vitrin-modu.md` (migration 46 çalıştırılır, `odeme` fonksiyonu yeniden deploy edilir).

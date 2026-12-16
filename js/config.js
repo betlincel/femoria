@@ -53,6 +53,28 @@ export const APP_ENV = (() => {
   } catch { return "test"; }
 })();
 
+// ---------------------------------------------------------------------------------------------
+// VİTRİN MODU (ödeme kapalı). Şirket / iyzico canlı hesabı hazır olana dek false kalır:
+//   • Sepet ve ürün sayfası "kartla öde" yerine "Siparişi gönder" (satıcıya sipariş talebi, ödeme teslimde) çalışır.
+//   • Satıcılardan ödeme hesabı (IBAN) istenmez; ilan yayınlamaları serbesttir.
+//   • Kart, kupon, "Kartla öde" düğmeleri ve ödeme hesabı hatırlatmaları gizlenir.
+// Ödemeyi açmak için İKİ yer değişir (docs/vitrin-modu.md): bu bayrağı true yapın VE veritabanında
+//   update app_flags set value = true where key = 'payments_enabled';
+// Test sitelerinde (localhost, *.vercel.app) kendi denemeniz için adrese ?odeme=1 ekleyerek ödemeyi geçici açabilirsiniz
+// (bu yalnız sizin tarayıcınızı etkiler; sunucu bayrağı kapalıysa ödeme yine reddedilir).
+// ---------------------------------------------------------------------------------------------
+export const PAYMENTS_ENABLED = false;
+export const paymentsEnabled = () => {
+  if (PAYMENTS_ENABLED) return true;
+  if (APP_ENV !== "test") return false;
+  try {
+    const q = new URLSearchParams(location.search).get("odeme");
+    if (q === "1") sessionStorage.setItem("femoria:odeme", "1");
+    if (q === "0") sessionStorage.removeItem("femoria:odeme");
+    return sessionStorage.getItem("femoria:odeme") === "1";
+  } catch { return false; }
+};
+
 // Bakım modu: true yapıp yeniden yayınlayınca site yerine bakım sayfası görünür (yönetici girişi dahil hiçbir sayfa açılmaz).
 // Veritabanı geçişi / kesintili iş için. Rollback: Vercel'de önceki dağıtıma dönmek de yeterlidir.
 export const MAINTENANCE = { on: false, message: "Femoria kısa bir bakımda. Birazdan yeniden buradayız; anlayışınız için teşekkürler.", until: "" };

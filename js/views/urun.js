@@ -16,7 +16,7 @@ import { starsText } from "./magaza.js";
 import { openLightbox } from "../lightbox.js";
 import { sellerStats, productReviewsV2, reviewRatingDist, setFollow, sellerResponseMinutes, firstOrderOffer } from "../api.js";
 import { reviewsPanel } from "../reviews.js";
-import { COMMISSION_RATE } from "../config.js";
+import { COMMISSION_RATE, paymentsEnabled } from "../config.js";
 import { shareCard } from "../share-card.js";
 
 const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine active:scale-90 transition-all [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_.icon]:w-5 [&_.icon]:h-5";
@@ -91,7 +91,7 @@ export default async function render(root, { params: [id] }) {
   const drop = sold ? null : priceDrop(p);
   // Satıcının herkese açık "ilk sipariş" indirimi varsa küçük rozet (KOD gösterilmez; sepette otomatik uygulanır)
   const firstOffer = h("div", { hidden: true, "data-first-order": "" });
-  if (!sold && state.user?.id !== p.seller_id) {
+  if (paymentsEnabled() && !sold && state.user?.id !== p.seller_id) {
     firstOrderOffer(p.seller_id).then((o) => {
       if (!o) return;
       const what = o.type === "yuzde" ? `%${Number(o.value)}` : formatPrice(o.value);
@@ -122,7 +122,7 @@ export default async function render(root, { params: [id] }) {
       placeText ? chip("map-pin", placeText) : null,
       chip(null, cat.name)));
 
-  const online = !!seller.payout_ready;
+  const online = paymentsEnabled() && !!seller.payout_ready;
   const elden = p.delivery === "elden";
   const stripItem = (ic, title, text, attrs = {}) => h(attrs.href || attrs.onclick ? (attrs.href ? "a" : "button") : "div", { class: "flex items-start gap-2.5 min-w-0 bg-white p-3 text-left", ...attrs },
     h("span", { class: "text-wine shrink-0 mt-0.5" }, icon(ic, 18)),
