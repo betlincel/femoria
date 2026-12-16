@@ -2,6 +2,7 @@
 // altta klavyeye uyumlu yazma alanı. Hazır cümle çipleri, sesli mesaj + yazıya çevirme, sipariş kartı ("Anlaştık"),
 // telefon/IBAN kalkanı, güvenli buluşma önerisi, tek dokunuşla şikayet/engelle.
 import { h, toast, sheet, ask, micButton, clockTime, formatPrice, shieldCheck, emptyState, loading, icon, withIcon, safeImageUrl } from "../ui.js";
+import { paymentsEnabled } from "../config.js";
 import { state } from "../store.js";
 import {
   getConversation, sendMessage, sendVoiceMessage, voiceUrl, transcribeVoice, markRead, subscribeConversation,
@@ -106,7 +107,7 @@ export default async function render(root, { params: [id] }) {
 
   const chip = "inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-wine/30 bg-white px-3.5 text-sm font-semibold text-wine active:bg-wine-soft";
   const quick = h("div", { class: "no-scrollbar flex shrink-0 gap-2 overflow-x-auto bg-white px-3 md:px-[max(12px,calc(50%_-_288px))] pb-1 pt-2", role: "group", "aria-label": "Hazır mesajlar" },
-    role === "seller" && !product.deleted ? h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: offerFlow }, icon("tag", 16), "Teklif hazırla") : null,
+    role === "seller" && !product.deleted && paymentsEnabled() ? h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: offerFlow }, icon("tag", 16), "Teklif hazırla") : null,
     product.deleted ? null : h("button", { type: "button", class: chip.replace("bg-white", "").replace("text-wine", "").replace("active:bg-wine-soft", "") + " border-wine bg-wine text-white active:bg-wine-hover", onclick: orderSheet }, icon("receipt", 16), "Sipariş kartı"),
     QUICK[role].map((q) => h("button", { type: "button", class: chip, onclick: () => send(q, "hazir") }, q)));
 
@@ -186,8 +187,8 @@ export default async function render(root, { params: [id] }) {
     const payable = !product.deleted && o.payment_status === "yok" && ["teklif", "anlasildi"].includes(o.status) && o.seller_agreed
       && ["elden", "kargo"].includes(o.delivery) && Number(o.unit_price) * o.quantity >= 1;
     const cardPay = role === "buyer"
-      ? (payable && other.payout_ready ? h("a", { class: btnMain, href: `#/odeme?siparis=${o.id}` }, icon("wallet", 20), "Kartla öde") : null)
-      : (o.payment_status === "yok" && ["teklif", "anlasildi"].includes(o.status) && state.profile?.payout_ready
+      ? (payable && paymentsEnabled() && other.payout_ready ? h("a", { class: btnMain, href: `#/odeme?siparis=${o.id}` }, icon("wallet", 20), "Kartla öde") : null)
+      : (o.payment_status === "yok" && ["teklif", "anlasildi"].includes(o.status) && paymentsEnabled() && state.profile?.payout_ready
         ? h("p", { class: "flex gap-2 rounded-xl bg-wine-soft p-3 text-[13px] leading-snug text-ink" }, h("span", { class: "shrink-0 text-wine" }, icon("wallet", 18)), "Alıcı kartla ödeyebilir. Para, teslim onayına kadar güvende bekler.") : null);
     if (o.payment_status === "odendi" || o.payment_status === "iade") {
       // Online ödenmiş sipariş: kargo, teslim onayı ve iade "Siparişlerim"den yönetilir
@@ -357,7 +358,7 @@ export default async function render(root, { params: [id] }) {
   async function offerFlow() {
     if (product.deleted) return;
     if (openOffer()) return toast("Bu sohbette açık bir teklifiniz var. Yenisini hazırlamak için önce onu geri çekin.");
-    if (!state.profile?.payout_ready) {
+    if (paymentsEnabled() && !state.profile?.payout_ready) {
       if (await ask("Önce ödeme hesabınızı tanımlayın", "Alıcı teklifi kabul edince ödemeyi size aktarabilmemiz için ödeme hesabınız (IBAN) gerekiyor. Birkaç dakikanızı alır.", "Ödeme hesabına git", "Şimdi değil")) navigate("/odeme-hesabi");
       return;
     }

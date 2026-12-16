@@ -6,7 +6,7 @@ import { myPayoutAccount, setupPayout, recordConsent } from "../api.js";
 import { LEGAL_VERSION } from "../legal.js";
 import { breadcrumb } from "../components.js";
 import { navigate, requireAuth } from "../router.js";
-import { COMMISSION_RATE } from "../config.js";
+import { COMMISSION_RATE, paymentsEnabled } from "../config.js";
 
 // Sunucudaki zamanlayıcıyla aynı süreler (siparislerim.js: SHIP_DAYS, CONFIRM_DAYS)
 const SHIP_DAYS = 5, CONFIRM_DAYS = 7;
@@ -22,6 +22,7 @@ function friendly(e) {
 
 export default async function render(root) {
   if (!requireAuth("/odeme-hesabi")) return;
+  if (!paymentsEnabled()) { toast("Ödeme hesabı şimdilik gerekmiyor. Ürünlerinizi doğrudan yayınlayabilirsiniz."); return navigate("/sat"); }
   root.className = "app app-wide";
   root.append(h("div", { class: "tw-scope hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Profilim", "#/profil"], ["Ödeme hesabım"])),
     h("h1", { class: "tw-scope font-display text-2xl sm:text-3xl font-semibold text-ink mb-3" }, "Ödeme hesabım"));

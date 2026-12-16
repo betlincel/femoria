@@ -14,6 +14,7 @@ import { requireAuth, navigate } from "../router.js";
 import { remindButton } from "../payout-nudge.js";
 import { shelf, shelfHost, recentlyViewed, byCategories, bySellers } from "../discover.js";
 import { couponState, couponBox } from "../coupon.js";
+import { paymentsEnabled } from "../config.js";
 
 export default async function render(root) {
   const countEl = h("p", { class: "text-base text-muted tabular-nums m-0" });
@@ -75,7 +76,7 @@ export default async function render(root) {
   const deliveryOf = (it) => (it.delivery === "ikisi" ? it.choice || "elden" : it.delivery || "elden");
   const unitOf = (it) => (offers[it.id] ? Number(offers[it.id].amount) : Number(it.price));
   // Online ödenebilir mi? (satıcı iyzico hesabını bağladıysa)
-  const payable = (it) => !problemOf(it) && !!info[it.seller_id]?.payout_ready;
+  const payable = (it) => paymentsEnabled() && !problemOf(it) && !!info[it.seller_id]?.payout_ready;
 
   const iconBtn = "w-11 h-11 rounded-full flex items-center justify-center hover:bg-surface active:scale-90 transition-transform disabled:opacity-40 disabled:hover:bg-transparent";
   function itemRow(it) {
@@ -123,7 +124,7 @@ export default async function render(root) {
   // Kartla ödeme almayan satıcıya tek dokunuşla hatırlatma (günde en fazla bir kez; sohbet varsa oraya yazılır)
   function remindRow(sellerId, list) {
     const it = list.find((i) => !problemOf(i) && !payable(i));
-    if (!it || !Object.keys(info).length || !sellerId || sellerId === "?") return null;
+    if (!paymentsEnabled() || !it || !Object.keys(info).length || !sellerId || sellerId === "?") return null;
     const btn = remindButton({ sellerId, productId: it.id });
     return h("div", { class: "px-4 py-3 border-t border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-2" },
       h("span", { class: "text-sm text-muted min-w-0 flex-1 basis-48" }, "Kartla ödemek istiyorsanız satıcıya haber verebilirsiniz."), btn);

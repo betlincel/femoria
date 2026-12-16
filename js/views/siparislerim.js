@@ -2,6 +2,7 @@
 // Alıcı: kargoyu takip eder, "Teslim aldım" der (para satıcıya geçer), puan verir; kargodan önce iptal edebilir.
 // Satıcı: kargo firması + takip numarasını girer (ya da elden teslime hazır der); teslimden önce iptal edebilir.
 import { reportError } from "../errors.js";
+import { paymentsEnabled } from "../config.js";
 import { h, loading, emptyState, toast, icon, withIcon, formatPrice, ask, sheet } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
@@ -102,7 +103,7 @@ export default async function render(root, { query }) {
     if (!orders.length) {
       list.replaceChildren(h("div", { class: "rounded-2xl bg-surface border border-line p-6 sm:p-10" },
         asSeller
-          ? emptyBlock("package", "Henüz online satışınız yok", "Kartla ödeme almak için ödeme hesabınızı açın; kartla ödenen siparişler burada görünür. Elden anlaşılan siparişler sohbetinizde durur.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla"))
+          ? (paymentsEnabled() ? emptyBlock("package", "Henüz online satışınız yok", "Kartla ödeme almak için ödeme hesabınızı açın; kartla ödenen siparişler burada görünür. Elden anlaşılan siparişler sohbetinizde durur.", h("a", { class: B_P, href: "#/odeme-hesabi" }, "Ödeme hesabımı bağla")) : emptyBlock("package", "Henüz siparişiniz yok", "Alıcılar ürünlerinize sipariş gönderdiğinde burada ve sohbetlerinizde görünür.", h("a", { class: B_P, href: "#/sat" }, "Ürün ekleyin")))
           : emptyBlock("bag", "Henüz online siparişiniz yok", "Beğendiğiniz ürünleri sepete ekleyip güvenle ödeyebilirsiniz.", h("a", { class: B_P, href: "#/urunler" }, "Ürünlere göz atın"))));
       return;
     }

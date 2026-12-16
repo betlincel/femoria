@@ -2,6 +2,7 @@
 // Kart bilgileri Femoria'ya gelmez; iyzico'nun sayfasında girilir. Para, alıcı ürünü teslim aldığını
 // onaylayana kadar iyzico'da bekler (emanet), sonra satıcıya geçer.
 import { reportError } from "../errors.js";
+import { paymentsEnabled } from "../config.js";
 import { h, loading, emptyState, toast, icon, withIcon, formatPrice, safePaymentUrl } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state, LS } from "../store.js";
@@ -10,7 +11,7 @@ import { LEGAL_VERSION } from "../legal.js";
 import { offerTotal, shippingText, leftText } from "../offers.js";
 import { breadcrumb, emptyBlock, checkoutSteps, hideBarOnKeyboard } from "../components.js";
 import { cartItems } from "../cart.js";
-import { requireAuth } from "../router.js";
+import { requireAuth, navigate } from "../router.js";
 import { loadProvinces } from "../tr-locations.js";
 import { couponState, couponBox } from "../coupon.js";
 
@@ -19,6 +20,7 @@ const FIELD = "w-full min-h-[52px] px-4 rounded-none border border-line bg-white
 export default async function render(root, { query = {} } = {}) {
   const offerId = /^[0-9a-f-]{36}$/i.test(query.teklif || "") ? query.teklif : null; // özel sipariş teklifiyle ödeme
   const orderId = !offerId && /^[0-9a-f-]{36}$/i.test(query.siparis || "") ? query.siparis : null; // sohbet sipariş kartını kartla öde
+  if (!paymentsEnabled()) { toast("Kartla ödeme şu an kapalı. Siparişinizi satıcıya gönderebilirsiniz."); return navigate("/sepet"); }
   if (!requireAuth(offerId ? `/odeme?teklif=${offerId}` : orderId ? `/odeme?siparis=${orderId}` : "/odeme")) return;
   const body = h("div", {}, loading());
   const bar = h("div", { class: "tw-scope buybar fixed left-0 right-0 bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 z-30 lg:hidden", hidden: true });

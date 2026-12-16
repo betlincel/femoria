@@ -1,6 +1,7 @@
 // Mağaza — satıcının herkese açık sayfası: tanıtım, puan, takipçi, satış sayısı, ürünleri ve yorumları.
 import { h, loading, emptyState, toast, icon, withIcon, monthsSince, safeImageUrl } from "../ui.js";
 import { state } from "../store.js";
+import { paymentsEnabled } from "../config.js";
 import { sellerStore, sellerReviewsV2, reviewRatingDist, setFollow, track } from "../api.js";
 import { reviewsPanel } from "../reviews.js";
 import { productGrid, breadcrumb, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
@@ -135,7 +136,7 @@ export default async function render(root, { params: [id] }) {
           s.rating ? h("span", { class: "inline-flex items-center gap-1" }, starsText(s.rating), ` ${String(s.rating).replace(".", ",")} (${s.review_count} yorum)`) : h("span", {}, "Henüz puanı yok"),
           h("span", {}, months > 0 ? `${months} aydır Femoria'da` : "Femoria'ya yeni katıldı"),
           p.email_verified || p.phone_verified ? h("span", { class: "inline-flex items-center gap-1 text-[#275633] font-medium" }, icon("shield-check", 14), "Doğrulanmış") : null,
-          p.payout_ready ? h("span", { class: "inline-flex items-center gap-1 text-wine font-medium" }, icon("lock", 14), "Güvenli ödeme") : null),
+          paymentsEnabled() && p.payout_ready ? h("span", { class: "inline-flex items-center gap-1 text-wine font-medium" }, icon("lock", 14), "Güvenli ödeme") : null),
         p.bio ? h("p", { class: "mt-3 text-[15px] text-ink/90 leading-relaxed break-words m-0" }, p.bio)
           : mine ? h("a", { class: "mt-3 inline-flex items-center gap-1.5 min-h-[44px] text-sm font-semibold text-wine", href: "#/ayarlar?bolum=magaza" }, ...withIcon("pencil", "Mağazanıza kısa bir tanıtım yazın (Ayşe Abla yardımcı olur)")) : null,
         h("div", { class: "mt-3 flex divide-x divide-line rounded-xl bg-surface border border-line" },

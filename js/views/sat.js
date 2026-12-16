@@ -7,7 +7,7 @@
 import { h, toast, micButton, prepareImage, formatPrice, canListen, ask, sheet, icon, speak, tidyTitle, tidyText, recompressImage, urlToDataUrl, imageFileProblem } from "../ui.js";
 import { state, LS } from "../store.js";
 import { payoutCard } from "../payout-nudge.js";
-import { COMMISSION_RATE } from "../config.js";
+import { COMMISSION_RATE, paymentsEnabled } from "../config.js";
 import { matchCategory, groupSlugOf } from "../categories-data.js";
 import { getCategories, categoryTree, priceSuggestion, publishProduct, updateProduct, getProduct, hasStock, photoUrl, askAssistant, track, editPhotoWithAI, requestProductReview } from "../api.js";
 import { AI_NOTE, BG_STYLES, hasAiNote, stripAiNote, withAiNote } from "../ai-images.js";
@@ -621,7 +621,7 @@ export default async function render(root, { query = {} } = {}) {
     if (!requireAuth("/sat")) return; // giriş sonrası buraya dönülür ve otomatik yayınlanır
     // Ürün satışa çıkmadan önce ödeme hesabı (IBAN) zorunlu: alıcı kartla ödeyebilsin, para size ulaşsın.
     // Taslak saklı kalır; hesap bağlanınca bu sayfaya dönülür ve ürün kendiliğinden yayınlanır.
-    if (state.profile && !state.profile.payout_ready) {
+    if (paymentsEnabled() && state.profile && !state.profile.payout_ready) {
       const go = await ask("Önce ödeme hesabınızı bağlayın", PAYOUT_ASK_TEXT, "Ödeme hesabımı bağla", "Şimdi değil");
       if (!go) { draft.publishAfterLogin = null; save(); return; }
       return navigate("/odeme-hesabi?next=%2Fsat");

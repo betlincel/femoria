@@ -3,12 +3,13 @@
 import { h, icon, toast } from "./ui.js";
 import { state, LS } from "./store.js";
 import { requireAuth } from "./router.js";
+import { paymentsEnabled } from "./config.js";
 import { startConversation, sendMessage } from "./api.js";
 
 const HREF = "#/odeme-hesabi";
 
 /** Giriş yapmış satıcının ödeme hesabı henüz açık değil mi? (profil yüklenmediyse susar) */
-export const needsPayout = () => !!state.user && !!state.profile && !state.profile.payout_ready;
+export const needsPayout = () => paymentsEnabled() && !!state.user && !!state.profile && !state.profile.payout_ready;
 
 /** Başarı ekranı vb. için kart + düğme */
 export function payoutCard({ title = "Kartla ödeme almak için ödeme hesabınızı açın", text = "Alıcılar şimdilik ödemeyi teslimde yapıyor. Hesabınızı bir kez açın; alıcılar ürününüzü doğrudan kartla satın alabilsin." } = {}) {
