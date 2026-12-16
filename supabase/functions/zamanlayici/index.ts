@@ -139,7 +139,7 @@ async function sendPushes(log: string[]) {
 // 6) E-postalar
 // Tür → kategori: SQL'deki notification_category() ile aynı olmalı
 const categoryOf = (kind: string) =>
-  ({ mesaj: "mesaj", teklif: "teklif", ozel_teklif: "teklif", fiyat_dustu: "fiyat", oneri: "oneri", takip_urun: "oneri", hos_geldin: "hesap", yonetici_sorun: "yonetim", degerlendirme_istegi: "siparis", yorum_yaniti: "siparis" } as Record<string, string>)[kind] ?? "siparis";
+  ({ mesaj: "mesaj", teklif: "teklif", ozel_teklif: "teklif", fiyat_dustu: "fiyat", oneri: "oneri", takip_urun: "oneri", hos_geldin: "hesap", davet_katildi: "hesap", yonetici_sorun: "yonetim", degerlendirme_istegi: "siparis", yorum_yaniti: "siparis" } as Record<string, string>)[kind] ?? "siparis";
 // Kullanıcı kapatsa da giden işlemsel/güvenlik iletileri: SQL'deki notification_mandatory() ile aynı
 const MANDATORY = new Set(["iptal", "sorun", "odeme_hesabi", "ilan", "yonetici_sorun"]);
 // Doğrulanmamış adrese gönderilmeyenler (başkası adına kayıt yapılıp spam gönderilmesin)

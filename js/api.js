@@ -1135,3 +1135,25 @@ export async function orderForTracking(orderId) {
   ]);
   return { ...o, other_name: names[otherId] || "Komşu", review: review || null };
 }
+
+// ---------- Davet / satıcı kazanımı (migration 20261206000043) ----------
+/** Kayıt sonrası davet kodunu uygular. Sunucu geçersiz kodu, kendi kodunu ve ikinci kullanımı sessizce yok sayar; davet edenin kimliği dönmez. */
+export async function applyReferral(code) {
+  need();
+  await supabase.rpc("apply_referral", { p_code: code }).then(ok);
+}
+
+/** Davetimle katılanların YALNIZ sayısı. */
+export async function referralCount() {
+  need();
+  return Number(await supabase.rpc("referral_count").then(ok)) || 0;
+}
+
+/** Kaldırılmamış ürün sayısım (ana sayfadaki "Siz de satın" kartı için hafif sorgu). */
+export async function myProductCount() {
+  need();
+  const { count, error } = await supabase.from("products").select("id", { count: "exact", head: true })
+    .eq("seller_id", state.user.id).neq("status", "kaldirildi");
+  if (error) throw error;
+  return count || 0;
+}

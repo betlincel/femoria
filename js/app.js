@@ -43,6 +43,7 @@ route(/^\/rehber$/, "rehber", () => import("./views/rehber.js"), "medium");
 route(/^\/yazilar(?:\/([\w-]+))?$/, "yazilar", () => import("./views/yazilar.js"), "wide");
 route(/^\/fiyat-hesaplayici$/, "yazilar", () => import("./views/fiyat-hesaplayici.js"), "wide");
 route(/^\/giris$/, "giris", () => import("./views/giris.js"), "narrow");
+route(/^\/kayit$/, "giris", () => import("./views/giris.js"), "narrow"); // davet bağlantısı kısa adresi: #/kayit?davet=KOD
 route(/^\/sifre-yenile$/, "giris", () => import("./views/sifre.js"), "narrow");
 // Eski adres (bildirim/e-posta/yer imi): yeni sayfaya yönlendir
 route(/^\/kazanc$/, "profil", async () => ({ default: async () => navigate("/kazanclarim", { replace: true }) }), "narrow");

@@ -10,7 +10,7 @@ const PAGE = 30;
 const KIND_ICON = {
   yeni_siparis: "package", kargoda: "truck", odeme_onaylandi: "wallet", iptal: "alert", sorun: "flag", yonetici_sorun: "flag",
   kargo_hatirlatma: "truck", onay_hatirlatma: "check", teklif: "tag", ozel_teklif: "tag", mesaj: "message", fiyat_dustu: "heart",
-  hos_geldin: "sparkles", odeme_hesabi: "shield-check", odeme_hatirlatma: "wallet", ilan: "megaphone", oneri: "sparkles", takip_urun: "users", degerlendirme_istegi: "star", yorum_yaniti: "message",
+  hos_geldin: "sparkles", odeme_hesabi: "shield-check", odeme_hatirlatma: "wallet", ilan: "megaphone", oneri: "sparkles", takip_urun: "users", degerlendirme_istegi: "star", yorum_yaniti: "message", davet_katildi: "users",
 };
 // Süzgeç çipleri: tür listesi (null = hepsi). Listede olmayan yeni türler yalnız "Hepsi"nde görünür.
 const FILTERS = [

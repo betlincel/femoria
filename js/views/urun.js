@@ -17,6 +17,7 @@ import { openLightbox } from "../lightbox.js";
 import { sellerStats, productReviewsV2, reviewRatingDist, setFollow, sellerResponseMinutes, firstOrderOffer } from "../api.js";
 import { reviewsPanel } from "../reviews.js";
 import { COMMISSION_RATE } from "../config.js";
+import { shareCard } from "../share-card.js";
 
 const CIRCLE = "inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-ink shadow-md hover:text-wine active:scale-90 transition-all [&.is-fav]:text-wine [&.is-fav_svg]:fill-wine [&_.icon]:w-5 [&_.icon]:h-5";
 const SECTION = "group border-t border-line first:border-t-0";
@@ -152,7 +153,8 @@ export default async function render(root, { params: [id] }) {
       h("div", { class: "md:col-span-7 lg:col-span-6 md:col-start-6 lg:col-start-7 md:row-start-1 md:row-span-2 md:sticky md:top-48 xl:top-36 space-y-5 min-w-0" },
         review ? moderationBand(p) : null,
         header,
-        h("div", { class: "px-4 md:px-0" }, mine ? ownerActions(p) : buyerActions(p)),
+        h("div", { class: "px-4 md:px-0 space-y-4" }, mine ? ownerActions(p) : buyerActions(p),
+          mine && p.status === "satista" ? shareCard({ kind: "product", id: p.id, name: p.title, productTitle: p.title, photoUrl: p.photos?.length ? photoUrl(p.photos[0]) : null }) : null),
         trust, sellerCard(p, seller)),
       h("div", { class: "md:col-span-5 lg:col-span-6 md:col-start-1 md:row-start-2 space-y-5 min-w-0" },
         sections,
