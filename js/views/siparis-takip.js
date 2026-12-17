@@ -4,7 +4,7 @@ import { reportError } from "../errors.js";
 import { h, loading, toast, icon, withIcon, formatPrice, ask } from "../ui.js";
 import { categoryIconName } from "../icons.js";
 import { state } from "../store.js";
-import { orderForTracking, confirmOrder, photoUrl, track } from "../api.js";
+import { orderForTracking, confirmOrder, cancelPaidOrder, photoUrl, track } from "../api.js";
 import { breadcrumb, emptyBlock, PILL_PRIMARY, PILL_SECONDARY } from "../components.js";
 import { requireAuth } from "../router.js";
 import { trackingUrl } from "../shipping.js";
@@ -38,7 +38,7 @@ export default async function render(root, { params: [id] }) {
   let o = null, failed = false;
   try { o = await orderForTracking(id); } catch (e) { failed = true; console.error("[Sipariş takibi]", e); reportError(e, { ctx: "siparis-takip" }); }
   root.replaceChildren();
-  const shell = (...c) => h("div", { class: "tw-scope max-w-xl mx-auto px-4 sm:px-6 py-4 sm:py-8 pb-32 md:pb-8 w-full space-y-4" },
+  const shell = (...c) => h("div", { class: "tw-scope no-fab max-w-xl mx-auto px-4 sm:px-6 py-4 sm:py-8 pb-32 md:pb-8 w-full space-y-4" },
     h("div", { class: "hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Siparişlerim", "#/siparislerim"], ["Sipariş takibi"])), ...c);
   if (failed || !o || ![o.buyer_id, o.seller_id].includes(state.user?.id)) {
     root.append(shell(h("div", { class: "border border-line bg-surface p-6" }, failed
@@ -81,7 +81,12 @@ export default async function render(root, { params: [id] }) {
   // Eylemler
   const actions = [];
   const open = o.status !== "iptal" && o.status !== "teslim_edildi";
-  if (!asSeller && open && o.payment_status === "odendi") {
+  const paidOpen = open && o.payment_status === "odendi" && o.payout_status === "bekliyor";
+  if (!asSeller && paidOpen && o.shipping_status !== "kargoda") {
+    actions.push(h("p", { class: "m-0 flex items-start gap-2 rounded-xl bg-surface p-3 text-sm text-muted" }, icon("clock", 16),
+      h("span", {}, o.delivery === "kargo" ? "Satıcı ürünü kargoya verince \"Teslim aldım\" düğmesi burada çıkar." : "Satıcı ürünü teslime hazırlayınca \"Teslim aldım\" düğmesi burada çıkar.")));
+  }
+  if (!asSeller && open && o.payment_status === "odendi" && o.shipping_status === "kargoda") {
     const b = h("button", { type: "button", class: `${PILL_PRIMARY} w-full disabled:opacity-60` }, ...withIcon("check", "Teslim aldım"));
     b.onclick = async () => {
       b.disabled = true;
@@ -93,6 +98,19 @@ export default async function render(root, { params: [id] }) {
     };
     actions.push(b);
     if (o.dispute_status !== "acik") actions.push(h("a", { class: `${PILL_SECONDARY} w-full`, href: `#/siparislerim?sorun=${o.id}` }, ...withIcon("alert", "Sorun bildir")));
+  }
+  if (paidOpen && (asSeller || o.shipping_status !== "kargoda")) {
+    const c = h("button", { type: "button", class: `${PILL_SECONDARY} w-full !border-[#9A2E2E]/40 !text-[#9A2E2E] disabled:opacity-60` }, ...withIcon("wallet", asSeller ? "Siparişi iptal et ve iade et" : "Siparişi iptal et ve iade al"));
+    c.onclick = async () => {
+      c.disabled = true;
+      try {
+        const total = formatPrice(Number(o.unit_price) * o.quantity - Number(o.discount_amount || 0));
+        if (!(await ask("Sipariş iptal edilsin mi?", asSeller ? `${total} alıcının kartına iade edilir.` : `${total} kartınıza iade edilir (bankanıza göre birkaç iş günü içinde yansır).`, "Evet, iptal et", "Vazgeç"))) { c.disabled = false; return; }
+        await cancelPaidOrder(o.id); toast("Sipariş iptal edildi; ödeme iade edildi.");
+        root.replaceChildren(); render(root, { params: [id] });
+      } catch (e) { toast(e.message || "İşlem tamamlanamadı. Birazdan yeniden deneyin.", 6000); c.disabled = false; }
+    };
+    actions.push(c);
   }
   if (!asSeller && o.status === "teslim_edildi") {
     actions.push(o.review

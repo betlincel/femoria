@@ -496,6 +496,8 @@ async function confirm(user: { id: string }, body: Record<string, unknown>) {
   const { data: o } = await db.from("orders").select("*").eq("id", String(body.order_id ?? "")).maybeSingle();
   if (!o || o.buyer_id !== user.id) return fail("Sipariş bulunamadı.", 404);
   if (o.payment_status !== "odendi" || o.payout_status !== "bekliyor" || o.status === "iptal") return fail("Bu sipariş onaylanamaz.");
+  // Satıcı ürünü kargoya vermeden / teslime hazırlamadan alıcı onaylayamaz (ödeme erkenden satıcıya geçmesin)
+  if (o.shipping_status !== "kargoda") return fail("Satıcı ürünü henüz hazırlamadı. Teslime hazır olunca \"Teslim aldım\" diyebilirsiniz.");
   await approveOrder(db, o);
   return json({ ok: true });
 }

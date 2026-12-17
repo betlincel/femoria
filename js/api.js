@@ -1125,7 +1125,7 @@ export const replyReview = (reviewId, text) => supabase.rpc("reply_review", { p_
 /** Sipariş takibi / değerlendirme için tek sipariş (RLS: yalnız alıcısı ve satıcısı). Adres bilerek çekilmez. */
 export async function orderForTracking(orderId) {
   need();
-  const cols = "id,conversation_id,product_id,item_title,buyer_id,seller_id,status,payment_status,payout_status,shipping_status,dispute_status,dispute_reason,delivery,quantity,unit_price,cargo_company,tracking_no,created_at,paid_at,shipped_at,delivered_at,confirmed_at,auto_confirmed,products(id,title,photos,category),conversations(product_title,product_category)";
+  const cols = "id,conversation_id,product_id,item_title,buyer_id,seller_id,status,payment_status,payout_status,shipping_status,dispute_status,dispute_reason,delivery,quantity,unit_price,discount_amount,payout_status,cargo_company,tracking_no,created_at,paid_at,shipped_at,delivered_at,confirmed_at,auto_confirmed,products(id,title,photos,category),conversations(product_title,product_category)";
   const o = await supabase.from("orders").select(cols).eq("id", orderId).maybeSingle().then(ok);
   if (!o) return null;
   const otherId = o.buyer_id === state.user?.id ? o.seller_id : o.buyer_id;

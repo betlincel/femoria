@@ -61,7 +61,7 @@ export default async function render(root, { query }) {
   const host = shelfHost(more);
   let live = null; // ürün kimliği → güncel ürün (tekrar sipariş için); null: henüz yüklenmedi
   let discSeq = 0;
-  root.append(h("div", { class: "tw-scope max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 w-full space-y-4" },
+  root.append(h("div", { class: "tw-scope no-fab max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 w-full space-y-4" },
     h("div", { class: "hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Siparişlerim"])),
     h("h1", { class: "font-display text-2xl sm:text-3xl font-semibold text-ink" }, "Siparişlerim"), banner, tabs, chips, list, more));
 
@@ -189,7 +189,12 @@ export default async function render(root, { query }) {
           primary = b;
         }
       }
-      if (!asSeller) {
+      if (!asSeller && o.shipping_status !== "kargoda") {
+        primary = h("p", { class: "m-0 flex items-start gap-2 rounded-xl bg-surface p-3 text-sm text-muted" }, icon("clock", 16),
+          h("span", {}, o.delivery === "kargo" ? "Satıcı ürünü kargoya verince \"Teslim aldım\" düğmesi burada çıkar." : "Satıcı ürünü teslime hazırlayınca \"Teslim aldım\" düğmesi burada çıkar."));
+        if (o.dispute_status !== "acik") secondary.push(h("button", { type: "button", class: B_S, onclick: () => disputeSheet(o) }, ...withIcon("alert", "Sorun bildir")));
+      }
+      if (!asSeller && o.shipping_status === "kargoda") {
         const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("check", "Teslim aldım"));
         b.onclick = busy(b, async () => {
           if (!(await ask("Ürünü teslim aldınız mı?", "Onayladığınızda ödeme satıcıya aktarılır. Ürünü almadıysanız onaylamayın.", "Evet, teslim aldım", "Vazgeç"))) { b.disabled = false; return; }
@@ -200,9 +205,9 @@ export default async function render(root, { query }) {
       }
       const canCancel = asSeller || o.shipping_status !== "kargoda";
       if (canCancel) {
-        const c = h("button", { type: "button", class: `${B_G} w-full` }, "Siparişi iptal et");
+        const c = h("button", { type: "button", class: `${B_S} w-full !border-[#9A2E2E]/40 !text-[#9A2E2E]` }, ...withIcon("wallet", asSeller ? "Siparişi iptal et ve iade et" : "Siparişi iptal et ve iade al"));
         c.onclick = busy(c, async () => {
-          if (!(await ask("Sipariş iptal edilsin mi?", `${formatPrice(total)} alıcının kartına iade edilir.`, "Evet, iptal et", "Vazgeç"))) { c.disabled = false; return; }
+          if (!(await ask("Sipariş iptal edilsin mi?", asSeller ? `${formatPrice(total)} alıcının kartına iade edilir.` : `${formatPrice(total)} kartınıza iade edilir (bankanıza göre birkaç iş günü içinde yansır).`, "Evet, iptal et", "Vazgeç"))) { c.disabled = false; return; }
           await cancelPaidOrder(o.id); toast("Sipariş iptal edildi; ödeme iade edildi."); load();
         });
         cancelBtn = c;
