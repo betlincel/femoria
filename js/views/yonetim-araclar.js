@@ -71,7 +71,13 @@ function barChart(points) {
 }
 
 export async function ozet({ goTab }) {
-  const [s, o] = await Promise.all([adminDailySummary(), adminOverview().catch(() => null)]);
+  const [s, o, shipWait, shipWay] = await Promise.all([
+    adminDailySummary(), adminOverview().catch(() => null),
+    adminShipments("bekleyen").catch(() => []), adminShipments("yolda").catch(() => []),
+  ]);
+  // Aracılı kargo: paketi hazır ama gönderi kodu girilmemiş + kargoya verilmiş ama takip numarası girilmemiş
+  const needCode = (shipWait || []).filter((x) => x.pack_ready_at && !x.drop_code).length;
+  const needTracking = (shipWay || []).filter((x) => !x.tracking_no).length;
   const tile = (value, label, tab) => {
     const body = [h("div", { class: `num${String(value).length > 7 ? " !text-[1.3rem]" : ""}` }, value), h("div", { class: "lbl" }, label)];
     return tab
@@ -85,15 +91,16 @@ export async function ozet({ goTab }) {
       tile(p.orders, "ödenen sipariş", "siparisler"), tile(formatPrice(p.revenue), "ciro (ödenen)", "siparisler")),
   ];
   const rate = s.sellers_total ? Math.round((s.sellers_payout_ready / s.sellers_total) * 100) : 0;
-  const waiting = s.pending_moderation + s.open_disputes;
+  const waiting = s.pending_moderation + s.open_disputes + needCode + needTracking;
   return [
     h("div", { class: "card" },
       h("strong", {}, waiting ? `Sizi bekleyen ${waiting} iş var` : "Bekleyen iş yok"),
-      h("p", { class: "small muted" }, waiting ? "Ürün incelemesi ve uyuşmazlık kutucuklarından ilgili sekmeye geçebilirsiniz." : "Moderasyon ve uyuşmazlık kuyrukları boş.")),
+      h("p", { class: "small muted" }, waiting ? "Ürün incelemesi, uyuşmazlık ve gönderim kutucuklarından ilgili sekmeye geçebilirsiniz." : "Moderasyon ve uyuşmazlık kuyrukları boş.")),
     sectionTitle("Dikkat gerekenler"),
     h("div", { class: "stats admin-stats md:grid-cols-3 lg:grid-cols-5" },
       tile(s.pending_moderation, "bekleyen ürün incelemesi", "inceleme"), tile(s.open_disputes, "bekleyen uyuşmazlık", "uyusmazliklar"),
       tile(s.payment_failures_24h, "ödeme hatası (24 saat)", "siparisler"), tile(s.client_errors_24h, "site hatası türü (24 saat)", "hatalar"),
+      tile(needCode, "gönderi kodu bekleyen paket", "gonderimler"), tile(needTracking, "takip numarası eklenecek gönderi", "gonderimler"),
       tile(s.suspended_users, "askıdaki hesap", "kullanicilar")),
     ...period("Bugün", s.today),
     ...period("Son 7 gün", s.week),

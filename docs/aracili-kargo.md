@@ -11,6 +11,8 @@ Satıcı alıcının adresini görmez. Gönderiyi Femoria (yönetici) kargo firm
 
 ## Notlar
 - Elden teslim siparişler değişmez. Kargo siparişinde satıcı kendi takip numarasını giremez (sunucu reddeder).
+- Satıcıya paketleme ipuçları sipariş kartında açılır kutu olarak gösterilir; ayrıntı: yazı "el-yapimi-urunu-kargoya-guvenli-paketleme".
+- Yönetim Özet sayfası "gönderi kodu bekleyen paket" ve "takip numarası eklenecek gönderi" sayılarını gösterir.
 - Süreler: satıcı "5 gün içinde gönderim" kuralı aynen geçerli (`SHIP_DAYS`); yönetici kodu geciktirirse satıcı haksız yere cezalanmasın diye kodu aynı gün girin.
 - Migration: `20261216000047_femoria_kargo.sql` (mevcut adresleri taşır, `orders.shipping_address` boşaltılır).
 - İleride kargo entegratörü bağlanınca 3-5. adımlar otomatikleşir; veri modeli aynı kalır.

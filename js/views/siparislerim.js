@@ -306,6 +306,19 @@ export default async function render(root, { query }) {
     });
   }
 
+  // Kısa paketleme ipuçları (satıcı sipariş kartında açılır kutu)
+  function packTips() {
+    return h("details", { class: "rounded-xl border border-line bg-white p-3 text-sm text-ink" },
+      h("summary", { class: "flex min-h-[44px] cursor-pointer items-center gap-2 font-semibold text-wine" }, icon("package", 16), "Paketleme ipuçları"),
+      h("ul", { class: "m-0 mt-1 grid list-disc gap-1.5 pl-5 text-muted" },
+        h("li", {}, "İç koruma, dolgu, sağlam dış kutu: üç katman. Koliyi sallayın; içinde bir şey oynuyorsa dolgu yetersizdir."),
+        h("li", {}, "Kırılgan ürünü kutu içinde kutuya koyun; aradaki boşluğu buruşturulmuş kâğıtla doldurun."),
+        h("li", {}, "Paketin üstüne sipariş numarasını (FM-…) kalın ve okunaklı yazın. Alıcının adresini yazmayın, Femoria iletir."),
+        h("li", {}, "Paketin fotoğrafını çekin ve şube fişini saklayın; sorun çıkarsa kanıt olur."),
+        h("li", {}, "Küçük bir teşekkür notu alıcıyı mutlu eder, ama dolgudan ödün vermeyin.")),
+      h("a", { class: "mt-2 inline-flex min-h-[44px] items-center font-semibold text-wine underline", href: "#/yazilar/el-yapimi-urunu-kargoya-guvenli-paketleme" }, "Ayrıntılı paketleme rehberi"));
+  }
+
   // Aracılı kargo (satıcı tarafı): paketle -> Femoria gönderi kodunu girer -> şubeye bırak
   function dropFlow(o, busy) {
     const no = h("strong", { class: "mono" }, orderNo(o.id));
@@ -313,7 +326,7 @@ export default async function render(root, { query }) {
       const b = h("button", { type: "button", class: `${B_P} w-full` }, ...withIcon("package", "Paketi hazırladım"));
       b.onclick = busy(b, async () => { await markPackReady(o.id); toast("Tamam. Femoria ekibi gönderi kodunu hazırlayacak; hazır olunca bildirim alırsınız."); load(); });
       return h("div", { class: "grid gap-2.5" },
-        h("p", { class: "m-0 text-sm text-ink" }, "Ürünü paketleyin ve paketin üstüne sipariş numarasını yazın: ", no, ". Hazır olunca aşağıya dokunun."), b);
+        h("p", { class: "m-0 text-sm text-ink" }, "Ürünü paketleyin ve paketin üstüne sipariş numarasını yazın: ", no, ". Hazır olunca aşağıya dokunun."), packTips(), b);
     }
     if (!o.drop_code) {
       return h("div", { class: "flex items-start gap-2.5 p-3 rounded-xl bg-[#FFF4DC] text-sm text-ink" }, icon("clock", 16),

@@ -50,7 +50,7 @@
 @layer components {
   /* Başlık yazı tipi tek (Plus Jakarta Sans): ağırlık verilmemiş başlıklar da 600 olsun; font-semibold/bold üstüne yazar */
   .font-display { font-weight: 600; }
-  .app-bleed { max-width: none; padding: 0 0 48px; }
+  .app-bleed { max-width: none; padding: 0 0 48px; min-height: 100vh; min-height: 100svh; }
   .cat-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 0; overflow: hidden; border: 1px solid rgb(0 0 0 / .06); transition: transform .2s ease; }
   .cat-badge svg { width: 62%; height: 62%; }
   .cat-ph { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }

@@ -39,10 +39,12 @@ function head({ title, sub, href, extra }) {
 }
 
 // Yüklenirken gösterilen iskelet satırları
+// Ölçüler gerçek raf ile eşleşir (başlık 63/32 px + 12 px boşluk; kart: görsel ~1,235 oran + 182 px yazı; ray alt boşluğu 12 px)
+// ki iskelet gerçek içerikle değişince sayfa kaymasın (CLS).
 const skelRow = (n = 4) => h("div", { class: "animate-pulse", "aria-hidden": "true" },
-  h("div", { class: "h-6 w-44 rounded-md bg-line mb-4" }),
-  h("div", { class: "flex gap-3 sm:gap-5 overflow-hidden -mx-4 px-4 sm:mx-0 sm:px-0" }, Array.from({ length: n }, () => h("div", { class: "w-[42vw] min-w-[148px] max-w-[200px] sm:w-[240px] sm:max-w-none shrink-0" },
-    h("div", { class: "aspect-square rounded-none bg-line" }), h("div", { class: "h-3 w-3/4 rounded bg-line mt-3" }), h("div", { class: "h-3 w-1/3 rounded bg-line mt-2" })))));
+  h("div", { class: "h-[63px] min-[420px]:h-8 mb-3 sm:mb-5" }, h("div", { class: "h-6 w-44 rounded-md bg-line" })),
+  h("div", { class: "flex gap-3 sm:gap-5 overflow-hidden -mx-4 px-4 sm:mx-0 sm:px-0 pb-3" }, Array.from({ length: n }, () => h("div", { class: "w-[42vw] min-w-[148px] max-w-[200px] sm:w-[240px] sm:max-w-none shrink-0" },
+    h("div", { class: "aspect-[200/247] rounded-none bg-line" }), h("div", { class: "h-[182px]" }, h("div", { class: "h-3 w-3/4 rounded bg-line mt-3" }), h("div", { class: "h-3 w-1/3 rounded bg-line mt-2" }))))));
 const skelCircles = () => h("div", { class: "flex gap-3 overflow-hidden animate-pulse -mx-4 px-4 sm:mx-0 sm:px-0", "aria-hidden": "true" },
   Array.from({ length: 7 }, () => h("div", { class: "flex flex-col items-center gap-2 w-[84px] shrink-0" }, h("div", { class: "w-[78px] h-[60px] bg-line" }), h("div", { class: "h-2.5 w-12 rounded bg-line" }))));
 
@@ -126,7 +128,7 @@ export default async function render(root) {
   const shown = new Set(); // başka bantta gösterilen ürünler: tekrar çıkmasın
 
   slots.circles.replaceChildren(skelCircles());
-  const skeletons = ["drop", "foryou", "near", "fresh", "best", "sellers", "budget"];
+  const skeletons = ["foryou", "fresh", "best", "sellers", "budget"]; // "drop" ve "near" yalnız veri varsa görünür; iskeleti sonradan çökerek sayfayı kaydırırdı
   if (state.user) skeletons.push("followed");
   if (recentIds().length) skeletons.push("recent");
   for (const k of KEYS) { if (skeletons.includes(k)) slots[k].replaceChildren(skelRow()); else secs[k].hidden = true; }
