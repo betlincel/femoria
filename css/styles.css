@@ -112,7 +112,7 @@ p{ margin: 0 0 .75rem; }
 .config-banner{ background: var(--warn-bg); color: var(--warn-text); padding: 10px 16px; font-size: .875rem; border-bottom: 1px solid #F1E2B8; text-align: center; }
 .config-banner code{ font-size: .85em; }
 /* ---------- Sayfa gövdesi ---------- */
-.app{ margin: 0 auto; padding: 24px 1rem 64px; outline: none; min-height: 60vh; }
+.app{ margin: 0 auto; padding: 24px 1rem 64px; outline: none; min-height: 100vh; min-height: 100svh; }
 .app-wide{ max-width: 1200px; }
 .app-medium{ max-width: 820px; }
 .app-narrow{ max-width: 560px; }
