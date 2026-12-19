@@ -101,9 +101,9 @@ function payoutBox(acct) {
 export default async function render(root) {
   if (!requireAuth("/kazanclarim")) return;
   root.className = "app app-wide";
-  root.append(pageTitle("Kazançlarım", { back: "/profil" }), loading());
+  root.append(pageTitle("Kazançlarım", { back: "/satici" }), loading());
   const [orders, acct] = await Promise.all([myEarningsOrders().catch(() => null), myPayoutAccount().catch(() => null)]);
-  root.replaceChildren(pageTitle("Kazançlarım", { back: "/profil" }));
+  root.replaceChildren(pageTitle("Kazançlarım", { back: "/satici" }));
   if (!orders) {
     root.append(h("div", { class: "tw-scope border border-line bg-surface p-6" }, emptyState("wallet", "Kazanç bilgisi yüklenemedi", "Bir süre sonra tekrar deneyin.")));
     return;

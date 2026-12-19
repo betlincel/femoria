@@ -381,7 +381,7 @@ function ownerActions(p) {
       h("a", { class: `${btn} bg-wine text-white hover:bg-wine-hover`, href: `#/sat?duzenle=${p.id}`, "data-highlight": "urunu-duzenle" }, icon("pencil", 16), "Ürünü düzenle"),
       p.status === "satista" ? h("button", { type: "button", class: `${btn} border border-wine bg-white text-wine hover:bg-wine-soft`, onclick: async () => {
         try { await setProductStatus(p.id, "satildi"); } catch (e) { toast(e.message || "Güncellenemedi. Yeniden deneyin."); return; }
-        toast("Satıldı olarak işaretlendi. Hayırlı olsun."); navigate("/profil");
+        toast("Satıldı olarak işaretlendi. Hayırlı olsun."); navigate("/satici");
       } }, icon("check", 16), "Satıldı olarak işaretle") : null,
       p.status === "satildi" ? h("button", { type: "button", class: `${btn} border border-line bg-white text-ink hover:bg-surface`, onclick: async () => {
         try { await setProductStatus(p.id, "satista"); } catch (e) { toast(e.message || "Güncellenemedi. Yeniden deneyin."); return; }
@@ -395,7 +395,7 @@ function ownerActions(p) {
           await removeProduct(p.id);
           track("product_removed", { deleted: true });
           toast("Ürün ve fotoğrafları silindi.");
-          navigate("/profil");
+          navigate("/satici");
         } catch (e) { toast(e.message || "Kaldırılamadı, tekrar deneyin."); }
       } }, icon("trash", 16), "Vitrinden kaldır")));
 }

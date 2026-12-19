@@ -39,6 +39,7 @@ route(/^\/magaza\/([\w-]+)$/, "magaza", () => import("./views/magaza.js"), "blee
 route(/^\/sohbet\/([\w-]+)$/, "mesajlar", () => import("./views/sohbet.js"), "medium");
 route(/^\/urun\/([\w-]+)$/, "urun", () => import("./views/urun.js"), "bleed");
 route(/^\/profil$/, "profil", () => import("./views/profil.js"));
+route(/^\/satici$/, "profil", () => import("./views/satici.js"), "wide");
 route(/^\/ayarlar$/, "profil", () => import("./views/ayarlar.js"), "narrow");
 route(/^\/rehber$/, "rehber", () => import("./views/rehber.js"), "medium");
 route(/^\/yazilar(?:\/([\w-]+))?$/, "yazilar", () => import("./views/yazilar.js"), "wide");
@@ -60,7 +61,7 @@ const TITLES = [
   [/^\/$/, "Femoria — mahallenin el emeği pazarı"], [/^\/urunler$/, "Ürünler"], [/^\/sat$/, "Ürün sat"], [/^\/mesajlar$/, "Mesajlar"],
   [/^\/sohbet\//, "Sohbet"], [/^\/favoriler$/, "Favorilerim"], [/^\/bildirimler$/, "Bildirimler"], [/^\/sepet$/, "Sepetim"],
   [/^\/odeme$/, "Ödeme"], [/^\/siparislerim$/, "Siparişlerim"], [/^\/odeme-hesabi$/, "Ödeme hesabım"], [/^\/magaza\//, "Mağaza"],
-  [/^\/profil$/, "Profilim"], [/^\/ayarlar$/, "Ayarlar"], [/^\/rehber$/, "Kullanım rehberi"], [/^\/yazilar/, "Yazılar"],
+  [/^\/profil$/, "Hesabım"], [/^\/satici$/, "Satıcı paneli"], [/^\/ayarlar$/, "Ayarlar"], [/^\/rehber$/, "Kullanım rehberi"], [/^\/yazilar/, "Yazılar"],
   [/^\/giris$/, "Giriş yap / Üye ol"], [/^\/sifre-yenile$/, "Şifre yenile"], [/^\/kazanclarim$/, "Kazançlarım"], [/^\/kuponlarim$/, "Kuponlarım"],
   [/^\/yonetim$/, "Yönetim"], [/^\/aydinlatma$/, "Aydınlatma metni (KVKK)"], [/^\/destek$/, "Destek ve iletişim"], [/^\/fiyat-hesaplayici$/, "Fiyat hesaplayıcı"],
 ];

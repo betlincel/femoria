@@ -117,7 +117,7 @@ function build(s) {
   if (needsPayout()) todos.push(todoRow("#/odeme-hesabi", "wallet", "Ödeme hesabınızı bağlayın", "Alıcılar kartla ödeme yapabilsin.", "warn"));
   if (s.toShip > 0) todos.push(todoRow("#/siparislerim?sekme=satislarim", "package", `${s.toShip} sipariş kargolanmayı bekliyor`, "Paketi hazırlayıp \"Paketi hazırladım\" deyin; gönderi kodunu Femoria hazırlar."));
   if (s.unread > 0) todos.push(todoRow("#/mesajlar", "message", `${s.unread} cevaplanmamış mesaj`, "Alıcılar cevabınızı bekliyor."));
-  if (s.rejected > 0) todos.push(todoRow("#/profil", "alert", `${s.rejected} ürün yayına alınamadı`, "Aşağıdaki listeden düzenleyip tekrar gönderin."));
+  if (s.rejected > 0) todos.push(todoRow("#/satici?sekme=alinmayan", "alert", `${s.rejected} ürün yayına alınamadı`, "Aşağıdaki listeden düzenleyip tekrar gönderin."));
 
   return h("div", { class: "space-y-4", "data-seller-panel": "" },
     h("section", { class: "space-y-2" },
