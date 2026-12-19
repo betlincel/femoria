@@ -42,7 +42,7 @@ function friendly(e) {
 export default async function render(root) {
   if (!requireAuth("/kuponlarim")) return;
   root.className = "app app-wide";
-  root.append(pageTitle("Kuponlarım", { back: "/profil" }));
+  root.append(pageTitle("Kuponlarım", { back: "/satici" }));
   const wrap = h("div", { class: "tw-scope mx-auto flex max-w-5xl flex-col gap-4 pb-6 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8" });
   const listEl = h("section", { class: "flex min-w-0 flex-col gap-3 lg:order-1" }, loading());
   root.append(wrap);

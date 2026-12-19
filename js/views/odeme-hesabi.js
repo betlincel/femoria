@@ -24,7 +24,7 @@ export default async function render(root) {
   if (!requireAuth("/odeme-hesabi")) return;
   if (!paymentsEnabled()) { toast("Ödeme hesabı şimdilik gerekmiyor. Ürünlerinizi doğrudan yayınlayabilirsiniz."); return navigate("/sat"); }
   root.className = "app app-wide";
-  root.append(h("div", { class: "tw-scope hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Profilim", "#/profil"], ["Ödeme hesabım"])),
+  root.append(h("div", { class: "tw-scope hidden sm:block" }, breadcrumb(["Ana sayfa", "#/"], ["Satıcı paneli", "#/satici"], ["Ödeme hesabım"])),
     h("h1", { class: "tw-scope font-display text-2xl sm:text-3xl font-semibold text-ink mb-3" }, "Ödeme hesabım"));
   const body = h("div", { class: "tw-scope pb-6 md:mx-auto md:max-w-2xl lg:mx-0 lg:max-w-none" }, loading());
   root.append(body);

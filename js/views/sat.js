@@ -59,7 +59,7 @@ export default async function render(root, { query = {} } = {}) {
     if (!original || original.seller_id !== state.user.id) {
       root.append(h("div", { class: "tw-scope py-10 text-center" },
         h("p", { class: "mb-4 text-ink" }, "Bu ürünü düzenleyemezsiniz."),
-        h("a", { class: `${PILL} min-h-12 bg-wine px-6 text-white`, href: "#/profil" }, "Ürünlerime dön")));
+        h("a", { class: `${PILL} min-h-12 bg-wine px-6 text-white`, href: "#/satici" }, "Ürünlerime dön")));
       return;
     }
   }
@@ -688,7 +688,7 @@ export default async function render(root, { query = {} } = {}) {
       h("div", { class: "shrink-0 space-y-2.5 border-t border-line bg-white px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]" },
         rejected
           ? h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: `#/sat?duzenle=${product.id}` }, "Düzenleyip yeniden gönder")
-          : h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: "#/profil" }, "Ürünlerime git"),
+          : h("a", { class: `${PILL} min-h-14 w-full bg-wine text-base text-white`, href: "#/satici" }, "Ürünlerime git"),
         h("button", { type: "button", class: `${PILL} min-h-12 w-full border border-line bg-white text-ink`, onclick: again }, "Bir ürün daha koy")),
     );
   }

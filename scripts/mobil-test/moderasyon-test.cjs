@@ -86,7 +86,7 @@ async function run(width, round) {
   console.log(`  [${width}] urun-denetim çağrısı: ${reviewCalls.length}`);
 
   // ---- Satıcının ürün listesi (profil) ----
-  await t.go("/profil", 1500); await shot("profil-rozetler"); await noOverflow("profil");
+  await t.go("/satici?sekme=alinmayan", 1500); await shot("profil-rozetler"); await noOverflow("profil");
   console.log(`  [${width}] rozetler:`, await page.locator("[data-status]").evaluateAll((els) => els.map((e) => e.textContent)));
   console.log(`  [${width}] ret nedeni gösterildi:`, (await page.locator("[data-mod-reason]").first().innerText()).slice(0, 50));
 
