@@ -47,7 +47,7 @@ address { font-style: normal; }
 /* Düğme: dolgu imlecin girdiği yerden yayılır */
 .btn { --bg: var(--visne); --ink: #fff; --fill: var(--ruj); --fill-ink: #fff;
   position: relative; isolation: isolate; overflow: hidden; display: inline-flex; justify-content: center; min-height: 3.25rem; padding: .85rem 1.75rem;
-  border-radius: 99px; background: var(--bg); color: var(--ink); font-weight: 600; line-height: 1.45; text-decoration: none; transition: color .25s, scale .2s var(--out); }
+  border-radius: 99px; background: var(--bg); color: var(--ink); font-weight: 600; line-height: 1.45; text-decoration: none; white-space: nowrap; transition: color .25s, scale .2s var(--out); }
 .btn::before { content: ""; position: absolute; z-index: -1; left: var(--x, 50%); top: var(--y, 50%); width: 36rem; aspect-ratio: 1; border-radius: 50%; background: var(--fill); translate: -50% -50%; scale: 0; transition: scale .55s var(--out); }
 .btn:active { scale: .97; }
 .btn-line { --bg: transparent; --ink: var(--visne); --fill: var(--visne); box-shadow: inset 0 0 0 1.5px currentColor; }
@@ -72,7 +72,7 @@ address { font-style: normal; }
 .top nav a:hover::after { clip-path: inset(0); }
 .top-end { display: flex; align-items: center; gap: 1.25rem; }
 .account-link { display: inline-flex; align-items: center; gap: .55rem; }
-@media (min-width: 801px) { .top:not(.is-solid) .account-link { padding: .5rem 1.1rem; border-radius: 99px; background: var(--inci); } }
+@media (min-width: 561px) { .top:not(.is-solid) .account-link { padding: .5rem 1.1rem; border-radius: 99px; background: var(--inci); } }
 .account-link:hover { color: var(--ruj); }
 .account-link i { display: grid; place-items: center; width: 2rem; aspect-ratio: 1; border-radius: 50%; background: var(--ruj); box-shadow: 0 0 0 2.5px var(--krom); color: #fff; font: 400 1.25rem/1 var(--display); }
 .top-book { min-height: 2.75rem; padding: .6rem 1.3rem; }
@@ -83,13 +83,13 @@ address { font-style: normal; }
 .hero-art :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 50%; }
 .hero.is-wait .hero-art { opacity: 0; }
 .hero-art { transition: opacity .35s; }
-.hero-text, .hero-near { position: relative; max-width: 35rem; }
-.hero-text h1 { font-size: clamp(4.25rem, min(12.6vw, 23svh), 13rem); line-height: .84; font-weight: 300; letter-spacing: -.025em; max-width: 5.2em; }
+.hero-text, .hero-near { position: relative; }
+.hero-text h1 { font-size: clamp(4.25rem, min(12.6vw, 23svh), 13rem); line-height: .84; font-weight: 300; letter-spacing: -.025em; max-width: 3.6em; }
 .hero-text p { margin: 2.4rem 0 1.8rem; font-size: 1.25rem; line-height: 1.45; max-width: 24rem; }
 .hero-near > p:first-child { margin-bottom: .6rem; }
 .hero-near ul { display: flex; gap: .5rem; margin-left: -.9rem; }
 .hero-near li button { position: relative; isolation: isolate; display: grid; padding: .6rem .9rem .7rem; transition: color .2s; }
-.hero-near li button::before { content: ""; position: absolute; z-index: -1; inset: -.15rem -.2rem; background: var(--visne); mask: url("./assets/surum.svg") 0 / 100% 100%; clip-path: inset(0 100% 0 0); transition: clip-path .45s var(--out); }
+.hero-near li button::before { content: ""; position: absolute; z-index: -1; inset: -.15rem -.2rem; background: var(--visne); mask: url("./assets/surum-uzun.svg") 0 / 100% 100%; clip-path: inset(0 100% 0 0); transition: clip-path .45s var(--out); }
 .hero-near b { font: 400 2.5rem/1 var(--display); }
 .hero-near li span { font-weight: 600; line-height: 1.3; }
 .hero-near small { font-size: .875rem; line-height: 1.35; }
@@ -115,13 +115,13 @@ address { font-style: normal; }
 .services article:hover h3 button, .services .is-open h3 button { color: var(--ruj); }
 .services .is-open h3 button { padding-left: .5rem; cursor: default; }
 .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s var(--out); }
-.fold > div { overflow: hidden; min-height: 0; }
+.fold > div { overflow: hidden; min-height: 0; margin-inline: -1rem; padding-inline: 1rem; }
 .is-open .fold { grid-template-rows: 1fr; }
 .fold p { padding-left: .5rem; max-width: 34rem; }
 .fold ul { padding: .75rem 0 1.5rem; }
 .fold-art { display: none; }
 .fold li button { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 5.5rem 6rem 5.5rem; align-items: baseline; gap: .75rem; width: 100%; padding: .8rem .5rem; transition: color .2s; }
-.fold li button::before { content: ""; position: absolute; z-index: -1; inset: .05rem -.75rem; background: var(--ruj); mask: url("./assets/surum.svg") 0 / 100% 100%; clip-path: inset(0 100% 0 0); transition: clip-path .5s var(--out); }
+.fold li button::before { content: ""; position: absolute; z-index: -1; inset: .05rem -.6rem; background: var(--ruj); mask: url("./assets/surum-uzun.svg") 0 / 100% 100%; clip-path: inset(0 100% 0 0); transition: clip-path .5s var(--out); }
 .fold li span { font-weight: 600; }
 .fold li small { font-size: 1rem; }
 .fold li b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
@@ -345,7 +345,7 @@ address { font-style: normal; }
   .appt-big .appt-date b { font-size: 5.5rem; }
   .appt-big .appt-body { padding: 1.75rem; }
 }
-@media (max-width: 800px) {
+@media (max-width: 1000px) and (orientation: portrait), (max-width: 560px) {
   .hero { min-height: 0; padding: 0; display: block; background: var(--visne); }
   .hero-art { position: relative; inset: auto; height: min(166.7vw, 105svh); min-height: 34rem; }
   .hero-art :is(img, video) { object-position: 50% 100%; }
@@ -381,6 +381,11 @@ address { font-style: normal; }
   .appt-big .appt-date { padding: 1.5rem 1.5rem 0; }
   .appt-big .appt-body { padding: 1.25rem 1.5rem 1.75rem; }
   .foot div p:last-child { flex-wrap: wrap; }
+}
+@media (max-width: 350px) {
+  .brand { font-size: 1.375rem; }
+  .top, .top-end { gap: .6rem; }
+  .top-book { padding-inline: .85rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

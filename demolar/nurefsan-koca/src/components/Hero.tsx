@@ -11,6 +11,7 @@ import tall from "../assets/hero-m.webp";
 import wideFilm from "../assets/hero-d.mp4";
 import tallFilm from "../assets/hero-m.mp4";
 
+const TALL = "(max-width: 1000px) and (orientation: portrait), (max-width: 560px)";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function Hero({ onBook }: { onBook(p: Partial<Draft>): void }) {
@@ -18,7 +19,7 @@ export function Hero({ onBook }: { onBook(p: Partial<Draft>): void }) {
   const t = treatmentById(DEFAULT_TREATMENT);
   const near = useMemo(() => nextFree(t.minutes, appointments, 3), [appointments, t.minutes]);
   const film = useRef<HTMLVideoElement>(null);
-  const [src] = useState(() => (matchMedia("(max-width: 800px)").matches ? tallFilm : wideFilm));
+  const [src] = useState(() => (matchMedia(TALL).matches ? tallFilm : wideFilm));
   // Paletin açılışı: film oynayamazsa (düşük güç modu vb.) son kare zaten altta durur.
   const [phase, setPhase] = useState<"wait" | "film" | "still">(() => (reduced() ? "still" : "wait"));
   useEffect(() => {
@@ -32,7 +33,7 @@ export function Hero({ onBook }: { onBook(p: Partial<Draft>): void }) {
     <section className={`hero is-${phase}`} id="ust">
       <div className="hero-art" aria-hidden="true">
         <picture>
-          <source media="(max-width: 800px)" srcSet={tall} />
+          <source media={TALL} srcSet={tall} />
           <img src={wide} alt="" />
         </picture>
         {phase !== "still" && (
