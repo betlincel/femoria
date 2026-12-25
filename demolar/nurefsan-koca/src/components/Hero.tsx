@@ -25,6 +25,7 @@ export function Hero({ onBook }: { onBook(p: Partial<Draft>): void }) {
   useEffect(() => {
     if (phase !== "wait") return;
     const giveUp = setTimeout(() => setPhase((p) => (p === "wait" ? "still" : p)), 1500);
+    if (film.current) film.current.playbackRate = 0.8;
     film.current?.play().catch(() => setPhase("still"));
     return () => clearTimeout(giveUp);
   }, [phase]);
