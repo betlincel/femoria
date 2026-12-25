@@ -84,6 +84,7 @@ address { font-style: normal; }
 .hero-art { background: #ef9fac; }
 .hero-art > * { transition: opacity .3s; }
 .hero.is-wait .hero-art > * { opacity: 0; }
+.hero.is-film picture { visibility: hidden; }
 .hero-text, .hero-near { position: relative; }
 .hero-text h1 { font-size: clamp(4.25rem, min(12.6vw, 23svh), 13rem); line-height: .84; font-weight: 300; letter-spacing: -.025em; max-width: 3.6em; }
 .hero-text p { margin: 2.4rem 0 1.8rem; font-size: 1.25rem; line-height: 1.45; max-width: 24rem; }
