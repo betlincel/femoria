@@ -51,14 +51,17 @@ export function Visit() {
         </div>
         <div className="contact">
           <h2>Bize uğra</h2>
-          <address>{SALON.address || "Salonun açık adresi buraya gelecek."}</address>
-          <div className="row">
+          <address>
+            {SALON.address || "Salonun açık adresi buraya gelecek."}
+            {SALON.sampleContact && <small>Örnek konum. Salonun adresi girilince harita oraya taşınır.</small>}
+          </address>
+          <div className="row" hidden={SALON.sampleContact || !SALON.address}>
             {directions && <LinkButton href={directions} target="_blank" rel="noreferrer">Yol tarifi al</LinkButton>}
-            {SALON.address && <button type="button" className="text-btn" onClick={copy}>{copied ? "Adres kopyalandı" : "Adresi kopyala"}</button>}
+            {!SALON.sampleContact && SALON.address && <button type="button" className="text-btn" onClick={copy}>{copied ? "Adres kopyalandı" : "Adresi kopyala"}</button>}
           </div>
           <ul>
-            <li><span>Telefon</span>{telHref ? <a href={telHref}>{prettyPhone(SALON.phone)}</a> : <em>Numara eklenecek</em>}</li>
-            <li><span>WhatsApp</span>{waHref ? <a href={waHref} target="_blank" rel="noreferrer">Mesaj yaz</a> : <em>Numara eklenecek</em>}</li>
+            <li><span>Telefon</span>{telHref ? <a href={telHref}>{prettyPhone(SALON.phone)}</a> : <em>{SALON.phone ? `${prettyPhone(SALON.phone)} (örnek)` : "Numara eklenecek"}</em>}</li>
+            <li><span>WhatsApp</span>{waHref ? <a href={waHref} target="_blank" rel="noreferrer">Mesaj yaz</a> : <em>{SALON.phone ? "Numarayla açılacak" : "Numara eklenecek"}</em>}</li>
             <li><span>Instagram</span><a href={igHref} target="_blank" rel="noreferrer">@{SALON.instagram}</a></li>
           </ul>
         </div>

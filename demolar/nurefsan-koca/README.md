@@ -13,7 +13,7 @@ npm run build:tek  # dist-tek/  tek HTML dosyası, göndermek için
 
 | Ne | Nerede |
 |---|---|
-| Telefon, WhatsApp, adres (harita buradan açılır) | `src/config.ts`, `SALON` |
+| Telefon, WhatsApp, adres (harita buradan açılır); gerçek bilgi girince `sampleContact: false` | `src/config.ts`, `SALON` |
 | Çalışma saatleri ve kapalı günler | `src/config.ts`, `HOURS`, `CLOSED_DAYS` |
 | Hizmet, süre, fiyat, hazırlık notu | `src/config.ts`, `CATEGORIES` |
 
