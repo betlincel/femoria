@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { SALON } from "../config";
 import { currentUser, useStore } from "../lib/store";
 import { salonStatus } from "../lib/availability";
 import { hhmm, now, weekdayName } from "../lib/time";
@@ -22,12 +21,12 @@ export function Header({ solid, onBook, onAccount, onSignIn }: { solid: boolean;
   }, []);
   return (
     <header className={`top ${solid || scrolled ? "is-solid" : ""}`}>
-      <a className="brand" href="#ust">{SALON.name}</a>
       <nav aria-label="Ana menü">
-        <a href="#hizmetler">Hizmetler</a>
+        <a href="#tasarimlar">Tasarımlar</a>
         <a href="#randevu">Randevu</a>
         <a href="#iletisim">Saatler ve adres</a>
       </nav>
+      <a className="brand" href="#ust">nurefşan koca</a>
       <div className="top-end">
         <button type="button" className="account-link" onClick={user ? onAccount : onSignIn}>
           {user ? <><i aria-hidden="true">{user.name.charAt(0)}</i>Hesabım</> : "Giriş yap"}

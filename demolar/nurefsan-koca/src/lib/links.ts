@@ -1,4 +1,4 @@
-import { SALON, treatmentById } from "../config";
+import { PREP, SALON, designById } from "../config";
 import type { Appointment } from "./store";
 
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -17,7 +17,7 @@ export function prettyPhone(p: string) {
 }
 
 export function downloadIcs(a: Appointment) {
-  const t = treatmentById(a.treatmentId);
+  const t = designById(a.treatmentId);
   // Türkiye yıl boyunca UTC+3
   const stamp = (m: number) =>
     new Date(Date.parse(`${a.day}T00:00:00Z`) + (m - 180) * 60_000).toISOString().replace(/[-:]|\.\d{3}/g, "");
@@ -26,7 +26,7 @@ export function downloadIcs(a: Appointment) {
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nurefsan Koca Beauty//Randevu//TR", "BEGIN:VEVENT",
     `UID:${a.id}@nk-demo`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
     `DTSTART:${stamp(a.time)}`, `DTEND:${stamp(a.time + a.minutes)}`,
-    `SUMMARY:${esc(`${t.name}, ${SALON.fullName}`)}`, `DESCRIPTION:${esc(t.category.prep)}`,
+    `SUMMARY:${esc(`${t.name} nail art, ${SALON.fullName}`)}`, `DESCRIPTION:${esc(PREP)}`,
     ...(SALON.address ? [`LOCATION:${esc(SALON.address)}`] : []),
     "BEGIN:VALARM", "TRIGGER:-PT3H", "ACTION:DISPLAY", `DESCRIPTION:${esc(t.name)}`, "END:VALARM",
     "END:VEVENT", "END:VCALENDAR",

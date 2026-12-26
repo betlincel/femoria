@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { DEFAULT_TREATMENT } from "./config";
+import { DESIGNS } from "./config";
 import type { Day } from "./lib/time";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
-import { Services } from "./components/Services";
+import { Designs } from "./components/Designs";
+import { Before } from "./components/Before";
 import { Booking } from "./components/Booking";
 import { Visit } from "./components/Visit";
 import { Footer } from "./components/Footer";
@@ -11,7 +12,7 @@ import { Account } from "./components/Account";
 import { AuthDialog } from "./components/AuthDialog";
 
 export interface Draft { treatmentId: string; day: Day | null; time: number | null; moveId: string | null }
-const START: Draft = { treatmentId: DEFAULT_TREATMENT, day: null, time: null, moveId: null };
+const START: Draft = { treatmentId: DESIGNS[0].id, day: null, time: null, moveId: null };
 
 const isAccount = () => location.hash.startsWith("#/hesabim");
 export const scrollToId = (id: string) => document.getElementById(id)?.scrollIntoView();
@@ -51,8 +52,9 @@ export function App() {
       ) : (
         <main>
           <Hero onBook={goBook} />
-          <Services onBook={goBook} />
+          <Designs onBook={goBook} />
           <Booking draft={draft} setDraft={setDraft} askAuth={askAuth} onAccount={openAccount} />
+          <Before />
           <Visit />
         </main>
       )}

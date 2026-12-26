@@ -3,7 +3,7 @@
  * Veritabanına geçerken yalnızca bu dosyadaki işlevler değişir (kullanıcı, randevu ekle/taşı/iptal).
  */
 import { useSyncExternalStore } from "react";
-import { treatmentById } from "../config";
+import { designById } from "../config";
 import { addDays, now, type Day } from "./time";
 import { dayInfo } from "./availability";
 
@@ -14,7 +14,7 @@ export interface Appointment {
 }
 interface State { users: User[]; appointments: Appointment[]; session: string | null }
 
-const KEY = "nk-demo-v1";
+const KEY = "nk-demo-v2";
 const empty: State = { users: [], appointments: [], session: null };
 
 function load(): State {
@@ -60,7 +60,7 @@ const isFree = (day: Day, time: number, minutes: number, ignoreId?: string) =>
 
 /** Saat o arada dolduysa null döner. */
 export function book(phone: string, treatmentId: string, day: Day, time: number, note: string): Appointment | null {
-  const t = treatmentById(treatmentId);
+  const t = designById(treatmentId);
   if (!isFree(day, time, t.minutes)) return null;
   const a: Appointment = { id: id(), phone, treatmentId, day, time, minutes: t.minutes, price: t.price, note, status: "active" };
   set({ appointments: [...state.appointments, a] });
@@ -82,22 +82,22 @@ export function signInSample() {
   if (findUser(SAMPLE_PHONE)) return signIn(SAMPLE_PHONE);
   const today = now().day;
   const past = (n: number, time: number, treatmentId: string): Appointment => {
-    const t = treatmentById(treatmentId);
+    const t = designById(treatmentId);
     let day = addDays(today, -n);
     if (new Date(`${day}T00:00:00Z`).getUTCDay() === 0) day = addDays(day, -1);
     return { id: id(), phone: SAMPLE_PHONE, treatmentId, day, time, minutes: t.minutes, price: t.price, note: "", status: "active" };
   };
-  const appts = [past(24, 14 * 60, "ipek-klasik"), past(52, 11 * 60, "kalici-oje"), past(75, 16 * 60, "kas-laminasyon")];
+  const appts = [past(24, 14 * 60, "aura"), past(52, 11 * 60, "french"), past(75, 16 * 60, "kabartma")];
   set({
     users: [...state.users, { phone: SAMPLE_PHONE, name: "Elif Örnek", note: "" }],
     appointments: [...state.appointments, ...appts],
     session: SAMPLE_PHONE,
   });
-  for (let i = 2, left = [["ipek-klasik", 2], ["cilt-klasik", 12]] as [string, number][]; i < 34 && left.length; i++) {
+  for (let i = 2, left = [["krom", 2], ["kedi", 22]] as [string, number][]; i < 34 && left.length; i++) {
     const [tid, min] = left[0];
     if (i < min) continue;
     const day = addDays(today, i);
-    const s = dayInfo(day, treatmentById(tid).minutes, state.appointments).slots.filter((x) => x.free);
+    const s = dayInfo(day, designById(tid).minutes, state.appointments).slots.filter((x) => x.free);
     if (s.length > 2) { book(SAMPLE_PHONE, tid, day, s[Math.floor(s.length / 2)].time, ""); left = left.slice(1); }
   }
 }

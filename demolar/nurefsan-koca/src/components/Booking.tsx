@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { CATEGORIES, PAGES, SLOT_MINUTES, WEEKS_PER_PAGE, treatmentById } from "../config";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { DESIGNS, PAGES, PREP, SLOT_MINUTES, WEEKS_PER_PAGE, designById } from "../config";
 import { dayInfo, type DayInfo, type Slot } from "../lib/availability";
 import { book, currentUser, reschedule, sessionPhone, useStore, type Appointment } from "../lib/store";
 import { addDays, dayMonth, dayNumber, daysBetween, duration, hhmm, longDay, mondayOf, money, now, shortMonth, type Day } from "../lib/time";
 import { downloadIcs } from "../lib/links";
 import { puff } from "../lib/dust";
 import type { Draft } from "../App";
-import { Button } from "./ui";
-import bol from "../assets/goz-bol.webp";
-import orta from "../assets/goz-orta.webp";
-import az from "../assets/goz-az.webp";
-import dolu from "../assets/goz-dolu.webp";
+import { Arrow, Button } from "./ui";
+import { nail } from "./Fan";
+import bol from "../assets/gun-bol.webp";
+import orta from "../assets/gun-orta.webp";
+import az from "../assets/gun-az.webp";
+import dolu from "../assets/gun-dolu.webp";
+import secili from "../assets/gun-secili.webp";
 
-const PAN: Partial<Record<DayInfo["level"], string>> = { plenty: bol, some: orta, few: az, full: dolu };
+const NAIL: Partial<Record<DayInfo["level"], string>> = { plenty: bol, some: orta, few: az, full: dolu };
 const WEEK = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const LEGEND = [
   [bol, "Bol boş saat"], [orta, "Yarı dolu"], [az, "Son birkaç saat"], [dolu, "Doldu"],
@@ -33,7 +35,7 @@ export function Booking({ draft, setDraft, askAuth, onAccount }: Props) {
   const state = useStore();
   const { appointments } = state;
   const moving = appointments.find((a) => a.id === draft.moveId) ?? null;
-  const t = treatmentById(moving?.treatmentId ?? draft.treatmentId);
+  const t = designById(moving?.treatmentId ?? draft.treatmentId);
   const today = now().day;
   const first = mondayOf(today);
 
@@ -43,11 +45,11 @@ export function Booking({ draft, setDraft, askAuth, onAccount }: Props) {
   const [error, setError] = useState("");
   const [choosing, setChoosing] = useState(false);
 
-  // Kompakt, görünür olunca bir kez açılır.
+  // Takvim ilk göründüğünde tırnaklar bir kez boyanır.
   const box = useRef<HTMLDivElement>(null);
   const [opened, setOpened] = useState(false);
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOpened(true); io.disconnect(); } }, { threshold: 0.18 });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOpened(true); io.disconnect(); } }, { threshold: 0.12 });
     io.observe(box.current!);
     return () => io.disconnect();
   }, []);
@@ -107,60 +109,55 @@ export function Booking({ draft, setDraft, askAuth, onAccount }: Props) {
   return (
     <section className="booking" id="randevu">
       <div className="booking-head">
-        <h2>{moving ? "Yeni saatini seç" : "Gününü paletten seç"}</h2>
+        <h2>{moving ? "Yeni saatini seç" : "Gününü seç"}</h2>
         <p>
           {moving
             ? `${t.name} randevun şu an ${dayMonth(moving.day)}, ${hhmm(moving.time)}. Yeni saati onaylayana kadar yerin duruyor.`
-            : "Dolu bir pudra gözü boş bir gün demek. Göz tükendikçe yer de azalıyor."}
+            : "Oje ne kadar doluysa gün o kadar boş. Çıplak tırnak, dolmuş gün demek."}
         </p>
       </div>
 
-      <div className={`compact ${opened ? "is-open" : ""}`} ref={box}>
+      <div className={`book ${opened ? "is-open" : ""}`} ref={box}>
         <div className="tray">
           <div className="pick">
             <button type="button" className="pick-now" aria-expanded={choosing} disabled={!!moving} onClick={() => setChoosing((v) => !v)}>
+              <img src={nail(t.id)} alt="" />
               <span>{t.name}</span>
               <small>{duration(t.minutes)}, {money(t.price)}</small>
               {!moving && <em>{choosing ? "Kapat" : "Değiştir"}</em>}
             </button>
             {choosing && (
               <div className="pick-list">
-                {CATEGORIES.map((c) => (
-                  <fieldset key={c.id}>
-                    <legend>{c.name}</legend>
-                    {c.treatments.map((x) => (
-                      <label key={x.id}>
-                        <input type="radio" name="hizmet" checked={x.id === t.id}
-                          onChange={() => setDraft((d) => ({ ...d, treatmentId: x.id, time: null }))}
-                          onClick={() => setChoosing(false)} />
-                        <span>{x.name}</span><small>{duration(x.minutes)}</small><b>{money(x.price)}</b>
-                      </label>
-                    ))}
-                  </fieldset>
+                {DESIGNS.map((x) => (
+                  <label key={x.id}>
+                    <input type="radio" name="tasarim" checked={x.id === t.id}
+                      onChange={() => setDraft((d) => ({ ...d, treatmentId: x.id, time: null }))}
+                      onClick={() => setChoosing(false)} />
+                    <img src={nail(x.id)} alt="" /><span>{x.name}</span><small>{duration(x.minutes)}</small><b>{money(x.price)}</b>
+                  </label>
                 ))}
               </div>
             )}
           </div>
 
           <div className="cal-nav">
-            <button type="button" aria-label="Önceki haftalar" disabled={page === 0} onClick={() => setPage((p) => p - 1)}><Chevron left /></button>
+            <button type="button" className="round" aria-label="Önceki haftalar" disabled={page === 0} onClick={() => setPage((p) => p - 1)}><Arrow left /></button>
             <h3 aria-live="polite">{dayMonth(page ? start : today)} – {dayMonth(addDays(start, WEEKS_PER_PAGE * 7 - 1))}</h3>
-            <button type="button" aria-label="Sonraki haftalar" disabled={page === PAGES - 1} onClick={() => setPage((p) => p + 1)}><Chevron /></button>
+            <button type="button" className="round" aria-label="Sonraki haftalar" disabled={page === PAGES - 1} onClick={() => setPage((p) => p + 1)}><Arrow /></button>
           </div>
 
-          <div className="pans">
-            {WEEK.map((w) => <span key={w} className="pans-week" aria-hidden="true">{w}</span>)}
-            {days.map(({ day, info }) => {
-              const src = PAN[info.level];
+          <div className="days">
+            {WEEK.map((w) => <span key={w} className="days-week" aria-hidden="true">{w}</span>)}
+            {days.map(({ day, info }, i) => {
+              const src = draft.day === day ? secili : NAIL[info.level];
               const can = info.free > 0;
               const label = info.level === "closed" ? info.reason : info.level === "past" ? "geçti" : can ? `${info.free} boş saat` : "doldu";
               const n = dayNumber(day);
               return (
                 <button
                   key={day} type="button" disabled={!can}
-                  className={`pan pan-${info.level}`} aria-pressed={draft.day === day}
+                  className={`day day-${info.level}`} style={{ "--n": (i % 7) + Math.floor(i / 7), "--nail": src && `url("${src}")` } as CSSProperties} aria-pressed={draft.day === day}
                   aria-label={`${longDay(day)}, ${label}`} data-tip={info.level === "past" ? undefined : label}
-                  onPointerEnter={(e) => e.pointerType === "mouse" && can && puff(e.currentTarget, info.level, 14)}
                   onClick={(e) => pickDay(e.currentTarget, day, info.level)}
                 >
                   {src && <img src={src} alt="" draggable={false} />}
@@ -177,14 +174,12 @@ export function Booking({ draft, setDraft, askAuth, onAccount }: Props) {
           </ul>
         </div>
 
-        <div className="hinge" aria-hidden="true"><i /><i /></div>
-
         <div className="mirror" ref={mirror} tabIndex={-1} aria-live="polite">
           {done ? (
             <Done a={done} onAccount={onAccount} onAgain={() => setDone(null)} />
           ) : !draft.day || !picked ? (
             <div className="mirror-empty">
-              <p>Paletten bir gün seç, o günün saatleri burada açılsın.</p>
+              <p>Soldan bir gün seç, saatleri burada açılsın.</p>
             </div>
           ) : (
             <div className="mirror-day" key={draft.day}>
@@ -236,14 +231,14 @@ export function Booking({ draft, setDraft, askAuth, onAccount }: Props) {
 }
 
 function Done({ a, onAccount, onAgain }: { a: Appointment; onAccount(): void; onAgain(): void }) {
-  const t = treatmentById(a.treatmentId);
+  const t = designById(a.treatmentId);
   return (
     <div className="done">
-      <div className="done-pan"><img src={bol} alt="" /><b>{dayNumber(a.day)}</b></div>
+      <div className="done-nail"><img src={secili} alt="" /><b>{dayNumber(a.day)}</b></div>
       <h3>Yerin ayrıldı</h3>
       <p className="done-when">{longDay(a.day)}, {hhmm(a.time)}</p>
       <p>{t.name}, {duration(a.minutes)}, {money(a.price)}</p>
-      <p className="done-prep"><strong>Gelmeden önce</strong> {t.category.prep}</p>
+      <p className="done-prep"><strong>Gelmeden önce</strong> {PREP}</p>
       <div className="row">
         <Button onClick={onAccount}>Randevularımı gör</Button>
         <Button kind="line" onClick={() => downloadIcs(a)}>Takvime ekle</Button>
@@ -253,8 +248,3 @@ function Done({ a, onAccount, onAgain }: { a: Appointment; onAccount(): void; on
   );
 }
 
-const Chevron = ({ left }: { left?: boolean }) => (
-  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style={left ? { transform: "scaleX(-1)" } : undefined}>
-    <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);

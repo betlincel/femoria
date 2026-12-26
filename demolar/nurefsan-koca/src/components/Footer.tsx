@@ -3,10 +3,8 @@ import { igHref } from "../lib/links";
 
 export const Footer = () => (
   <footer className="foot">
-    <p className="foot-name">{SALON.name}</p>
-    <div>
-      <p><strong>Bu sayfa bir tasarım önerisidir.</strong> Hizmet, fiyat, saat, doluluk ve telefon bilgileri örnektir; aldığın randevu yalnızca bu tarayıcıda saklanır.</p>
-      <p><a href={igHref} target="_blank" rel="noreferrer">Instagram</a><a href="#randevu">Randevu al</a><a href="#ust">Başa dön</a></p>
-    </div>
+    <p className="brand">nurefşan koca</p>
+    <p><strong>Bu sayfa bir tasarım önerisidir.</strong> Tasarım, fiyat, saat, doluluk ve telefon bilgileri örnektir; aldığın randevu yalnızca bu tarayıcıda saklanır.</p>
+    <p className="foot-links"><a href={igHref} target="_blank" rel="noreferrer">@{SALON.instagram}</a><a href="#randevu">Randevu al</a><a href="#ust">Başa dön</a></p>
   </footer>
 );

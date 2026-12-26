@@ -44,73 +44,19 @@ export const LEAD_MINUTES = 60;
 export const WEEKS_PER_PAGE = 5;
 export const PAGES = 2;
 
-export type CategoryId = "kirpik" | "kas" | "dudak" | "tirnak" | "cilt" | "makyaj";
-export interface Treatment { id: string; name: string; minutes: number; price: number }
-export interface Category { id: CategoryId; name: string; line: string; prep: string; treatments: Treatment[] }
+export type DesignId = "krom" | "kabartma" | "aura" | "french" | "kedi" | "tasli";
+export interface Design { id: DesignId; name: string; line: string; minutes: number; price: number }
 
-/** ÖRNEK: hizmetler, süreler ve fiyatlar. */
-export const CATEGORIES: Category[] = [
-  {
-    id: "kirpik", name: "Kirpik",
-    line: "Tek tek uygulanan ipek kirpik ya da kendi kirpiğine kıvrım.",
-    prep: "Göz makyajı olmadan gel. Lens kullanıyorsan yanında kabını getir.",
-    treatments: [
-      { id: "ipek-klasik", name: "İpek kirpik, klasik", minutes: 90, price: 1600 },
-      { id: "ipek-volume", name: "İpek kirpik, volume", minutes: 120, price: 2100 },
-      { id: "kirpik-lifting", name: "Kirpik lifting", minutes: 60, price: 1200 },
-    ],
-  },
-  {
-    id: "kas", name: "Kaş",
-    line: "Yüzüne göre ölçülen, doğal duran bir çizgi.",
-    prep: "Son bir hafta kaşlarını alma, şekil için pay kalsın.",
-    treatments: [
-      { id: "kas-tasarim", name: "Kaş tasarımı", minutes: 30, price: 450 },
-      { id: "kas-laminasyon", name: "Kaş laminasyonu", minutes: 60, price: 1100 },
-      { id: "microblading", name: "Kıl tekniği", minutes: 150, price: 5500 },
-    ],
-  },
-  {
-    id: "dudak", name: "Dudak",
-    line: "Rujsuz da canlı görünen, senin tonunda bir renk.",
-    prep: "Bir gün önceden dudaklarını nemlendir, peeling yapma.",
-    treatments: [
-      { id: "dudak-renk", name: "Dudak renklendirme", minutes: 120, price: 5000 },
-      { id: "dudak-bakim", name: "Dudak bakımı", minutes: 30, price: 600 },
-    ],
-  },
-  {
-    id: "tirnak", name: "Tırnak",
-    line: "Haftalarca bozulmayan oje, istediğin boy ve form.",
-    prep: "Eski kalıcı ojen varsa not bölümüne yaz, çıkarma süresi ekleyelim.",
-    treatments: [
-      { id: "manikur", name: "Manikür", minutes: 45, price: 500 },
-      { id: "kalici-oje", name: "Kalıcı oje", minutes: 60, price: 750 },
-      { id: "protez-tirnak", name: "Protez tırnak", minutes: 120, price: 1500 },
-    ],
-  },
-  {
-    id: "cilt", name: "Cilt",
-    line: "Cildinin o günkü haline göre seçilen bakım.",
-    prep: "Bakımdan üç gün önce asit ve retinol kullanmayı bırak.",
-    treatments: [
-      { id: "cilt-klasik", name: "Klasik cilt bakımı", minutes: 60, price: 1300 },
-      { id: "cilt-derin", name: "Derin temizlik", minutes: 90, price: 1900 },
-    ],
-  },
-  {
-    id: "makyaj", name: "Makyaj",
-    line: "Günlük bir dokunuştan gelin makyajına kadar.",
-    prep: "Temiz ve nemlendirilmiş ciltle gel. Beğendiğin bir fotoğraf varsa getir.",
-    treatments: [
-      { id: "gunluk-makyaj", name: "Günlük makyaj", minutes: 45, price: 1200 },
-      { id: "davet-makyaj", name: "Davet makyajı", minutes: 90, price: 2500 },
-      { id: "gelin-makyaj", name: "Gelin makyajı", minutes: 150, price: 7500 },
-    ],
-  },
+/** ÖRNEK: tasarımlar, süreler ve fiyatlar. */
+export const DESIGNS: Design[] = [
+  { id: "krom", name: "Krom", line: "Ayna gibi parlayan sıvı metal.", minutes: 90, price: 1400 },
+  { id: "kabartma", name: "3D kabartma", line: "Tırnağın üstünde duran krom çizgiler.", minutes: 120, price: 1900 },
+  { id: "aura", name: "Aura", line: "Ortadan dışa yayılan yumuşak renk.", minutes: 90, price: 1300 },
+  { id: "french", name: "Krom french", line: "Klasik french, ucu metal.", minutes: 90, price: 1200 },
+  { id: "kedi", name: "Kedi gözü", line: "Elini çevirdikçe kayan ışık.", minutes: 60, price: 1100 },
+  { id: "tasli", name: "Taş ve inci", line: "Tek tek yerleştirilen taşlar.", minutes: 120, price: 1800 },
 ];
+export const designById = (id: string): Design => DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];
 
-export const TREATMENTS = CATEGORIES.flatMap((c) => c.treatments.map((t) => ({ ...t, category: c })));
-export type TreatmentFull = (typeof TREATMENTS)[number];
-export const treatmentById = (id: string): TreatmentFull => TREATMENTS.find((t) => t.id === id) ?? TREATMENTS[0];
-export const DEFAULT_TREATMENT = "ipek-klasik";
+/** ÖRNEK: randevu öncesi hatırlatma. */
+export const PREP = "Eski kalıcı ojen varsa nota yaz, çıkarma süresini ona göre ayıralım.";

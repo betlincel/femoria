@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { SALON, treatmentById } from "../config";
+import { PREP, SALON, designById } from "../config";
 import { cancel, currentUser, signOut, updateUser, useStore, type Appointment } from "../lib/store";
 import { dayMonth, dayNumber, duration, fullDate, hhmm, money, now, relative, monthName, weekdayName } from "../lib/time";
 import { directions, downloadIcs } from "../lib/links";
 import type { Draft } from "../App";
-import { ART } from "./art";
+import { Fan, nail } from "./Fan";
 import { Button, LinkButton } from "./ui";
 
 export function Account({ onBook, onSignIn }: { onBook(p: Partial<Draft>): void; onSignIn(): void }) {
@@ -50,10 +50,10 @@ export function Account({ onBook, onSignIn }: { onBook(p: Partial<Draft>): void;
           {past.length === 0 ? <p className="soft">Tamamlanan randevuların burada birikir.</p> : (
             <ul className="past">
               {past.map((a) => {
-                const t = treatmentById(a.treatmentId);
+                const t = designById(a.treatmentId);
                 return (
                   <li key={a.id}>
-                    <img src={ART[t.category.id]} alt="" />
+                    <img src={nail(t.id)} alt="" />
                     <p><strong>{t.name}</strong><span>{fullDate(a.day)}, {money(a.price)}</span></p>
                     <button type="button" className="text-btn" onClick={() => onBook({ treatmentId: a.treatmentId })}>Tekrar al</button>
                   </li>
@@ -69,12 +69,12 @@ export function Account({ onBook, onSignIn }: { onBook(p: Partial<Draft>): void;
 }
 
 function Upcoming({ a, big, onMove }: { a: Appointment; big: boolean; onMove(): void }) {
-  const t = treatmentById(a.treatmentId);
+  const t = designById(a.treatmentId);
   const [asking, setAsking] = useState(false);
   const started = a.day === now().day && a.time <= now().minutes;
   return (
     <article className={`appt ${big ? "appt-big" : ""}`}>
-      <img src={ART[t.category.id]} alt="" />
+      <Fan id={t.id} />
       <div className="appt-date">
         <b>{dayNumber(a.day)}</b>
         <span>{monthName(a.day)}, {weekdayName(a.day)}</span>
@@ -84,7 +84,7 @@ function Upcoming({ a, big, onMove }: { a: Appointment; big: boolean; onMove(): 
         <h3>{t.name}</h3>
         <p>{hhmm(a.time)} – {hhmm(a.time + a.minutes)} ({duration(a.minutes)}), {money(a.price)}</p>
         {a.note && <p className="soft">Notun: {a.note}</p>}
-        {big && <p className="appt-prep"><strong>Gelmeden önce</strong> {t.category.prep}</p>}
+        {big && <p className="appt-prep"><strong>Gelmeden önce</strong> {PREP}</p>}
         {asking ? (
           <div className="ask" role="alertdialog" aria-label="Randevu iptali">
             <p>{dayMonth(a.day)}, {hhmm(a.time)} randevun iptal edilsin mi? Saat başkasına açılır.</p>

@@ -1,8 +1,8 @@
-/** Bir pudra gözüne dokununca kalkan toz. Yalnızca kullanıcı etkileşiminde çalışır. */
+/** Bir güne dokununca saçılan sim. Yalnızca kullanıcı etkileşiminde çalışır. */
 const TINT: Record<string, string[]> = {
-  plenty: ["#b3123b", "#d02a55", "#8a0f2f"],
-  some: ["#e2647e", "#f08aa0", "#c94862"],
-  few: ["#f0a39f", "#f7c3bd", "#e08a88"],
+  plenty: ["#dd8ba2", "#c9c9d1", "#ffffff"],
+  some: ["#dd8ba2", "#a9a9b3", "#ffffff"],
+  few: ["#a9a9b3", "#e9b7c5", "#ffffff"],
 };
 export function puff(el: HTMLElement, level: string, count = 26) {
   const tint = TINT[level];

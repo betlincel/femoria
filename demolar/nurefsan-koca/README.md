@@ -15,9 +15,9 @@ npm run build:tek  # dist-tek/  tek HTML dosyası, göndermek için
 |---|---|
 | Telefon, WhatsApp, adres (harita buradan açılır); gerçek numara girince `samplePhone: false` | `src/config.ts`, `SALON` |
 | Çalışma saatleri ve kapalı günler | `src/config.ts`, `HOURS`, `CLOSED_DAYS` |
-| Hizmet, süre, fiyat, hazırlık notu | `src/config.ts`, `CATEGORIES` |
+| Nail art tasarımları, süre, fiyat, hatırlatma | `src/config.ts`, `DESIGNS`, `PREP` |
 
-Hizmetler, fiyatlar, saatler ve günlerin doluluğu **örnektir**; salonun gerçek bilgisi değildir.
+Tasarımlar, fiyatlar, saatler ve günlerin doluluğu **örnektir**; salonun gerçek bilgisi değildir.
 
 ## Veritabanına geçiş
 
@@ -27,4 +27,4 @@ Hizmetler, fiyatlar, saatler ve günlerin doluluğu **örnektir**; salonun gerç
 
 ## Görseller
 
-Fotoğraf değil, `uretim/` klasöründeki Blender betikleriyle üretilmiş 3B render'lardır; telif sorunu yoktur.
+Fotoğraf değil, `uretim/` klasöründeki Blender betikleriyle üretilmiş 3B render'lardır; telif sorunu yoktur. Şişme logo yazısı Bagel Fat One (SIL OFL) harflerinden üretilmiştir; `src/assets/nk-puf.woff2` yalnızca "nurefşan koca" harflerini içerir.
