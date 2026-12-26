@@ -7,6 +7,7 @@ import type { Draft } from "../App";
 import { Button } from "./ui";
 import { nail } from "./Fan";
 import { statusText } from "./Header";
+import { Acilis, SAHNE } from "./Acilis";
 import blob from "../assets/krom-a.webp";
 
 /** Elin beş parmağı: her tırnak bir tasarım, dokununca o tasarımla takvime götürür. */
@@ -19,8 +20,8 @@ export function Hero({ onBook }: { onBook(p: Partial<Draft>): void }) {
   const near = useMemo(() => nextFree(first.minutes, appointments, 3), [appointments, first.minutes]);
   const d = over && designById(over);
 
-  return (
-    <section className="hero" id="ust">
+  const hero = (
+    <section className="hero" id={SAHNE ? undefined : "ust"}>
       <h1><span>nail</span> <span>art</span></h1>
       <div className="hand" onPointerLeave={() => setOver(null)}>
         <img className="hand-blob" src={blob} alt="" />
@@ -51,6 +52,9 @@ export function Hero({ onBook }: { onBook(p: Partial<Draft>): void }) {
         <p>{SALON.name} ile tırnaklarını tasarla. Boş saatleri gör, randevunu telefon açmadan al.</p>
         <Button onClick={() => onBook({})}>Randevu al</Button>
       </div>
+      {SAHNE && <Acilis />}
     </section>
   );
+  // Sahne varken açılış yapışkandır; altındaki boşluk kaydırma mesafesidir
+  return SAHNE ? <div className="acilis" id="ust">{hero}<div className="acilis-yol" /></div> : hero;
 }

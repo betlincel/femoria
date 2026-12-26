@@ -22,3 +22,4 @@ python webp.py ../src/assets    # kırpar, küçültür, siteye aktarır
   - Son kare sayfadaki `.hand` kutusuna oturur. Tuval ekrana değil ele bağlanır: ölçek = el yüksekliği ÷ `SAYFA` el yüksekliği, merkezler çakışır. Böylece bir masaüstü ve bir telefon dizisi bütün ekranlara yeter (1280×800, 1366×768, 1920×1080; 360, 390, 430 genişlik)
   - Sınır: ekran, el yüksekliğinin 2,8 katından geniş olursa (21:9 gibi) masaüstü tuvali yanlara yetmez; tünel kareleri için daha geniş tuval gerekir
   - Tünelin tavanı, boru açılmadan önce kıvrık bir kenarla biter (`yer`); açılan dikiş yoktur. Yüzey yönleri ağdan değil denklemden hesaplanır
+- `kare.py`: bitmiş kareleri büyütüp siteye aktarır (`python kare.py out/v2 out/tel` → `../public/dizi-acilis-*`)

@@ -117,6 +117,24 @@ address { font-style: normal; }
 @keyframes grow { from { translate: -50% 35%; rotate: 0deg; opacity: 0; } }
 @keyframes float { to { translate: 4% 6%; rotate: 9deg; } }
 
+/* ---------- Açılış sahnesi: kare dizisi, kaydırmaya bağlı ---------- */
+/* Gerçek açılış altta hep durur. Perde üstünde oynar, sonunda kalkar. Yükseklik yalnızca burada. */
+.acilis-yol, .perde { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .acilis-yol { display: block; height: 400svh; }
+  .acilis .hero { position: sticky; top: 0; min-height: 100svh; overflow: clip; isolation: isolate; align-content: start; }
+  .acilis .hand button, .acilis .hand-blob { animation: none; }
+  .perde { display: block; position: absolute; inset: 0; z-index: 8; overflow: clip; background: #fff; }
+  .perde-kare { position: absolute; transform-origin: 0 0; }
+  .perde-kare :is(picture, img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .perde-kare:has(canvas[data-hazir]) img { visibility: hidden; }
+  .perde-kare[data-yumusak] { mask: linear-gradient(90deg, #0000, #000 9% 91%, #0000), linear-gradient(#0000, #000 9% 88%, #0000); mask-composite: intersect; }
+  .perde-ipucu { position: absolute; inset: calc(100svh - 5rem) var(--pad) auto; font-size: 1.125rem; font-weight: 600; }
+  .top :is(nav, .brand, .account-link) { transition: opacity .35s, visibility .35s; }
+  html[data-sahne] .top.is-solid { background: none; backdrop-filter: none; box-shadow: none; padding-block: 1.1rem; }
+  html[data-sahne="ic"] .top :is(nav, .brand, .account-link) { opacity: 0; visibility: hidden; }
+}
+
 /* ---------- Nurefşan'ın işleri ---------- */
 .works, .designs, .booking { scroll-margin-top: 1rem; }
 .works { max-width: 100rem; margin: auto; padding: clamp(4rem, 8vw, 7rem) var(--pad); }
@@ -369,6 +387,9 @@ address { font-style: normal; }
 @media (max-width: 1000px) and (orientation: portrait), (max-width: 560px) {
   .hero { grid-template: auto auto auto / 1fr; gap: 1.75rem; min-height: 0; padding-top: 5.25rem; }
   .hero h1 { grid-area: 1 / 1; align-self: start; font-size: 24.5vw; }
+  .acilis .hero { min-height: 100lvh; }
+  .acilis-yol { height: 330svh; }
+  .perde-ipucu { text-align: center; }
   .hand { grid-area: 1 / 1; width: min(100%, 46rem); margin-top: 17vw; aspect-ratio: 1.02; }
   .hand button { height: calc(80% - var(--d) * var(--d) * 5%); translate: calc(-50% + var(--i) * 62%) calc(var(--d) * var(--d) * 3%); }
   .hand button:focus-visible { translate: calc(-50% + var(--i) * 62%) calc(var(--d) * var(--d) * 3% - 7%); }

@@ -5,7 +5,8 @@ Kullanıcı Türkçe yazar; arayüz metni, kod yorumu ve commit Türkçedir.
 
 ## Kapsam
 - Yalnızca `demolar/nurefsan-koca/` içinde çalış. Depo kökündeki Femoria uygulaması ayrı bir üründür: dosyasını, bağımlılığını, ayarını değiştirme.
-- **Bekleyen onaylar.** Kullanıcı açıkça istemeden yapılmaz: uygulama kodunu sinematik sürüm için değiştirmek (Aşama 0 ve 1 dahil), GSAP veya Three.js kurmak, render almak, yayınlamak. Bir aşama onaylanınca bu satırı güncelle. Açılış sahnesinin yedi deneme karesi (`uretim/acilis.py`), düzeltilmiş kareler ve 640×400 hareket taslakları (V1 `uretim/oburyuz.py`, V2 `uretim/oburyuz2.py`) ve telefon taslağı (`oburyuz2.py … tel`) onayla alındı; tam kaliteli dizi hâlâ onay bekliyor. Başlık, menü ve düğmeler videoya gömülmez, gerçek HTML kalır.
+- **Kapsam (2026-12-26).** Bu bir satış demosu: müşteriye teklif sunmak için. Tam üretim kalitesi hedef değil; yüksek çözünürlüklü final render alınmaz, yeni özellik ve gereksiz revizyon eklenmez.
+- **Açılış sahnesi kuruldu.** `src/components/Acilis.tsx`: "Öbür Yüz" kareleri GSAP ScrollTrigger ile kaydırmaya bağlı, altında gerçek açılış durur. Başlık, menü ve düğmeler görüntüye gömülmez. Canlı siteyi (`nurefsan-koca-demo`) güncellemek ayrıca onay ister.
 
 ## Mimari
 Vite 8 + React 19 + TypeScript (strict). Sunucu yok; veri `localStorage` `nk-demo-v2` anahtarında. Animasyon kitaplığı yok.
@@ -49,7 +50,7 @@ Taban, 2026-12: telefon taklidi (Pixel 7, 4× yavaş işlemci, 1,6 Mbps) LCP 1,9
 | Giriş JS, gzip | 125 KB (şu an 79). GSAP + ScrollTrigger 43 KB ekler: sahne bileşenini GSAP ile birlikte tembel yükle |
 | Tembel JS, gzip | 190 KB (Three.js izleyici ≈168) |
 | CSS, gzip | 15 KB |
-| Kare dizisi, telefon | 60 kare, 1,5 MB, çözülmüş en çok 10 kare |
+| Kare dizisi, telefon | 60 kare, 1,5 MB, çözülmüş en çok 10 kare (açılış sahnesi bilerek aşar: 75 kare, 1,9 MB, 8 çözülmüş) |
 | Kare dizisi, masaüstü | 90 kare, 4 MB, çözülmüş en çok 14 kare |
 | GLB | 600 KB, 12 bin üçgen |
 
@@ -57,7 +58,7 @@ Bütçe betikte de yazılı: `performance-audit/scripts/butce.mjs`. Sınır değ
 
 ## Geliştirme standartları
 - Mevcut hover'lar ayrı `translate / rotate / scale` özelliklerini kullanır. GSAP bir öğeyi oynatınca bunları satır içi `none` yapar: GSAP'a **dış sarmalayıcı** ver, hover içeride kalsın.
-- `html { scroll-behavior: smooth }` ScrollTrigger ile çakışır; `.hero { overflow: hidden }` içindeki `sticky`'yi bozar (`clip` bozmaz). Aşama 1'de ele alınır.
+- `html { scroll-behavior: smooth }` ScrollTrigger ile çakışır; `.hero { overflow: hidden }` içindeki `sticky`'yi bozar (`clip` bozmaz). `Acilis` bunu `.acilis .hero` kuralında `clip` ile çözer; yumuşak kaydırma açık kaldı, sınandı.
 - Yalnızca `transform` ve `opacity` canlandır. `will-change` yalnızca hareket sürerken.
 - `prefers-reduced-motion` ayrı bir tasarımdır: sahne tek kareye iner, içerik tam görünür, kare indirilmez.
 - Hover `@media (hover: hover)` içinde. Dokunma hedefi en az 44 px, klavye odağı görünür.
