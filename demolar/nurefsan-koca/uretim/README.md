@@ -15,3 +15,7 @@ python webp.py ../src/assets    # kırpar, küçültür, siteye aktarır
   - Tek kare: `python oburyuz.py .82 1280 96 out/y ince`
   - Dizi parçası (kaldığı yerden sürer): `python oburyuz.py 0:36:72 640 24 out/on/`
   - Tırnakları sayfadaki yerine oturtma: `python oburyuz.py hizala olcum.json` → `oburyuz-yer.json`. Site düzeni değişirse yeniden ölçülür
+- `oburyuz2.py`: açılışın ikinci sürümü. Girdap, sıvı krom tünel, krom yüzey, doğan tırnaklar, sıyrılan kaplama, sayfadaki el. V1'in araçlarını kullanır, V1'i değiştirmez
+  - Tek kare (hikâye saniyesiyle, 0..8,2): `python oburyuz2.py 7.3 1280 96 out/z ince`
+  - Dizi parçası (kaldığı yerden sürer): `python oburyuz2.py 0:33:99 640 12 out/v2/`. İzlenen süre ile hikâye saniyesi arasındaki bağ `AKIS` tablosundadır
+  - Son kare 1280×800 sayfanın piksellerine oturur; elin yeri `SAYFA`, tırnakların yeri `oburyuz-site.json` içindedir. Telefon kadrajı için ikisi de ayrıca ölçülür
