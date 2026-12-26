@@ -22,6 +22,7 @@ export function Header({ solid, onBook, onAccount, onSignIn }: { solid: boolean;
   return (
     <header className={`top ${solid || scrolled ? "is-solid" : ""}`}>
       <nav aria-label="Ana menü">
+        <a href="#isler">İşler</a>
         <a href="#tasarimlar">Tasarımlar</a>
         <a href="#randevu">Randevu</a>
         <a href="#iletisim">Saatler ve adres</a>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
-import { DESIGNS, PAGES, PREP, SLOT_MINUTES, WEEKS_PER_PAGE, designById } from "../config";
+import { DESIGNS, PAGES, PREP, SLOT_MINUTES, WEEKS_PER_PAGE, WORKS, designById } from "../config";
 import { dayInfo, type DayInfo, type Slot } from "../lib/availability";
 import { book, currentUser, reschedule, sessionPhone, useStore, type Appointment } from "../lib/store";
 import { addDays, dayMonth, dayNumber, daysBetween, duration, hhmm, longDay, mondayOf, money, now, shortMonth, type Day } from "../lib/time";
@@ -7,7 +7,7 @@ import { downloadIcs } from "../lib/links";
 import { puff } from "../lib/dust";
 import type { Draft } from "../App";
 import { Arrow, Button } from "./ui";
-import { nail } from "./Fan";
+import { Thumb } from "./Fan";
 import bol from "../assets/gun-bol.webp";
 import orta from "../assets/gun-orta.webp";
 import az from "../assets/gun-az.webp";
@@ -121,20 +121,25 @@ export function Booking({ draft, setDraft, askAuth, onAccount }: Props) {
         <div className="tray">
           <div className="pick">
             <button type="button" className="pick-now" aria-expanded={choosing} disabled={!!moving} onClick={() => setChoosing((v) => !v)}>
-              <img src={nail(t.id)} alt="" />
+              <Thumb id={t.id} />
               <span>{t.name}</span>
               <small>{duration(t.minutes)}, {money(t.price)}</small>
               {!moving && <em>{choosing ? "Kapat" : "Değiştir"}</em>}
             </button>
             {choosing && (
               <div className="pick-list">
-                {DESIGNS.map((x) => (
+                {([["Nurefşan’ın işleri", WORKS], ["Diğer tasarımlar", DESIGNS]] as const).map(([title, list]) => (
+                <fieldset key={title}>
+                <legend>{title}</legend>
+                {list.map((x) => (
                   <label key={x.id}>
                     <input type="radio" name="tasarim" checked={x.id === t.id}
                       onChange={() => setDraft((d) => ({ ...d, treatmentId: x.id, time: null }))}
                       onClick={() => setChoosing(false)} />
-                    <img src={nail(x.id)} alt="" /><span>{x.name}</span><small>{duration(x.minutes)}</small><b>{money(x.price)}</b>
+                    <Thumb id={x.id} /><span>{x.name}</span><small>{duration(x.minutes)}</small><b>{money(x.price)}</b>
                   </label>
+                ))}
+                </fieldset>
                 ))}
               </div>
             )}

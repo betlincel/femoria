@@ -7,9 +7,9 @@ export const SALON = {
   fullName: "Nurefşan Koca Beauty",
   instagram: "nurefsankocabeauty",
   /** true iken telefon "örnek" etiketiyle gösterilir ve aranamaz. Gerçek numara girince false yapın. */
-  samplePhone: true,
+  samplePhone: false,
   /** Uluslararası biçim, ör. "+905321234567". */
-  phone: "+905550000000",
+  phone: "+905078190801",
   /** Boşsa telefon numarası kullanılır. */
   whatsapp: "",
   /** Haritada aranacak tam adres. Boşsa harita alanı yer tutucu gösterir. */
@@ -44,7 +44,8 @@ export const LEAD_MINUTES = 60;
 export const WEEKS_PER_PAGE = 5;
 export const PAGES = 2;
 
-export type DesignId = "krom" | "kabartma" | "aura" | "french" | "kedi" | "tasli";
+export type WorkId = "simli" | "kirmizi" | "balik";
+export type DesignId = WorkId | "krom" | "kabartma" | "aura" | "french" | "kedi" | "tasli";
 export interface Design { id: DesignId; name: string; line: string; minutes: number; price: number }
 
 /** ÖRNEK: tasarımlar, süreler ve fiyatlar. */
@@ -56,7 +57,17 @@ export const DESIGNS: Design[] = [
   { id: "kedi", name: "Kedi gözü", line: "Elini çevirdikçe kayan ışık.", minutes: 60, price: 1100 },
   { id: "tasli", name: "Taş ve inci", line: "Tek tek yerleştirilen taşlar.", minutes: 120, price: 1800 },
 ];
-export const designById = (id: string): Design => DESIGNS.find((d) => d.id === id) ?? DESIGNS[0];
+
+/**
+ * Salonun kendi işleri. Fotoğraflar @nurefsankocabeauty paylaşımlarından (src/assets/w-<id>0..2.webp),
+ * posts: her fotoğrafın paylaşım adresi. ÖRNEK: adlar, süreler ve fiyatlar.
+ */
+export const WORKS: (Design & { id: WorkId; posts: [string, string, string] })[] = [
+  { id: "simli", name: "Simli bordo", line: "Koyu bordo üstüne ince sim.", minutes: 90, price: 1300, posts: ["p/DhPv8C1Ampy", "p/DhPvmvpgy6q", "reel/DhPwD9FAWIO"] },
+  { id: "kirmizi", name: "Kırmızı ve bordo", line: "Parlak kırmızı ile simli bordo yan yana.", minutes: 90, price: 1400, posts: ["p/DhKuMjCATA6", "p/DhKueBzAPpg", "reel/DhKurNWA7Ge"] },
+  { id: "balik", name: "Balık desenli", line: "Sütlü beyaz üstünde minik balıklar.", minutes: 120, price: 1600, posts: ["p/Dg_FFIrg-i7", "p/Dg_E5HOgCCu", "reel/Dg_F88dAZh1"] },
+];
+export const designById = (id: string): Design => [...WORKS, ...DESIGNS].find((d) => d.id === id) ?? DESIGNS[0];
 
 /** ÖRNEK: randevu öncesi hatırlatma. */
 export const PREP = "Eski kalıcı ojen varsa nota yaz, çıkarma süresini ona göre ayıralım.";

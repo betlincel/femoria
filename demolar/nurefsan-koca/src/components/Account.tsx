@@ -4,7 +4,7 @@ import { cancel, currentUser, signOut, updateUser, useStore, type Appointment } 
 import { dayMonth, dayNumber, duration, fullDate, hhmm, money, now, relative, monthName, weekdayName } from "../lib/time";
 import { directions, downloadIcs } from "../lib/links";
 import type { Draft } from "../App";
-import { Fan, nail } from "./Fan";
+import { Fan, Thumb } from "./Fan";
 import { Button, LinkButton } from "./ui";
 
 export function Account({ onBook, onSignIn }: { onBook(p: Partial<Draft>): void; onSignIn(): void }) {
@@ -53,7 +53,7 @@ export function Account({ onBook, onSignIn }: { onBook(p: Partial<Draft>): void;
                 const t = designById(a.treatmentId);
                 return (
                   <li key={a.id}>
-                    <img src={nail(t.id)} alt="" />
+                    <Thumb id={t.id} />
                     <p><strong>{t.name}</strong><span>{fullDate(a.day)}, {money(a.price)}</span></p>
                     <button type="button" className="text-btn" onClick={() => onBook({ treatmentId: a.treatmentId })}>Tekrar al</button>
                   </li>

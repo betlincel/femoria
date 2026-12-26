@@ -3,6 +3,7 @@ import { DESIGNS } from "./config";
 import type { Day } from "./lib/time";
 import { Header } from "./components/Header";
 import { Hero } from "./components/Hero";
+import { Works } from "./components/Works";
 import { Designs } from "./components/Designs";
 import { Before } from "./components/Before";
 import { Booking } from "./components/Booking";
@@ -52,6 +53,7 @@ export function App() {
       ) : (
         <main>
           <Hero onBook={goBook} />
+          <Works onBook={goBook} />
           <Designs onBook={goBook} />
           <Booking draft={draft} setDraft={setDraft} askAuth={askAuth} onAccount={openAccount} />
           <Before />
