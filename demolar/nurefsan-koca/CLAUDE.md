@@ -5,7 +5,7 @@ Kullanıcı Türkçe yazar; arayüz metni, kod yorumu ve commit Türkçedir.
 
 ## Kapsam
 - Yalnızca `demolar/nurefsan-koca/` içinde çalış. Depo kökündeki Femoria uygulaması ayrı bir üründür: dosyasını, bağımlılığını, ayarını değiştirme.
-- **Bekleyen onaylar.** Kullanıcı açıkça istemeden yapılmaz: uygulama kodunu sinematik sürüm için değiştirmek (Aşama 0 ve 1 dahil), GSAP veya Three.js kurmak, render almak, yayınlamak. Bir aşama onaylanınca bu satırı güncelle.
+- **Bekleyen onaylar.** Kullanıcı açıkça istemeden yapılmaz: uygulama kodunu sinematik sürüm için değiştirmek (Aşama 0 ve 1 dahil), GSAP veya Three.js kurmak, render almak, yayınlamak. Bir aşama onaylanınca bu satırı güncelle. Açılış sahnesinin yedi deneme karesi onayla alındı (`uretim/acilis.py`); tam dizi hâlâ onay bekliyor.
 
 ## Mimari
 Vite 8 + React 19 + TypeScript (strict). Sunucu yok; veri `localStorage` `nk-demo-v2` anahtarında. Animasyon kitaplığı yok.

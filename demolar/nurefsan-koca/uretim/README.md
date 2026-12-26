@@ -10,3 +10,4 @@ python webp.py ../src/assets    # kırpar, küçültür, siteye aktarır
 - `nlib.py`: tırnak geometrisi, desenler (`make`), krom için stüdyo ışığı
 - `nail1.py`: tek tırnak, `blob.py`: sıvı krom, `puff.py`: şişme yazı, `sahne.py`: iki sahne
 - `font.py`: Bagel Fat One'a "ş" ekleyip `nk-puf` fontunu üretir
+- `acilis.py`: açılış sahnesinin yedi deneme karesi (`python acilis.py vadi 1 96`). Tam dizi değildir, siteye bağlı değildir
