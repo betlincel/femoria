@@ -53,11 +53,10 @@ export function Visit() {
           <h2>Bize uğra</h2>
           <address>
             {SALON.address || "Salonun açık adresi buraya gelecek."}
-            {SALON.sampleContact && <small>Örnek konum. Salonun adresi girilince harita oraya taşınır.</small>}
           </address>
-          <div className="row" hidden={SALON.sampleContact || !SALON.address}>
+          <div className="row" hidden={!SALON.address}>
             {directions && <LinkButton href={directions} target="_blank" rel="noreferrer">Yol tarifi al</LinkButton>}
-            {!SALON.sampleContact && SALON.address && <button type="button" className="text-btn" onClick={copy}>{copied ? "Adres kopyalandı" : "Adresi kopyala"}</button>}
+            {SALON.address && <button type="button" className="text-btn" onClick={copy}>{copied ? "Adres kopyalandı" : "Adresi kopyala"}</button>}
           </div>
           <ul>
             <li><span>Telefon</span>{telHref ? <a href={telHref}>{prettyPhone(SALON.phone)}</a> : <em>{SALON.phone ? `${prettyPhone(SALON.phone)} (örnek)` : "Numara eklenecek"}</em>}</li>

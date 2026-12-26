@@ -257,7 +257,6 @@ address { font-style: normal; }
 .map-empty p { position: relative; padding: .5rem 1rem; border-radius: 99px; background: #fff; font-weight: 550; }
 .contact { padding: clamp(2rem, 4.5vw, 4rem); display: grid; align-content: center; gap: 1.4rem; }
 .contact address { font-size: 1.25rem; line-height: 1.5; max-width: 24rem; }
-.contact address small { display: block; margin-top: .4rem; font-size: 1rem; color: #f0c4cc; }
 .row[hidden] { display: none; }
 .contact .btn { --bg: #fff; --ink: var(--visne); }
 .contact .text-btn:hover { color: var(--gul); }

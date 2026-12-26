@@ -6,14 +6,14 @@ export const SALON = {
   name: "Nurefşan Koca",
   fullName: "Nurefşan Koca Beauty",
   instagram: "nurefsankocabeauty",
-  /** true iken telefon ve adres "örnek" etiketiyle gösterilir, numara aranamaz. Gerçek bilgi girince false yapın. */
-  sampleContact: true,
+  /** true iken telefon "örnek" etiketiyle gösterilir ve aranamaz. Gerçek numara girince false yapın. */
+  samplePhone: true,
   /** Uluslararası biçim, ör. "+905321234567". */
   phone: "+905550000000",
   /** Boşsa telefon numarası kullanılır. */
   whatsapp: "",
   /** Haritada aranacak tam adres. Boşsa harita alanı yer tutucu gösterir. */
-  address: "Kızılay Meydanı, Çankaya, Ankara",
+  address: "Hacıhızır Mah. Alemdar Cd. 62/A, İzmit/Kocaeli",
 };
 
 /** ÖRNEK: çalışma saatleri. 0 = Pazar … 6 = Cumartesi. null = kapalı. */
